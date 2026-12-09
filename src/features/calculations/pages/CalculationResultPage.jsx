@@ -94,6 +94,9 @@ export default function CalculationResultPage() {
     );
     const isCalculatedPole =
       sessionStorage.getItem(`${projectType}_isCalculatedPole`) === "true";
+    const calculatedOp = readSessionJson(`${projectType}_calculatedOp`, null);
+    const isCalculatedOp =
+      sessionStorage.getItem(`${projectType}_isCalculatedOp`) === "true";
 
     const activeGroundPosition =
       taperPoleStandard?.groundPosition ||
@@ -114,22 +117,58 @@ export default function CalculationResultPage() {
       standardPreset,
       activeGroundPosition,
       isCalculatedPole,
+      calculatedOp,
+      isCalculatedOp,
     };
   }, [projectType, location.key]);
 
+  const isStandardMode = sessionSnapshot.condition?.poleType === "standard";
+  const effectiveStructuralResults =
+    isStandardMode &&
+    Array.isArray(sessionSnapshot.calculatedOp?.structuralResults) &&
+    sessionSnapshot.calculatedOp.structuralResults.length > 0
+      ? sessionSnapshot.calculatedOp.structuralResults
+      : sessionSnapshot.results;
+  const effectiveStructuralDisplay =
+    isStandardMode && sessionSnapshot.calculatedOp?.structuralDisplay
+      ? sessionSnapshot.calculatedOp.structuralDisplay
+      : sessionSnapshot.displayResult;
+
   const hasCalculationResults = Boolean(
-    sessionSnapshot.results.length > 0 && sessionSnapshot.displayResult,
+    effectiveStructuralResults.length > 0 && effectiveStructuralDisplay,
   );
   const isResultsStale = !sessionSnapshot.isCalculatedPole;
 
-  const isCalculationNG = useMemo(
-    () =>
-      isStructuralCalculationNG(
-        sessionSnapshot.results,
-        sessionSnapshot.displayResult,
-      ),
-    [sessionSnapshot.results, sessionSnapshot.displayResult],
-  );
+  const isCalculationNG = useMemo(() => {
+    const isStructuralNG = isStructuralCalculationNG(
+      effectiveStructuralResults,
+      effectiveStructuralDisplay,
+    );
+    const isOpeningNG = Boolean(
+      isStandardMode &&
+        sessionSnapshot.calculatedOp &&
+        (String(sessionSnapshot.calculatedOp.status || "").toUpperCase() ===
+          "NG" ||
+          (Array.isArray(sessionSnapshot.calculatedOp.items) &&
+            sessionSnapshot.calculatedOp.items.some(
+              (item) =>
+                String(item?.status || "").toUpperCase() === "NG" ||
+                (item?.utilizationRatio != null &&
+                  Number(item.utilizationRatio) >= (item?.limit ?? 1)),
+            )) ||
+          (sessionSnapshot.calculatedOp.governing?.utilizationRatio != null &&
+            Number(sessionSnapshot.calculatedOp.governing.utilizationRatio) >=
+              1) ||
+          (typeof sessionSnapshot.calculatedOp.safetyFactor === "number" &&
+            sessionSnapshot.calculatedOp.safetyFactor >= 1)),
+    );
+    return isStructuralNG || isOpeningNG;
+  }, [
+    effectiveStructuralResults,
+    effectiveStructuralDisplay,
+    isStandardMode,
+    sessionSnapshot.calculatedOp,
+  ]);
 
   // ─── 2. SALESFORCE PROJECT INFORMATION & REPORT COVER STATE ─────────────────
   const report = useReport(projectType);
@@ -410,6 +449,7 @@ export default function CalculationResultPage() {
     resetToDefault: resetSchematicToDefault,
     openEditor: openSchematicEditor,
     updateData: updateSchematicData,
+    notifyIframeLoad: notifySchematicIframeLoad,
   } = useSchematicBridge({
     iframeRef: schematicIframeRef,
     schematicUrl: DEFAULT_SCHEMATIC_URL,
@@ -611,9 +651,12 @@ export default function CalculationResultPage() {
       <div id="calculation-results-section" className="space-y-[30px]">
         {/* 1. Calculation Results Table */}
         <ResultsTableView
-          results={sessionSnapshot.results}
-          display={sessionSnapshot.displayResult}
+          results={effectiveStructuralResults}
+          display={effectiveStructuralDisplay}
           calculationKey={calculationKey}
+          openingResult={
+            isStandardMode ? sessionSnapshot.calculatedOp : null
+          }
         />
 
         {/* 2. Salesforce Data & Report Cover Card */}
@@ -727,6 +770,7 @@ export default function CalculationResultPage() {
         schematicUrl={DEFAULT_SCHEMATIC_URL}
         onOpenEditor={openSchematicEditor}
         onReset={handleRegenerateSchematic}
+        onIframeLoad={notifySchematicIframeLoad}
         isEdited={Boolean(schematicData?.editedSvg)}
       />
 

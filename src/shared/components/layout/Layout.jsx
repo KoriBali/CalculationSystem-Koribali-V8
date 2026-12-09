@@ -114,7 +114,7 @@ export default function Layout() {
     const stepLabelMap = {
       structural: "Calculation",
       result: "Result",
-      opening: "Opening",
+      opening: "Calculation",
       baseplate: "Baseplate",
       foundation: "Foundation",
       report: "Report",

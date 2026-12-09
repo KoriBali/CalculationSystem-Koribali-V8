@@ -1,150 +1,203 @@
+import { motion } from "framer-motion";
 import { CheckCircle2, XCircle, HelpCircle } from "lucide-react";
 
-// Maps the internal opening type key to a human-readable description
+// Maps the internal opening type key to a human-readable fallback description
 const typeLabelMap = {
   box: "Box Type Opening",
   r: "R Type Opening",
+  R: "R Type Opening",
+  r_type: "R Type Opening",
 };
 
-// Status pill — shows the actual comparison (value vs limit) INSIDE the
-// badge itself, e.g. "0.85 < 1.0", so the verdict is self-explanatory.
-//
-// IMPORTANT: when `value` is missing (null/undefined/"-"), we do NOT fall
-// back to "NG". A missing safety factor means the check hasn't produced a
-// number at all — showing "NG" there would tell the user something failed
-// structurally when really the data just isn't there yet. So this now has
-// three distinct states: OK, NG, and "No Data".
-function StatusBadge({ value, limit }) {
+function OpeningStatusBadge({ value, limit, status }) {
   const displayLimit = limit ?? 1.0;
   const numericValue = typeof value === "number" ? value : Number(value);
-  const hasValue =
-    value != null && value !== "-" && !Number.isNaN(numericValue);
+  const hasNumericValue =
+    value != null && value !== "" && value !== "-" && !Number.isNaN(numericValue);
 
-  if (!hasValue) {
+  if (hasNumericValue) {
+    const rounded = Number(numericValue.toFixed(3));
+    const isOk = rounded < displayLimit;
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs md:text-sm font-semibold bg-slate-100 text-slate-500 border border-slate-200">
-        <HelpCircle className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0" />
-        <span>No Data</span>
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm hp:text-[10px] font-semibold transition-all ${
+          isOk
+            ? "bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-xs"
+            : "bg-red-50 text-red-700 border border-red-200 shadow-xs"
+        }`}
+      >
+        {isOk ? (
+          <CheckCircle2 className="w-4 h-4 hp:w-3.5 hp:h-3.5 shrink-0" />
+        ) : (
+          <XCircle className="w-4 h-4 hp:w-3.5 hp:h-3.5 shrink-0" />
+        )}
+        <span>{isOk ? "OK" : "NG"}</span>
+        <span className="opacity-40">·</span>
+        <span className="tabular-nums font-normal">
+          {rounded} {isOk ? "<" : ">"} {displayLimit}
+        </span>
       </span>
     );
   }
 
-  const isOk = numericValue < displayLimit;
+  const normalizedStatus = String(status || "").trim().toUpperCase();
+  if (normalizedStatus === "OK" || normalizedStatus === "NG") {
+    const isOk = normalizedStatus === "OK";
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm hp:text-[10px] font-semibold transition-all ${
+          isOk
+            ? "bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-xs"
+            : "bg-red-50 text-red-700 border border-red-200 shadow-xs"
+        }`}
+      >
+        {isOk ? (
+          <CheckCircle2 className="w-4 h-4 hp:w-3.5 hp:h-3.5 shrink-0" />
+        ) : (
+          <XCircle className="w-4 h-4 hp:w-3.5 hp:h-3.5 shrink-0" />
+        )}
+        <span>{normalizedStatus}</span>
+      </span>
+    );
+  }
 
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs md:text-sm font-semibold
-      ${
-        isOk
-          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-          : "bg-red-50 text-red-700 border border-red-200"
-      }`}
-    >
-      {isOk ? (
-        <CheckCircle2 className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0" />
-      ) : (
-        <XCircle className="w-3.5 h-3.5 md:w-4 md:h-4 shrink-0" />
-      )}
-      <span>{isOk ? "OK" : "NG"}</span>
-      <span className="opacity-40">·</span>
-      <span className="tabular-nums font-normal">
-        {numericValue} {isOk ? "<" : ">"} {displayLimit}
-      </span>
+    <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm hp:text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">
+      <HelpCircle className="w-4 h-4 hp:w-3.5 hp:h-3.5 shrink-0" />
+      <span>No Data</span>
     </span>
   );
 }
 
-// Component to display opening calculation results in a table format
-export function OpeningResultTable({ openingType }) {
-  const limitValue = openingType?.limit ?? 1.0;
+/**
+ * Compact 3-column Opening Summary Table (matches SummaryResultTable: No | Description | Result).
+ * Reads `calculatedOp.items` (or `calculatedOp.governing`) returned from the backend
+ * `opening` calculation response.
+ * Reusable inside OpeningResultTable (Opening page) and ResultsTableView (Result page).
+ */
+export function OpeningSummaryTable({ openingType, calculatedOp = null }) {
+  const resolvedTypeObj = openingType || calculatedOp?.openingType || {};
+  const fallbackTypeKey =
+    typeof resolvedTypeObj === "string"
+      ? resolvedTypeObj
+      : resolvedTypeObj?.type;
 
-  const rows = [
-    {
-      no: 1,
-      description: typeLabelMap[openingType?.type] ?? "-",
-      safetyFactor: openingType?.safetyFactor ?? "-",
-      limit: limitValue,
-    },
-  ];
+  const calculationKey = calculatedOp?.calculatedAt || 0;
+
+  const rawItems =
+    Array.isArray(calculatedOp?.items) && calculatedOp.items.length > 0
+      ? calculatedOp.items
+      : calculatedOp?.governing
+        ? [calculatedOp.governing]
+        : null;
+
+  const rows = rawItems
+    ? rawItems.map((item, idx) => {
+        const rawRatio =
+          item?.utilizationRatio ??
+          item?.utilization_ratio ??
+          item?.safetyFactor ??
+          item?.safety_factor ??
+          null;
+        const safetyFactor =
+          rawRatio != null && rawRatio !== "-" && !Number.isNaN(Number(rawRatio))
+            ? Number(Number(rawRatio).toFixed(3))
+            : null;
+        return {
+          no: idx + 1,
+          description:
+            item?.name ||
+            typeLabelMap[item?.openingType] ||
+            typeLabelMap[fallbackTypeKey] ||
+            `Opening-${idx + 1}`,
+          safetyFactor,
+          limit: item?.limit ?? item?.allowableRatio ?? 1.0,
+          status: item?.status ?? calculatedOp?.status ?? null,
+        };
+      })
+    : [
+        {
+          no: 1,
+          description: typeLabelMap[fallbackTypeKey] ?? "Opening",
+          safetyFactor:
+            calculatedOp?.utilizationRatio ??
+            calculatedOp?.safetyFactor ??
+            null,
+          limit: calculatedOp?.limit ?? 1.0,
+          status: calculatedOp?.status ?? null,
+        },
+      ];
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden mt-12">
-      <div
-        aria-hidden="true"
-        className="h-1.5 bg-gradient-to-r from-[#0d3b66] to-[#3399cc]"
-      />
+    <div className="w-fit max-w-full overflow-x-auto rounded border border-gray-300 bg-white">
+      <table className="w-auto table-auto text-sm hp:text-[10px]">
+        <thead>
+          <tr className="bg-slate-100 border-b border-gray-300 divide-x divide-gray-300">
+            <th className="px-4 py-3 hp:px-3 hp:py-2 text-center font-semibold hp:font-medium text-slate-500 whitespace-nowrap">
+              No
+            </th>
+            <th className="min-w-[220px] sm:min-w-[260px] px-5 py-3 hp:px-3 hp:py-2 text-left font-semibold hp:font-medium text-slate-500 whitespace-nowrap">
+              Description
+            </th>
+            <th className="px-5 py-3 hp:px-3 hp:py-2 text-center font-semibold hp:font-medium text-slate-500 whitespace-nowrap">
+              Result
+            </th>
+          </tr>
+        </thead>
 
-      <div className="px-4 md:px-6 py-4 md:py-5 flex items-center gap-3 border-b border-gray-200">
-        <div className="bg-blue-50 p-2 rounded-lg shrink-0">
-          <CheckCircle2 className="w-5 h-5 text-[#0d3b66]" />
+        <tbody>
+          {rows.map((row, idx) => (
+            <motion.tr
+              key={`${calculationKey}-${row.no}-${row.description}`}
+              initial={{
+                opacity: 0.35,
+                backgroundColor: "rgba(224, 242, 254, 0.5)",
+              }}
+              animate={{ opacity: 1, backgroundColor: "transparent" }}
+              transition={{ duration: 0.45, delay: idx * 0.04 }}
+              className="border-b border-gray-300 last:border-b-0 divide-x divide-gray-200 hover:bg-slate-50/60 transition-colors"
+            >
+              <td className="px-4 py-3 hp:px-3 hp:py-2 text-center text-slate-500 tabular-nums whitespace-nowrap">
+                {row.no}
+              </td>
+              <td className="min-w-[220px] sm:min-w-[260px] px-5 py-3 hp:px-3 hp:py-2 text-slate-700 font-medium whitespace-nowrap">
+                {row.description}
+              </td>
+              <td className="px-5 py-3 hp:px-3 hp:py-2 text-center whitespace-nowrap">
+                <OpeningStatusBadge
+                  value={row.safetyFactor}
+                  limit={row.limit}
+                  status={row.status}
+                />
+              </td>
+            </motion.tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// Standalone Card wrapper used on Opening calculation page
+export function OpeningResultTable({ openingType, calculatedOp = null }) {
+  return (
+    <div className="bg-white rounded border border-gray-300 overflow-hidden mt-8">
+      <div className="px-6 py-4 hp:px-4 hp:py-3 flex items-center gap-3 hp:gap-2 border-b border-gray-200">
+        <div className="bg-blue-50 p-2 hp:p-1.5 rounded shrink-0 border border-blue-200">
+          <CheckCircle2 className="w-5 h-5 text-blue-600" />
         </div>
         <div>
-          <h2 className="text-[#0d3b66] text-xs md:text-sm font-semibold mb-0.5">
-            Calculation Results
+          <h2 className="text-gray-900 text-sm hp:text-xs font-semibold mb-0.5">
+            Summary
           </h2>
-          <p className="text-slate-500 text-xs font-medium hidden md:block">
-            Comprehensive structural analysis output
-          </p>
         </div>
       </div>
 
-      <div className="px-4 md:px-6 pt-5 pb-6 space-y-3">
-        <div className="flex items-center gap-2">
-          <div className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full" />
-          <h3 className="text-[#0d3b66] text-xs md:text-sm font-medium">
-            Opening Evaluation
-          </h3>
-        </div>
-
-        <div className="overflow-x-auto rounded-xl border border-gray-200">
-          <table className="min-w-full table-fixed text-xs md:text-sm">
-            <colgroup>
-              <col className="w-12 md:w-16" />
-              <col className="w-[32%]" />
-              <col className="w-[20%]" />
-              <col className="w-[38%]" />
-            </colgroup>
-
-            <thead>
-              <tr className="bg-slate-100 border-b border-gray-300 divide-x divide-gray-300">
-                <th className="px-4 py-3 text-center font-semibold text-slate-500 text-xs md:text-sm">
-                  No
-                </th>
-                <th className="px-4 py-3 text-left font-semibold text-slate-500 text-xs md:text-sm">
-                  Description
-                </th>
-                <th className="px-4 py-3 text-right font-semibold text-slate-500 text-xs md:text-sm">
-                  Safety Factor
-                </th>
-                <th className="px-4 py-3 text-center font-semibold text-slate-500 text-xs md:text-sm">
-                  Result
-                </th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {rows.map((row) => (
-                <tr
-                  key={row.no}
-                  className="border-b border-gray-300 last:border-b-0 divide-x divide-gray-200 hover:bg-slate-50/60 transition-colors"
-                >
-                  <td className="px-4 py-3 text-center text-slate-500 tabular-nums">
-                    {row.no}
-                  </td>
-                  <td className="px-4 py-3 text-slate-700 truncate">
-                    {row.description}
-                  </td>
-                  <td className="px-4 py-3 text-right text-slate-700 tabular-nums font-medium">
-                    {row.safetyFactor}
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <StatusBadge value={row.safetyFactor} limit={row.limit} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <div className="p-6 hp:p-4">
+        <OpeningSummaryTable
+          openingType={openingType}
+          calculatedOp={calculatedOp}
+        />
       </div>
     </div>
   );

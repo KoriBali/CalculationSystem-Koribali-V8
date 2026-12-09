@@ -3,13 +3,24 @@ import React from "react";
 import PropTypes from "prop-types";
 import { FileSpreadsheet, CheckCircle2 } from "lucide-react";
 import { SummaryResultTable } from "./SummaryResultTable";
+import { OpeningSummaryTable } from "../opening-result/OpeningResultTable";
 
 export function ResultsTableView({
   results = [],
   display = null,
   calculationKey = 0,
+  openingResult = null,
 }) {
   const hasResults = Array.isArray(results) && results.length > 0;
+  const hasOpeningResult = Boolean(
+    openingResult &&
+      ((Array.isArray(openingResult.items) && openingResult.items.length > 0) ||
+        openingResult.governing ||
+        openingResult.openingType?.type ||
+        openingResult.status ||
+        openingResult.utilizationRatio !== undefined ||
+        openingResult.safetyFactor !== undefined),
+  );
 
   return (
     <div className="bg-white rounded border border-gray-300 overflow-hidden">
@@ -25,13 +36,46 @@ export function ResultsTableView({
         </div>
       </div>
 
-      {/* ── Old JIL Evaluation Summary Table ── */}
+      {/* ── Evaluation Summary Tables ── */}
       {hasResults ? (
-        <SummaryResultTable
-          resultPole={results}
-          display={display}
-          calculationKey={calculationKey}
-        />
+        hasOpeningResult ? (
+          <div className="divide-y divide-gray-200">
+            <div>
+              <div className="px-6 pt-4 pb-1 hp:px-4 flex items-center gap-2">
+                <div className="w-1 h-4 bg-[#3399cc] rounded-full" />
+                <h3 className="text-[#0d3b66] text-xs md:text-sm font-semibold">
+                  Structural
+                </h3>
+              </div>
+              <SummaryResultTable
+                resultPole={results}
+                display={display}
+                calculationKey={calculationKey}
+              />
+            </div>
+
+            <div>
+              <div className="px-6 pt-5 pb-0 hp:px-4 flex items-center gap-2">
+                <div className="w-1 h-4 bg-[#3399cc] rounded-full" />
+                <h3 className="text-[#0d3b66] text-xs md:text-sm font-semibold">
+                  Opening
+                </h3>
+              </div>
+              <div className="p-6 hp:p-4">
+                <OpeningSummaryTable
+                  openingType={openingResult?.openingType}
+                  calculatedOp={openingResult}
+                />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <SummaryResultTable
+            resultPole={results}
+            display={display}
+            calculationKey={calculationKey}
+          />
+        )
       ) : (
         <div className="p-12 text-center">
           <FileSpreadsheet className="w-12 h-12 text-gray-300 mx-auto mb-3" />
@@ -49,4 +93,5 @@ ResultsTableView.propTypes = {
   results: PropTypes.arrayOf(PropTypes.object),
   display: PropTypes.object,
   calculationKey: PropTypes.number,
+  openingResult: PropTypes.object,
 };

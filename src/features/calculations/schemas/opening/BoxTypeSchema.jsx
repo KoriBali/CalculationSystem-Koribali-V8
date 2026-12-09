@@ -14,10 +14,11 @@ const numberField = (label) =>
 export const BoxTypeSchema = (requireDirection) =>
   yup.object({
     boxWidth: numberField("Box Width"),
+    boxDehaba: numberField("Box Dehaba"),
     opWidth: numberField("Cut Width"),
     boxHeight: numberField("Box Thickness"),
-    opSurfaceHeight: numberField("Opening Cut Length"),
-    opLength: numberField("Opening Center Height"),
+    opLength: numberField("Opening Cut Length"),
+    opSurfaceHeight: numberField("Opening Center Height"),
     openingDirection: requireDirection
       ? yup.string().required("Opening Direction is required")
       : yup.string(),

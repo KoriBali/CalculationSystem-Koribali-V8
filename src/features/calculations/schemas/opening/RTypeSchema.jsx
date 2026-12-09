@@ -13,8 +13,8 @@ const numberField = (label) =>
 export const RTypeSchema = (requireDirection) =>
   yup.object({
     opWidth: numberField("Cut Width"),
-    opSurfaceHeight: numberField("Opening Cut Length"),
-    opLength: numberField("Opening Center Height"),
+    opLength: numberField("Opening Cut Length"),
+    opSurfaceHeight: numberField("Opening Center Height"),
     openingDirection: requireDirection
       ? yup.string().required("Opening Direction is required")
       : yup.string(),

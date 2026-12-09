@@ -13,6 +13,7 @@ export function SchematicEditorModal({
   schematicUrl = DEFAULT_SCHEMATIC_URL,
   onOpenEditor,
   onReset,
+  onIframeLoad,
   isEdited = false,
 }) {
   const [iframeLoaded, setIframeLoaded] = useState(false);
@@ -85,7 +86,7 @@ export function SchematicEditorModal({
       className={`fixed flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-6 print:hidden transition-opacity duration-200 ${
         isOpen
           ? "inset-0 z-50 opacity-100 pointer-events-auto"
-          : "-left-[200vw] top-0 w-screen h-screen -z-50 opacity-0 pointer-events-none"
+          : "inset-0 -z-50 opacity-[0.001] pointer-events-none"
       }`}
     >
       <div className="relative w-full max-w-6xl h-[92vh] bg-white rounded-md shadow-2xl flex flex-col overflow-hidden border border-slate-200">
@@ -144,6 +145,7 @@ export function SchematicEditorModal({
             title="Schematic SVG Editor"
             onLoad={() => {
               setIframeLoaded(true);
+              onIframeLoad?.();
               if (isOpen && onOpenEditor) {
                 setTimeout(() => onOpenEditor(), 200);
               }

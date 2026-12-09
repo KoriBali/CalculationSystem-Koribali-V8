@@ -28,6 +28,10 @@ import {
   calculateEvaluatedPositionsM,
   calculateEvaluatedPositionM,
 } from "../../calculations/utils/requestPayloadMapper";
+import {
+  buildOpeningPartsPayload,
+  mergeEvaluatedPositionsWithOpening,
+} from "../../calculations/logic/opening/openingCalculation";
 
 // ─── HOOK ────────────────────────────────────────────────────────────────────
 
@@ -419,6 +423,30 @@ export function useReport(paramProjectType) {
     let officialReport = null;
     let runId = null;
 
+    // Resolve openingParts from the latest Opening calculation when Opening is enabled
+    const openingPartsPayload = (() => {
+      if (!openingEnabled) return null;
+      if (
+        Array.isArray(calculatedOp?.openingParts) &&
+        calculatedOp.openingParts.length > 0
+      ) {
+        return calculatedOp.openingParts;
+      }
+      try {
+        const openingTypeData = read("openingType", {});
+        const boxTypeData = read("boxType", {});
+        const rTypeData = read("rType", {});
+        if (openingTypeData?.type) {
+          return buildOpeningPartsPayload({
+            openingType: openingTypeData,
+            boxType: boxTypeData,
+            rType: rTypeData,
+          });
+        }
+      } catch {}
+      return null;
+    })();
+
     if (reqId && activeDraftId && (isStandard ? Boolean(poleHeightId) : true)) {
       try {
         const std = String(liveCondition?.designStandard || liveCondition?.standard || "").toLowerCase();
@@ -513,15 +541,23 @@ export function useReport(paramProjectType) {
           }
         }
 
+        const caseEvaluatedPositionsM = Array.isArray(evaluatedPositionM)
+          ? mergeEvaluatedPositionsWithOpening(
+              evaluatedPositionM,
+              openingPartsPayload || [],
+            )
+          : evaluatedPositionM;
+
         const runResult = await createCaseRun(reqId, activeDraftId, {
           ...(isStandard && effectivePoleHeightId ? { poleStandardHeightId: effectivePoleHeightId } : {}),
           stepPoles: calcCaseStepPoles,
-          evaluatedPositionsM: evaluatedPositionM,
+          evaluatedPositionsM: caseEvaluatedPositionsM,
           directObjects: doList,
           overheadWires: mapCalculationOverheadWires(rawCaseOhw),
           arms: mapCalculationArms(rawCaseArms, materialsList, isOldJil),
           groundPosition,
           ...(isStandard && embedmentLengthMm !== null ? { embedmentLengthMm } : {}),
+          ...(openingPartsPayload ? { openingParts: openingPartsPayload } : {}),
         });
 
         const resolvedRunId = runResult?.run?.id || runResult?.id;
@@ -717,6 +753,11 @@ export function useReport(paramProjectType) {
               }
             }
 
+            const finalEvaluatedPositionsM = mergeEvaluatedPositionsWithOpening(
+              evaluatedPositionsM,
+              openingPartsPayload || [],
+            );
+
             const toolPayload = {
               conditions: {
                 designStandardId,
@@ -734,12 +775,13 @@ export function useReport(paramProjectType) {
               input: {
                 ...(isStandard && resolvedPoleHeightId ? { poleStandardHeightId: resolvedPoleHeightId } : {}),
                 stepPoles: calcStepPoles,
-                evaluatedPositionsM,
+                evaluatedPositionsM: finalEvaluatedPositionsM,
                 directObjects: calcDirectObjects,
                 overheadWires: calcOverheadWires,
                 arms: calcArms,
                 groundPosition,
                 ...(isStandard && embedmentLengthMm !== null ? { embedmentLengthMm } : {}),
+                ...(openingPartsPayload ? { openingParts: openingPartsPayload } : {}),
               },
             };
 

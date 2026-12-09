@@ -1,6 +1,21 @@
 import { Helmet } from "react-helmet";
-import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { Box } from "lucide-react";
+import {
+  useParams,
+  useNavigate,
+  useLocation,
+  Navigate,
+} from "react-router-dom";
+import {
+  Box,
+  CheckCircle,
+  Circle,
+  RotateCcw,
+  ChevronRight,
+  ChevronLeft,
+  Calculator,
+  Lock,
+  Loader2,
+} from "lucide-react";
 
 import { HeaderCalculationPage } from "../../layout/HeaderCalculationPage";
 import { ProjectToolsFlowHeader } from "../../layout/ProjectToolsFlowHeader";
@@ -12,6 +27,8 @@ import { ToastModal } from "../../modals/ToastModal";
 import { FinishCalculationModal } from "../../modals/FinishCalculationModal";
 import { ConfirmSaveDatabaseModal } from "../../modals/ConfirmSaveDatabaseModal";
 import { CoverFormModal } from "../../modals/CoverFormModal";
+import { CalculationRequiredModal } from "../../modals/CalculationRequiredModal";
+import { ConfirmResetAllModal } from "../../modals/ConfirmResetAllModal";
 import {
   saveWorkingSessionToDraft,
   clearActiveDraftId,
@@ -22,7 +39,10 @@ import { useReport } from "../../../../report/hooks/useReport";
 import { ReportLoadingModal } from "../../../../report/components/modals/ReportLoadingModal";
 import { ReportErrorModal } from "../../../../report/components/modals/ReportErrorModal";
 import { useState } from "react";
-import { activeDraftRequestPath, submitCaseForCheck } from "../../../utils/requestCases";
+import {
+  activeDraftRequestPath,
+  submitCaseForCheck,
+} from "../../../utils/requestCases";
 import { useReadOnly } from "../../../contexts/ReadOnlyContext";
 import { getUser } from "../../../../../utils/auth";
 import { NextStepFoundationCard } from "../common/NextStepFoundationCard";
@@ -40,12 +60,14 @@ export default function OpeningFormView() {
   const [showFinishModal, setShowFinishModal] = useState(false);
   const [showDbModal, setShowDbModal] = useState(false);
   const [showCoverModal, setShowCoverModal] = useState(false);
+  const [showFinishBlockedModal, setShowFinishBlockedModal] = useState(false);
+  const [showResetModal, setShowResetModal] = useState(false);
 
   // Read condition to know if standard mode and whether baseplate is enabled
   const condition = (() => {
     try {
       return JSON.parse(
-        sessionStorage.getItem(`${projectType}_condition`) || "{}"
+        sessionStorage.getItem(`${projectType}_condition`) || "{}",
       );
     } catch {
       return {};
@@ -60,16 +82,191 @@ export default function OpeningFormView() {
   const report = useReport(projectType);
   const { isReadOnly } = useReadOnly();
 
+  // Compute live height previews for the Moment Evaluation Source radio options
+  const activeOpeningSpec =
+    opening.openingType?.type === "R" ? opening.rType : opening.boxType;
+
+  const actualOpeningHeightInfo = (() => {
+    const rawCenter = activeOpeningSpec?.opSurfaceHeight;
+    const rawCutLen = activeOpeningSpec?.opLength;
+    if (
+      rawCenter === "" ||
+      rawCenter == null ||
+      rawCutLen === "" ||
+      rawCutLen == null
+    ) {
+      return null;
+    }
+    const centerMm = Number(rawCenter);
+    const cutLenMm = Number(rawCutLen);
+    if (Number.isNaN(centerMm) || Number.isNaN(cutLenMm)) return null;
+    const evalMm = Number((centerMm - cutLenMm / 2).toFixed(2));
+    const evalM = Number((evalMm / 1000).toFixed(4));
+    return { mm: evalMm, m: evalM };
+  })();
+
+  const lowestEvaluatedHeightInfo = (() => {
+    try {
+      const lastPayload = JSON.parse(
+        sessionStorage.getItem(`${projectType}_lastStructuralPayload`) || "null",
+      );
+      const positions = lastPayload?.input?.evaluatedPositionsM;
+      if (Array.isArray(positions) && positions.length > 0) {
+        const numericPos = positions
+          .map(Number)
+          .filter((n) => !Number.isNaN(n));
+        if (numericPos.length > 0) {
+          const minM = Math.min(...numericPos);
+          const minMm = Number((minM * 1000).toFixed(2));
+          return { mm: minMm, m: Number(minM.toFixed(4)) };
+        }
+      }
+      const poleConfig = JSON.parse(
+        sessionStorage.getItem(`${projectType}_poleConfig`) || "{}",
+      );
+      const lowestMm =
+        poleConfig?.lowestHeight !== undefined && poleConfig?.lowestHeight !== ""
+          ? Number(poleConfig.lowestHeight)
+          : 0;
+      if (!Number.isNaN(lowestMm)) {
+        return { mm: lowestMm, m: Number((lowestMm / 1000).toFixed(4)) };
+      }
+    } catch {
+      // Fallback to 0 mm when sessionStorage is unavailable
+    }
+    return { mm: 0, m: 0 };
+  })();
+
+  const selectedMomentSource =
+    opening.openingType?.momentSource || "lowest_evaluated_height";
+
+  const momentSourceOptions = [
+    {
+      value: "lowest_evaluated_height",
+      label: "Lowest Evaluated Height",
+      heightBadge: `${lowestEvaluatedHeightInfo.mm} mm`,
+    },
+    {
+      value: "actual_opening_height",
+      label: "Actual Opening Height",
+      heightBadge: actualOpeningHeightInfo
+        ? `${actualOpeningHeightInfo.mm} mm`
+        : "—",
+    },
+  ];
+
+  const momentSourceSelector = (
+    <div className="border-t mx-4 md:mx-6 border-gray-200 pt-5 pb-5">
+      <label className="block text-xs md:text-sm font-medium text-[#0d3b66] mb-2.5">
+        Moment Evaluation Source{" "}
+        <span className="text-red-500 font-semibold">*</span>
+      </label>
+      <div
+        role="radiogroup"
+        aria-label="Moment Evaluation Source"
+        className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl"
+      >
+        {momentSourceOptions.map((opt) => {
+          const isSelected = selectedMomentSource === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              role="radio"
+              aria-checked={isSelected}
+              disabled={isReadOnly}
+              onClick={() => {
+                if (isReadOnly || isSelected) return;
+                opening.updateOpeningType({ momentSource: opt.value });
+              }}
+              className={`w-full text-left px-3 sm:px-4 py-2 sm:py-2.5 rounded border text-xs md:text-sm flex items-center justify-between gap-2 transition-colors ${
+                isReadOnly
+                  ? "cursor-not-allowed opacity-70 border-gray-200 bg-gray-50 text-gray-500"
+                  : isSelected
+                    ? "border-blue-500 bg-blue-50/50 text-blue-900 font-medium cursor-pointer"
+                    : "border-gray-200 hover:border-gray-400 text-gray-700 bg-white cursor-pointer"
+              }`}
+            >
+              <span className="leading-tight truncate">{opt.label}</span>
+              <span className="flex items-center gap-2 shrink-0">
+                <span
+                  className={`text-xs font-mono tabular-nums ${
+                    isSelected ? "text-blue-700" : "text-gray-400"
+                  }`}
+                >
+                  {opt.heightBadge}
+                </span>
+                {isSelected ? (
+                  <CheckCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500 shrink-0" />
+                ) : (
+                  <Circle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-300 shrink-0" />
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  // Check whether Structural calculation has been completed (required before Opening in Project Tools)
+  const hasStructuralResults = (() => {
+    try {
+      const rawResults = JSON.parse(
+        sessionStorage.getItem(`${projectType}_results`) || "[]",
+      );
+      const isCalcPole = JSON.parse(
+        sessionStorage.getItem(`${projectType}_isCalculatedPole`) || "false",
+      );
+      return (
+        Array.isArray(rawResults) &&
+        rawResults.length > 0 &&
+        (Boolean(isCalcPole) || isReadOnly)
+      );
+    } catch {
+      return false;
+    }
+  })();
+
+  if (isProjectTools && (!isStandard || !hasStructuralResults)) {
+    return <Navigate to="/project-tools/structural" replace />;
+  }
+
+  const handleBack = () => {
+    if (isProjectTools) {
+      navigate("/project-tools/structural");
+      return;
+    }
+    opening.goBack();
+  };
+
+  const handleCalculate = async () => {
+    const ok = await opening.calculate();
+    if (ok) {
+      setTimeout(() => {
+        document
+          .getElementById("results-op")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 100);
+    }
+  };
+
   // Opens cover modal if this is the last step, otherwise navigates to next.
   const handleNextStep = () => {
+    if (isProjectTools) {
+      if (!isReadOnly && !opening.isCalculated) {
+        setShowFinishBlockedModal(true);
+        return;
+      }
+      navigate("/project-tools/result", {
+        state: { justCalculated: true, calcTimestamp: Date.now() },
+      });
+      return;
+    }
     if (isReadOnly) {
       const result = opening.finish(true);
       if (result === "OPEN_COVER") {
-        navigate(
-          isProjectTools
-            ? `/project-tools/report`
-            : `/projects/${projectType}/${draftId}/report`
-        );
+        navigate(`/projects/${projectType}/${draftId}/report`);
       }
       return;
     }
@@ -79,10 +276,6 @@ export default function OpeningFormView() {
     }
     const result = opening.finish();
     if (result === "OPEN_COVER") {
-      if (isProjectTools) {
-        handleGenerateReportClick();
-        return;
-      }
       setShowFinishModal(true);
     }
   };
@@ -113,6 +306,31 @@ export default function OpeningFormView() {
     }
     handleConfirmCover();
   };
+
+  const handleResetInputs = () => {
+    if (isReadOnly) return;
+    if (opening.openingType?.type === "box") {
+      opening.updateBoxType({
+        boxWidth: "",
+        boxDehaba: "",
+        opWidth: "",
+        boxHeight: "",
+        opSurfaceHeight: "",
+        opLength: "",
+        openingDirection: "",
+      });
+    } else if (opening.openingType?.type === "R") {
+      opening.updateRType({
+        opWidth: "",
+        opSurfaceHeight: "",
+        opLength: "",
+        openingDirection: "",
+      });
+    }
+  };
+
+  const actionButtonLabel = isProjectTools ? "Finish" : opening.buttonLabel;
+  const hideActionNextButton = isProjectTools ? false : isFinalStepInStandard;
 
   const handleSaveDraft = () => {
     saveWorkingSessionToDraft(projectType, draftId);
@@ -150,10 +368,21 @@ export default function OpeningFormView() {
           />
         </Helmet>
 
-        <div className={isProjectTools ? "w-full" : "flex-1 rounded-t-2xl hp:rounded-t-xl bg-gray-50"}>
+        <div
+          className={
+            isProjectTools
+              ? "w-full"
+              : "flex-1 rounded-t-2xl hp:rounded-t-xl bg-gray-50"
+          }
+        >
           {isProjectTools ? (
             <div className="w-full max-w-[1440px] mx-auto pt-0">
-              <ProjectToolsFlowHeader currentStep="opening" />
+              <ProjectToolsFlowHeader
+                currentStep="opening"
+                isStandard={isStandard}
+                isStructuralCalculated={hasStructuralResults}
+                isOpeningCalculated={opening.isCalculated}
+              />
             </div>
           ) : (
             <HeaderCalculationPage />
@@ -161,21 +390,16 @@ export default function OpeningFormView() {
 
           <div className="w-full max-w-[1440px] mx-auto pt-0 pb-24 sm:pb-8">
             {/* ── Opening configuration (Opening Type + Detail) ── */}
-            <div
-              className="
-                bg-white
-                mt-6
-                rounded-2xl hp:rounded-xl
-                border border-gray-200
-                shadow-[0_2px_10px_rgba(15,23,42,0.06)]
-                overflow-hidden
-              "
-            >
-              <div className="p-4 md:p-6 space-y-4 md:space-y-6">
+            <div className="border border-gray-300 rounded bg-white overflow-hidden">
+              <div className="p-5 space-y-6">
                 {/* ── Opening Type selector ── */}
                 <div>
-                  <h3 className="text-gray-900 mb-4 flex items-center gap-1 md:gap-2 text-xs md:text-sm font-semibold">
-                    Opening Type <span className="text-red-500 ml-1 font-semibold">*</span>
+                  <h3 className="text-[#0d3b66] mb-3 flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
+                    <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
+                    <span>
+                      Opening Type{" "}
+                      <span className="text-red-500 font-semibold">*</span>
+                    </span>
                   </h3>
                   <OpeningType
                     openingType={opening.openingType}
@@ -187,14 +411,15 @@ export default function OpeningFormView() {
 
                 {/* ── Opening detail section ── */}
                 <div>
-                  <h3 className="text-[#0d3b66] mb-4 flex items-center gap-1 md:gap-2 text-xs md:text-sm font-medium">
-                    <div className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full" />
-                    Opening Specifications
+                  <h3 className="text-[#0d3b66] mb-3 flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
+                    <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
+                    Opening Specifications{" "}
+                    <span className="text-red-500 font-semibold">*</span>
                   </h3>
 
                   {/* Empty state — prompt user to select type first */}
                   {!opening.openingType.type && (
-                    <div className="bg-white rounded-xl md:rounded-2xl shadow-sm border border-gray-200">
+                    <div className="bg-white rounded border border-gray-200">
                       <div className="flex flex-col items-center justify-center text-center py-10">
                         <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
                           <Box className="w-6 h-6 text-gray-400" />
@@ -215,14 +440,9 @@ export default function OpeningFormView() {
                       boxType={opening.boxType}
                       onUpdate={opening.updateBoxType}
                       errors={opening.boxTypeErrors}
-                      onCalculate={opening.calculate}
-                      onBack={opening.goBack}
-                      onNext={handleNextStep}
-                      isCalculated={opening.isCalculated}
-                      buttonLabel={isProjectTools && opening.isLast ? "Generate Report" : opening.buttonLabel}
                       isCalculationAndDrawing={opening.isCalculationAndDrawing}
                       readOnly={isReadOnly}
-                      hideNextButton={isFinalStepInStandard}
+                      extraContent={momentSourceSelector}
                     />
                   )}
 
@@ -232,60 +452,203 @@ export default function OpeningFormView() {
                       rType={opening.rType}
                       onUpdate={opening.updateRType}
                       errors={opening.rTypeErrors}
-                      onCalculate={opening.calculate}
-                      onBack={opening.goBack}
-                      onNext={handleNextStep}
-                      isCalculated={opening.isCalculated}
-                      buttonLabel={isProjectTools && opening.isLast ? "Generate Report" : opening.buttonLabel}
                       isCalculationAndDrawing={opening.isCalculationAndDrawing}
                       readOnly={isReadOnly}
-                      hideNextButton={isFinalStepInStandard}
+                      extraContent={momentSourceSelector}
                     />
                   )}
                 </div>
               </div>
             </div>
 
+            {/* ── Action buttons (outside white card — matches Structural page layout) ── */}
+            {opening.openingType.type && (
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-3 pt-[30px] border-t border-gray-200">
+                {/* Left group: Back + Reset */}
+                <div className="flex items-center gap-3 hp:gap-2">
+                  <button
+                    type="button"
+                    onClick={handleBack}
+                    title="Back"
+                    className="flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
+                      rounded font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] text-xs md:text-sm
+                      ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span className="hp:hidden">Back</span>
+                  </button>
+
+                  {!isReadOnly && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="h-6 w-px bg-gray-300 mx-1 hp:mx-0.5"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowResetModal(true)}
+                        title="Reset"
+                        className="flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
+                          rounded font-medium bg-white hover:bg-red-50 text-red-500 hover:text-red-600 text-xs md:text-sm
+                          border border-red-300 transition-colors cursor-pointer"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        <span className="hp:hidden">Reset</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {/* Right group: Calculate Results + Finish */}
+                <div className="flex items-center gap-3 hp:gap-2">
+                  {isReadOnly ? (
+                    <button
+                      type="button"
+                      disabled
+                      title="Calculations are locked in Read-Only mode"
+                      className="flex justify-center items-center gap-2 px-5 py-2.5 hp:px-4 hp:py-2 md:px-6 rounded font-medium text-xs md:text-sm bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
+                    >
+                      <Lock className="w-4 h-4" />
+                      <span className="hp:text-[11px] whitespace-nowrap">
+                        {opening.isCalculated
+                          ? "Results Locked"
+                          : "Calculation Locked"}
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleCalculate}
+                      disabled={opening.loading}
+                      className={`flex justify-center items-center gap-2 px-5 py-2.5 hp:px-4 hp:py-2 md:px-6
+                        rounded font-medium text-xs md:text-sm transition-colors
+                        ${
+                          opening.loading
+                            ? "bg-[#0d3b66] text-white opacity-60 cursor-not-allowed shadow-sm"
+                            : opening.isCalculated
+                              ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm cursor-pointer"
+                              : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
+                        }`}
+                    >
+                      {opening.loading ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span className="hp:text-[11px] whitespace-nowrap">
+                            Calculating...
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Calculator className="w-4 h-4" />
+                          <span className="hp:text-[11px] whitespace-nowrap">
+                            Calculate Results
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  )}
+
+                  {!hideActionNextButton &&
+                    (isReadOnly ? (
+                      <button
+                        type="button"
+                        onClick={handleNextStep}
+                        title={actionButtonLabel}
+                        className="flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
+                          rounded font-medium transition-colors text-xs md:text-sm bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
+                      >
+                        <span className="hp:hidden">{actionButtonLabel}</span>
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleNextStep}
+                        disabled={opening.loading}
+                        aria-disabled={!opening.isCalculated}
+                        title={
+                          !opening.isCalculated
+                            ? 'Click "Calculate Results" first'
+                            : actionButtonLabel
+                        }
+                        className={`flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
+                          rounded font-medium transition-colors text-xs md:text-sm
+                          ${
+                            !opening.isCalculated || opening.loading
+                              ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
+                              : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
+                          }`}
+                      >
+                        <span className="hp:hidden">{actionButtonLabel}</span>
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
+
             {/* ── Next Step Card (When Opening is the last tab in Standard Embedment mode) ── */}
-            {isFinalStepInStandard && (
+            {!isProjectTools && isFinalStepInStandard && (
               <NextStepFoundationCard
                 parentType="opening"
                 projectType={projectType}
                 isCalculated={opening.isCalculated}
                 isReadOnly={isReadOnly}
-                initialOption={condition?.foundationEnabled ? "foundation" : null}
+                initialOption={
+                  condition?.foundationEnabled ? "foundation" : null
+                }
                 onProceedToFoundation={() => {
-                  sessionStorage.setItem(`${projectType}_foundation_step_choice`, "foundation");
-                  const raw = sessionStorage.getItem(`${projectType}_condition`);
+                  sessionStorage.setItem(
+                    `${projectType}_foundation_step_choice`,
+                    "foundation",
+                  );
+                  const raw = sessionStorage.getItem(
+                    `${projectType}_condition`,
+                  );
                   const prev = raw ? JSON.parse(raw) : {};
                   const next = { ...prev, foundationEnabled: true };
-                  sessionStorage.setItem(`${projectType}_condition`, JSON.stringify(next));
+                  sessionStorage.setItem(
+                    `${projectType}_condition`,
+                    JSON.stringify(next),
+                  );
 
-                  const rawConfig = sessionStorage.getItem(`${projectType}_calculation_config`);
+                  const rawConfig = sessionStorage.getItem(
+                    `${projectType}_calculation_config`,
+                  );
                   const prevConfig = rawConfig ? JSON.parse(rawConfig) : {};
                   sessionStorage.setItem(
                     `${projectType}_calculation_config`,
-                    JSON.stringify({ ...prevConfig, foundation: true })
+                    JSON.stringify({ ...prevConfig, foundation: true }),
                   );
                   notifyCalculationProgressChanged();
                   navigate(
                     isProjectTools
                       ? `/project-tools/foundation`
-                      : `/projects/${projectType}/${draftId}/foundation`
+                      : `/projects/${projectType}/${draftId}/foundation`,
                   );
                 }}
                 onFinishWithoutFoundation={() => {
-                  sessionStorage.setItem(`${projectType}_foundation_step_choice`, "finish");
-                  const raw = sessionStorage.getItem(`${projectType}_condition`);
+                  sessionStorage.setItem(
+                    `${projectType}_foundation_step_choice`,
+                    "finish",
+                  );
+                  const raw = sessionStorage.getItem(
+                    `${projectType}_condition`,
+                  );
                   const prev = raw ? JSON.parse(raw) : {};
                   const next = { ...prev, foundationEnabled: false };
-                  sessionStorage.setItem(`${projectType}_condition`, JSON.stringify(next));
+                  sessionStorage.setItem(
+                    `${projectType}_condition`,
+                    JSON.stringify(next),
+                  );
 
-                  const rawConfig = sessionStorage.getItem(`${projectType}_calculation_config`);
+                  const rawConfig = sessionStorage.getItem(
+                    `${projectType}_calculation_config`,
+                  );
                   const prevConfig = rawConfig ? JSON.parse(rawConfig) : {};
                   sessionStorage.setItem(
                     `${projectType}_calculation_config`,
-                    JSON.stringify({ ...prevConfig, foundation: false })
+                    JSON.stringify({ ...prevConfig, foundation: false }),
                   );
                   notifyCalculationProgressChanged();
                   handleGenerateReportClick();
@@ -294,10 +657,11 @@ export default function OpeningFormView() {
             )}
 
             {/* ── Result table ── */}
-            <div id="results-op">
+            <div id="results-op" className="scroll-mt-6">
               {opening.showResultsOp && (
                 <OpeningResultTable
                   openingType={opening.calculatedOp?.openingType}
+                  calculatedOp={opening.calculatedOp}
                 />
               )}
             </div>
@@ -331,6 +695,23 @@ export default function OpeningFormView() {
         projectType={projectType}
         draftId={draftId}
         onConfirm={handleConfirmCover}
+      />
+
+      {/* ── Calculation Required Modal (Opening -> Result) ── */}
+      <CalculationRequiredModal
+        open={showFinishBlockedModal}
+        onClose={() => setShowFinishBlockedModal(false)}
+        title="Calculation Notice"
+        message='Please click "Calculate Results" on this Opening page first before proceeding to the Result page.'
+      />
+
+      {/* ── Reset Confirmation Modal ── */}
+      <ConfirmResetAllModal
+        open={showResetModal}
+        onClose={() => setShowResetModal(false)}
+        onReset={handleResetInputs}
+        title="Reset all inputs on this section?"
+        description="This will clear all inputs entered in this section. This action cannot be undone."
       />
 
       {/* ── Report Generation Loading & Error Modals ── */}

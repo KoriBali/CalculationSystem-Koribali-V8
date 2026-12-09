@@ -19,7 +19,7 @@ import {
 } from "../../services/masterDataService";
 import { resolveStandardHeightId } from "../../services/poleStandardService";
 
-function transformBackendCalculationResult(
+export function transformBackendCalculationResult(
   res,
   poles,
   directObjects,
@@ -105,7 +105,7 @@ function transformBackendCalculationResult(
   };
 }
 
-function formatCalculationError(apiErr) {
+export function formatCalculationError(apiErr) {
   console.error("Backend calculation failed:", apiErr);
   const detail = apiErr?.response?.data?.detail;
   let msg = "Structural calculation failed on the backend server.";
@@ -138,6 +138,160 @@ function formatCalculationError(apiErr) {
     msg = apiErr.message;
   }
   return new Error(msg);
+}
+
+/**
+ * Membangun payload `{ conditions, input }` standar untuk endpoint
+ * `POST /api/project-tools/calculation/pole/calculate`.
+ * Dapat dipanggil oleh Structural maupun Opening (dengan tambahan `openingParts`).
+ */
+export async function buildProjectToolsCalculationPayload({
+  condition,
+  poleConfig,
+  poles,
+  directObjects,
+  overheadWires,
+  arms,
+  straightPoleStandard,
+  taperPoleStandard,
+}) {
+  if (!poles || poles.length === 0) {
+    throw new Error("Pole data is required for calculation.");
+  }
+
+  const isStandard = condition?.poleType === "standard";
+
+  const lowestHeight =
+    poleConfig?.lowestHeight !== undefined && poleConfig?.lowestHeight !== ""
+      ? poleConfig.lowestHeight
+      : "0";
+
+  const isEmbedment =
+    isStandard &&
+    (taperPoleStandard?.groundPosition === "embedment" ||
+      taperPoleStandard?.installationPole === "embedment" ||
+      condition?.groundPosition === "embedment" ||
+      condition?.installationPole === "embedment");
+
+  const isUnderGL =
+    isStandard &&
+    !isEmbedment &&
+    (taperPoleStandard?.groundPosition === "underGL" ||
+      taperPoleStandard?.groundPosition === "under_gl" ||
+      condition?.groundPosition === "under_gl");
+
+  const poleStandardType = isStandard
+    ? (taperPoleStandard?.poleType ||
+        condition?.taperPoleType ||
+        straightPoleStandard?.poleType ||
+        "")
+    : "";
+
+  let poleStandardHeightId = isStandard
+    ? (taperPoleStandard?.poleStandardHeightId ||
+        straightPoleStandard?.poleStandardHeightId ||
+        null)
+    : null;
+
+  if (isStandard && poleStandardType) {
+    const nominalH =
+      taperPoleStandard?.height ||
+      condition?.height ||
+      (poles?.[0]?.zHeight ? Number(poles[0].zHeight) / 1000 : null);
+
+    const dynamicallyResolvedId = await resolveStandardHeightId({
+      poleType: poleStandardType,
+      nominalHeight: nominalH,
+      isUnderGL,
+    });
+    if (dynamicallyResolvedId) {
+      poleStandardHeightId = dynamicallyResolvedId;
+    }
+  }
+
+  const lowestHeightNum = Number(lowestHeight);
+  const groundPosition = isStandard
+    ? isEmbedment
+      ? "embedment"
+      : isUnderGL
+        ? "under_gl"
+        : "on_gl"
+    : lowestHeightNum < 0
+      ? "under_gl"
+      : "on_gl";
+
+  const evaluatedPositionsM = calculateEvaluatedPositionsM({
+    isStandard,
+    poleStandardType,
+    poles,
+    lowestHeight,
+    groundPosition,
+    isEmbedment,
+  });
+
+  const std = String(
+    condition?.designStandard || condition?.standard || "",
+  ).toLowerCase();
+  const isOldJil =
+    (std.includes("jil") ||
+      std.includes("lighting") ||
+      std === "old_lighting_pole" ||
+      std === "old_jil" ||
+      std === "jil") &&
+    !std.includes("new");
+
+  const materialsList = await getMasterMaterials();
+
+  const calcStepPoles = mapCalculationStepPoles(poles, materialsList);
+  const calcDirectObjects = mapCalculationDirectObjects(directObjects, isOldJil);
+  const calcOverheadWires = mapCalculationOverheadWires(overheadWires);
+  const calcArms = mapCalculationArms(arms, materialsList, isOldJil);
+
+  const embedmentLengthMm =
+    isEmbedment &&
+    (taperPoleStandard?.embedmentLength || poleConfig?.embedmentLength)
+      ? Number(taperPoleStandard?.embedmentLength || poleConfig?.embedmentLength)
+      : null;
+
+  let designStandardId = condition?.designStandardId;
+  if (!designStandardId) {
+    const standardsList = await getMasterDesignStandards();
+    designStandardId = resolveDesignStandardId(
+      condition?.designStandard || condition?.standard,
+      standardsList,
+    );
+  }
+  if (!designStandardId) {
+    throw new Error(
+      "Design standard could not be resolved. Please ensure master data is loaded or re-select the standard from the Initial step.",
+    );
+  }
+
+  return {
+    conditions: {
+      designStandardId,
+      windSpeed: Number(condition?.designWindSpeed ?? condition?.windSpeed ?? 60),
+      airDensity: Number(
+        condition?.designAirDensity ?? condition?.airDensity ?? 1.23,
+      ),
+      horizontalAcceleration: condition?.horizontalAcceleration
+        ? Number(condition.horizontalAcceleration)
+        : null,
+      responseRatio: condition?.responseRatio
+        ? Number(condition.responseRatio)
+        : null,
+    },
+    input: {
+      ...(isStandard && poleStandardHeightId ? { poleStandardHeightId } : {}),
+      stepPoles: calcStepPoles,
+      evaluatedPositionsM,
+      directObjects: calcDirectObjects,
+      overheadWires: calcOverheadWires,
+      arms: calcArms,
+      groundPosition,
+      ...(isStandard && embedmentLengthMm !== null ? { embedmentLengthMm } : {}),
+    },
+  };
 }
 
 /**
@@ -360,7 +514,17 @@ export async function executePoleCalculation({
         overheadWires,
         arms,
       );
-      if (parsed) return parsed;
+      if (parsed) {
+        try {
+          const activeProjectType =
+            sessionStorage.getItem("projectType") || "lighting-project";
+          sessionStorage.setItem(
+            `${activeProjectType}_lastStructuralPayload`,
+            JSON.stringify(sessionPayload),
+          );
+        } catch {}
+        return parsed;
+      }
     } catch (apiErr) {
       if (apiErr?.response?.status && apiErr.response.status !== 404) {
         throw formatCalculationError(apiErr);

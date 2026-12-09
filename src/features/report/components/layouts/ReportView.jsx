@@ -1717,6 +1717,7 @@ export function ReportView() {
     sendParameters,
     resetToDefault,
     openEditor,
+    notifyIframeLoad,
   } = useSchematicBridge({
     iframeRef,
     schematicUrl: DEFAULT_SCHEMATIC_URL,
@@ -2143,6 +2144,7 @@ export function ReportView() {
         schematicUrl={DEFAULT_SCHEMATIC_URL}
         onOpenEditor={openEditor}
         onReset={handleRegenerateSchematic}
+        onIframeLoad={notifyIframeLoad}
         isEdited={Boolean(schematicData?.editedSvg)}
       />
 

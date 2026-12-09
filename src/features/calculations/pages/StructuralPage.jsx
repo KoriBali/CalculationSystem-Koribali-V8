@@ -66,10 +66,12 @@ import { usePoleStandardData } from "../hooks/usePoleStandardData";
 
 // Komponen Ilustrasi, Tabel, & Modal
 import { ProjectToolsFlowHeader } from "../components/layout/ProjectToolsFlowHeader";
+import { ResultsTableView } from "../components/tables/pole-result/ResultTableView";
 import { FormSelect } from "../../../shared/components/FormSelect";
 import { ToastModal } from "../components/modals/ToastModal";
 import { ConfirmDeleteModal } from "../components/modals/ConfirmDeleteModal";
 import { ConfirmReduceModal } from "../components/modals/ConfirmReduceModal";
+import { CalculationRequiredModal } from "../components/modals/CalculationRequiredModal";
 import { isOhwPopulated } from "../utils/requestPayloadMapper";
 import {
   getUnderGLDepthDeltaMm,
@@ -408,6 +410,9 @@ export default function StructuralPage() {
     condition?.groundPosition ||
     "onGL";
 
+  const isStandard = condition.poleType === "standard";
+  const summarySectionRef = useRef(null);
+
   const handleCalculateClick = async () => {
     if (calculation.loading) return;
 
@@ -419,7 +424,33 @@ export default function StructuralPage() {
       calculation.displayResult,
     );
 
-    // Jika hasil sudah up-to-date (atau draft sudah terkunci & punya hasil), langsung buka halaman Result
+    // Mode Standard: tetap di halaman Structural, tampilkan tabel summary OK/NG di bawah
+    // dan aktifkan tombol "Next: Opening" setelah kalkulasi berhasil.
+    if (isStandard) {
+      if (alreadyUpToDate || (isSavedToDb && calculation.results?.length > 0)) {
+        summarySectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+        return;
+      }
+      if (isSavedToDb) return;
+      try {
+        const isSuccess = await calculation.calculate();
+        if (!isSuccess) return;
+        setTimeout(() => {
+          summarySectionRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        }, 120);
+      } catch {
+        // errors handled inside calculation hook
+      }
+      return;
+    }
+
+    // Mode Custom: jika hasil sudah up-to-date (atau draft terkunci & punya hasil), langsung buka halaman Result
     if (alreadyUpToDate || (isSavedToDb && calculation.results?.length > 0)) {
       navigate("/project-tools/result");
       return;
@@ -441,7 +472,6 @@ export default function StructuralPage() {
     }
   };
 
-  const isStandard = condition.poleType === "standard";
   const installationType =
     condition.installationPole ||
     poleStandardForm.taperPoleStandard?.installationPole ||
@@ -1265,6 +1295,7 @@ export default function StructuralPage() {
   };
 
   // ── Delete Confirmation Modal State ──
+  const [showOpeningBlockedModal, setShowOpeningBlockedModal] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState({
     open: false,
     itemName: "",
@@ -2010,7 +2041,14 @@ export default function StructuralPage() {
       </Helmet>
 
       {/* ── TOP HEADER / BREADCRUMB BAR (Unified Project Tools Flow Header) ── */}
-      <ProjectToolsFlowHeader currentStep="structural" />
+      <ProjectToolsFlowHeader
+        currentStep="structural"
+        isStandard={isStandard}
+        isStructuralCalculated={
+          isCalculationUpToDate || (isSavedToDb && hasCalculationResults)
+        }
+        onLockedStepClick={() => setShowOpeningBlockedModal(true)}
+      />
 
       {/* ── LOCKED BANNER (Displayed after draft is saved to selected project) ── */}
       {isSavedToDb && projectInfo && (
@@ -5186,62 +5224,162 @@ export default function StructuralPage() {
         })()}
       </div>
 
-      {/* ── ACTION BUTTON: Calculate / Recalculate / View Results ── */}
-      <div className="mt-8 flex items-center justify-end gap-3 pt-[30px] border-t border-gray-200">
-        <button
-          type="button"
-          onClick={handleCalculateClick}
-          disabled={
-            calculation.loading || (isSavedToDb && !hasCalculationResults)
-          }
-          title={
-            isSavedToDb && !hasCalculationResults
-              ? "This calculation draft has been saved and locked."
-              : isCalculationUpToDate || (isSavedToDb && hasCalculationResults)
-                ? "View calculated structural results"
-                : needsRecalculate
-                  ? "Input values have changed. Click to recalculate results."
-                  : "Calculate structural results"
-          }
-          className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-colors flex items-center gap-2 ${
-            calculation.loading
-              ? "bg-[#0d3b66] text-white opacity-60 cursor-not-allowed shadow-sm"
-              : isSavedToDb && !hasCalculationResults
-                ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed"
-                : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white cursor-pointer shadow-sm"
-          }`}
-        >
-          {calculation.loading ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>
-                {hasCalculationResults ? "Recalculating..." : "Calculating..."}
-              </span>
-            </>
-          ) : isCalculationUpToDate ||
-            (isSavedToDb && hasCalculationResults) ? (
-            <>
-              <span>View Results</span>
+      {/* ── ACTION BUTTONS: Standard (Calculate Results + Next: Opening) / Custom (Calculate -> Result) ── */}
+      <div className="mt-8 flex flex-wrap items-center justify-end gap-3 pt-[30px] border-t border-gray-200">
+        {isStandard ? (
+          <>
+            <button
+              type="button"
+              onClick={handleCalculateClick}
+              disabled={calculation.loading || isSavedToDb}
+              title={
+                isSavedToDb
+                  ? "This calculation draft has been saved and locked."
+                  : needsRecalculate
+                    ? "Input values have changed. Click to recalculate results."
+                    : "Calculate structural results"
+              }
+              className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-colors flex items-center gap-2 ${
+                calculation.loading
+                  ? "bg-[#0d3b66] text-white opacity-60 cursor-not-allowed shadow-sm"
+                  : isSavedToDb
+                    ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed"
+                    : isCalculationUpToDate
+                      ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] cursor-pointer shadow-sm"
+                      : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white cursor-pointer shadow-sm"
+              }`}
+            >
+              {calculation.loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>
+                    {hasCalculationResults
+                      ? "Recalculating..."
+                      : "Calculating..."}
+                  </span>
+                </>
+              ) : isSavedToDb ? (
+                <>
+                  <Lock className="w-4 h-4" />
+                  <span>Calculation Locked</span>
+                </>
+              ) : needsRecalculate ? (
+                <>
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Recalculate Results</span>
+                </>
+              ) : (
+                <>
+                  <Calculator className="w-4 h-4" />
+                  <span>Calculate Results</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (calculation.loading) return;
+                if (
+                  !(isCalculationUpToDate || (isSavedToDb && hasCalculationResults))
+                ) {
+                  setShowOpeningBlockedModal(true);
+                  return;
+                }
+                navigate("/project-tools/opening");
+              }}
+              disabled={calculation.loading}
+              aria-disabled={
+                !(isCalculationUpToDate || (isSavedToDb && hasCalculationResults))
+              }
+              title={
+                isCalculationUpToDate || (isSavedToDb && hasCalculationResults)
+                  ? "Proceed to Opening calculation"
+                  : 'Click "Calculate Results" first to enable Next: Opening'
+              }
+              className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-colors flex items-center gap-2 ${
+                (isCalculationUpToDate ||
+                  (isSavedToDb && hasCalculationResults)) &&
+                !calculation.loading
+                  ? "bg-[#0d3b66] hover:bg-[#0a2e50] text-white cursor-pointer shadow-sm"
+                  : "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed"
+              }`}
+            >
+              <span>Next: Opening</span>
               <ArrowRight className="w-4 h-4" />
-            </>
-          ) : isSavedToDb ? (
-            <>
-              <Lock className="w-4 h-4" />
-              <span>Calculation Locked</span>
-            </>
-          ) : needsRecalculate ? (
-            <>
-              <RotateCcw className="w-4 h-4" />
-              <span>Recalculate Results</span>
-            </>
-          ) : (
-            <>
-              <Calculator className="w-4 h-4" />
-              <span>Calculate Results</span>
-            </>
-          )}
-        </button>
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={handleCalculateClick}
+            disabled={
+              calculation.loading || (isSavedToDb && !hasCalculationResults)
+            }
+            title={
+              isSavedToDb && !hasCalculationResults
+                ? "This calculation draft has been saved and locked."
+                : isCalculationUpToDate || (isSavedToDb && hasCalculationResults)
+                  ? "View calculated structural results"
+                  : needsRecalculate
+                    ? "Input values have changed. Click to recalculate results."
+                    : "Calculate structural results"
+            }
+            className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-colors flex items-center gap-2 ${
+              calculation.loading
+                ? "bg-[#0d3b66] text-white opacity-60 cursor-not-allowed shadow-sm"
+                : isSavedToDb && !hasCalculationResults
+                  ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed"
+                  : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white cursor-pointer shadow-sm"
+            }`}
+          >
+            {calculation.loading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>
+                  {hasCalculationResults ? "Recalculating..." : "Calculating..."}
+                </span>
+              </>
+            ) : isCalculationUpToDate ||
+              (isSavedToDb && hasCalculationResults) ? (
+              <>
+                <span>View Results</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            ) : isSavedToDb ? (
+              <>
+                <Lock className="w-4 h-4" />
+                <span>Calculation Locked</span>
+              </>
+            ) : needsRecalculate ? (
+              <>
+                <RotateCcw className="w-4 h-4" />
+                <span>Recalculate Results</span>
+              </>
+            ) : (
+              <>
+                <Calculator className="w-4 h-4" />
+                <span>Calculate Results</span>
+              </>
+            )}
+          </button>
+        )}
       </div>
+
+      {/* ── INLINE STRUCTURAL SUMMARY TABLE (Standard Mode — shown after Calculate Results) ── */}
+      {isStandard && hasCalculationResults && (
+        <div
+          id="structural-summary-section"
+          ref={summarySectionRef}
+          className="mt-8 scroll-mt-6"
+        >
+          <ResultsTableView
+            results={calculation.results}
+            display={calculation.displayResult}
+            calculationKey={calculation.calculationKey}
+          />
+        </div>
+      )}
 
       {/* Confirm Delete Modal */}
       <ConfirmDeleteModal
@@ -5281,6 +5419,22 @@ export default function StructuralPage() {
             onCancel: null,
           });
         }}
+      />
+
+      {/* Calculation Required Modal (when user attempts to open Opening before calculating Structural) */}
+      <CalculationRequiredModal
+        open={showOpeningBlockedModal}
+        onClose={() => setShowOpeningBlockedModal(false)}
+        title={
+          needsRecalculate
+            ? "Recalculation Required"
+            : "Calculation Notice"
+        }
+        message={
+          needsRecalculate
+            ? "Input values have changed since the last calculation. Please recalculate the structural results on this page before proceeding to the Opening step."
+            : 'Please click "Calculate Results" on this Structural page first before proceeding to the Opening step.'
+        }
       />
 
       {/* Toast Modal for feedback/notifications */}

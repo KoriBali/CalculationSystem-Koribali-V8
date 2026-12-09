@@ -57,11 +57,13 @@ export function useOpeningForm() {
 
   // ── Persisted state ──
 
-  // Opening type selection (box / r)
+  // Opening type selection (box / R) & moment evaluation source
   const [openingType, setOpeningType] = useProjectStorage(
     projectType,
     "openingType",
-    isStandard ? STANDARD_OPENING_TYPE : { type: "" },
+    isStandard
+      ? STANDARD_OPENING_TYPE
+      : { type: "", momentSource: "lowest_evaluated_height" },
   );
 
   // Box type dimension inputs
@@ -72,6 +74,7 @@ export function useOpeningForm() {
       ? STANDARD_BOX_TYPE
       : {
           boxWidth: "",
+          boxDehaba: "",
           opWidth: "",
           boxHeight: "",
           opSurfaceHeight: "",
@@ -83,17 +86,39 @@ export function useOpeningForm() {
   // Auto-select Box Type and auto-fill defaults for Standard Pole
   useEffect(() => {
     if (isStandard) {
-      setOpeningType((prev) => (!prev?.type ? STANDARD_OPENING_TYPE : prev));
+      setOpeningType((prev) => {
+        if (!prev?.type) return STANDARD_OPENING_TYPE;
+        if (!prev?.momentSource) {
+          return {
+            ...prev,
+            momentSource: STANDARD_OPENING_TYPE.momentSource,
+          };
+        }
+        return prev;
+      });
       setBoxType((prev) => {
-        if (!prev?.boxHeight && !prev?.boxWidth && !prev?.opWidth) {
+        if (
+          !prev?.boxHeight &&
+          !prev?.boxWidth &&
+          !prev?.opWidth &&
+          !prev?.boxDehaba
+        ) {
           return {
             ...prev,
             boxHeight: prev?.boxHeight || STANDARD_BOX_TYPE.boxHeight,
             boxWidth: prev?.boxWidth || STANDARD_BOX_TYPE.boxWidth,
+            boxDehaba: prev?.boxDehaba || STANDARD_BOX_TYPE.boxDehaba,
             opWidth: prev?.opWidth || STANDARD_BOX_TYPE.opWidth,
             opSurfaceHeight:
               prev?.opSurfaceHeight || STANDARD_BOX_TYPE.opSurfaceHeight,
             opLength: prev?.opLength || STANDARD_BOX_TYPE.opLength,
+          };
+        }
+        // Backfill boxDehaba for pre-existing Standard sessions saved before boxDehaba existed
+        if (prev && prev.boxDehaba === undefined) {
+          return {
+            ...prev,
+            boxDehaba: STANDARD_BOX_TYPE.boxDehaba,
           };
         }
         return prev;
@@ -240,7 +265,7 @@ export function useOpeningForm() {
         validation.typeErrors || validation.boxErrors || validation.rErrors || {};
       showToast(firstErrorMessage(firstErrors) || validation.message);
       scrollToFirstError(firstErrors);
-      return;
+      return false;
     }
 
     try {
@@ -250,17 +275,24 @@ export function useOpeningForm() {
         openingType,
         boxType,
         rType,
+        projectType,
       });
 
       // Persist result alongside its opening type for the result table
-      setCalculatedOp({ ...data, openingType });
+      setCalculatedOp({
+        ...data,
+        openingType,
+        calculatedAt: Date.now(),
+      });
       setShowResultsOp(true);
       setIsCalculated(true);
       // Let Header re-read sessionStorage now — otherwise the next tab
       // stays locked-looking until the user also clicks Next and navigates.
       notifyCalculationProgressChanged();
+      return true;
     } catch (err) {
       showToast(err?.message || "Something went wrong");
+      return false;
     } finally {
       setLoading(false);
     }

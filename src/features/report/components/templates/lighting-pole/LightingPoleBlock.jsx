@@ -52,81 +52,123 @@ const formatShapeFactor = (val, fallback = "") => {
 };
 
 /**
- * Dedicated 1-page block: ■BOX開口部断面性能の算定 (selalu 1 halaman A4 tersendiri seperti Page 2 Schematic)
- * Bila data `officialReport.opening` belum tersedia dari BE, nilai angka dibiarkan kosong dan hanya satuan yang tampil.
+ * Format angka allowable stress: bilangan bulat tampil tanpa desimal (235.0 -> "235"),
+ * selain itu 1 desimal (235.5 -> "235.5").
  */
-const createOpeningBoxDedicatedBlock = (officialReport = null) => {
-  const opening = officialReport?.opening ?? null;
+const formatAllowableStress = (val, fallback = "") => {
+  if (val === undefined || val === null || val === "") return fallback;
+  const n = Number(val);
+  if (Number.isNaN(n)) return String(val);
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+};
+
+/**
+ * Normalisasi `officialReport.openingParts` (array atau single object) menjadi array opening parts.
+ */
+const normalizeOpeningParts = (officialReport = null) => {
+  const raw = officialReport?.openingParts;
+  if (Array.isArray(raw)) return raw.filter(Boolean);
+  if (raw && typeof raw === "object") return [raw];
+  return [];
+};
+
+/**
+ * Helper bersama untuk mengekstrak field umum opening dari response BE `openingParts[i]`.
+ */
+const extractCommonOpeningFields = (
+  opening = {},
+  defaultModulusName = "Zy1",
+) => {
+  const sp = opening?.sectionProperties ?? {};
+  const geom = opening?.geometry ?? {};
 
   const pickNum = (val, formatter) =>
     val !== undefined && val !== null && val !== "" ? formatter(val) : "";
 
-  const ixDisplay = pickNum(
-    opening?.ixCm4 ?? opening?.momentOfInertiaXCm4 ?? opening?.Ix,
-    toFixed2,
-  );
-  const iyDisplay = pickNum(
-    opening?.iyCm4 ?? opening?.momentOfInertiaYCm4 ?? opening?.Iy,
-    toFixed2,
-  );
-  const zxDisplay = pickNum(
-    opening?.zxCm3 ?? opening?.sectionModulusXCm3 ?? opening?.Zx,
-    toFixed2,
-  );
-  const zy1Display = pickNum(
-    opening?.zy1Cm3 ?? opening?.sectionModulusY1Cm3 ?? opening?.Zy1,
-    toFixed2,
-  );
-  const zy2Display = pickNum(
-    opening?.zy2Cm3 ?? opening?.sectionModulusY2Cm3 ?? opening?.Zy2,
-    toFixed2,
-  );
-  const mDisplay = pickNum(
-    opening?.bendingMomentNm ?? opening?.momentNm ?? opening?.M,
-    toFixed1,
-  );
-  const opStressDisplay = pickNum(
-    opening?.calculatedStressNMm2 ?? opening?.stressNMm2,
-    toFixed1,
-  );
-  const rawAllow = opening?.allowableStressNMm2;
-  const opAllowDisplay =
-    rawAllow !== undefined && rawAllow !== null && rawAllow !== ""
-      ? String(Math.round(Number(rawAllow)))
-      : "";
-  const opStatusText =
-    opening?.status != null && opening.status !== ""
-      ? String(opening.status).toLowerCase() === "ok"
-        ? "O.K"
-        : "N.G"
-      : "";
+  const governingModulusName =
+    opening?.governingSectionModulusName || defaultModulusName;
 
-  // Nilai dimensi pada gambar opening (fallback ke dummy referensi selama BE belum kirim data opening)
-  const diag = opening?.diagram ?? opening ?? {};
-  const dVal = (val, dummy) =>
-    val !== undefined && val !== null && val !== "" ? String(val) : dummy;
+  const mDisplay = pickNum(opening?.maxBendingMomentNm, toFixed1);
+  const rawStress = opening?.calculatedStressNMm2;
+  const opStressDisplay = pickNum(rawStress, toFixed1);
+  const rawAllow = opening?.allowableStressNMm2;
+  const opAllowDisplay = formatAllowableStress(rawAllow);
+
+  const hasStatus = opening?.status != null && opening.status !== "";
+  const isOk = hasStatus
+    ? String(opening.status).toLowerCase() === "ok"
+    : rawStress != null &&
+        rawAllow != null &&
+        !Number.isNaN(Number(rawStress)) &&
+        !Number.isNaN(Number(rawAllow))
+      ? Number(rawStress) <= Number(rawAllow)
+      : true;
+
+  const opStatusText = hasStatus ? (isOk ? "O.K" : "N.G") : "";
+  const comparisonOp = isOk ? "<" : ">";
+
+  const engineeringNote =
+    opening?.engineeringNote ||
+    `安全側として、地際部の応力を採用し最弱断面方向にて検討する。(${governingModulusName})`;
+
+  return {
+    sp,
+    geom,
+    pickNum,
+    governingModulusName,
+    mDisplay,
+    opStressDisplay,
+    opAllowDisplay,
+    opStatusText,
+    comparisonOp,
+    engineeringNote,
+  };
+};
+
+/**
+ * Dedicated 1-page block: ■BOX開口部断面性能の算定 (selalu 1 halaman A4 tersendiri seperti Page 2 Schematic)
+ */
+const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
+  const {
+    sp,
+    geom,
+    pickNum,
+    governingModulusName,
+    mDisplay,
+    opStressDisplay,
+    opAllowDisplay,
+    opStatusText,
+    comparisonOp,
+    engineeringNote,
+  } = extractCommonOpeningFields(opening, "Zy1");
+
+  const ixDisplay = pickNum(sp.combinedIxCm4, toFixed2);
+  const iyDisplay = pickNum(sp.combinedIyCm4, toFixed2);
+  const zxDisplay = pickNum(sp.sectionModulusZxCm3, toFixed2);
+  const zy1Display = pickNum(sp.sectionModulusZy1Cm3, toFixed2);
+  const zy2Display = pickNum(sp.sectionModulusZy2Cm3, toFixed2);
 
   const diagValues = {
-    a: dVal(diag.a, "150"),
-    b: dVal(diag.b, "130"),
-    c: dVal(diag.c, "53.5"),
-    d: dVal(diag.d, "40.7"),
-    e: dVal(diag.e, "29.0"),
-    f: dVal(diag.f, "86.7"),
-    g: dVal(diag.g, "61.9"),
-    h: dVal(diag.h, "26.0"),
-    boxThickness: dVal(diag.boxThickness ?? diag.t, "4.5"),
-    boxDepth: dVal(diag.boxDepth, "20"),
-    poleDia: dVal(diag.poleDiameterMm ?? diag.diameterMm, "182"),
-    poleThk: dVal(diag.poleThicknessMm ?? diag.thicknessMm, "4.5"),
-    r: dVal(diag.r ?? diag.R, "91.00"),
-    r0: dVal(diag.r0 ?? diag.R0, "86.50"),
-    theta1: dVal(diag.theta1, "0.85"),
-    theta2: dVal(diag.theta2, "0.886"),
+    a: formatRawVal(opening?.boxWidthMm),
+    b: formatRawVal(opening?.openingWidthMm),
+    c: formatRawVal(geom.cMm),
+    d: formatRawVal(geom.dMm),
+    e: formatRawVal(geom.eMm),
+    f: formatRawVal(geom.fMm),
+    g: formatRawVal(geom.gMm),
+    h: formatRawVal(geom.hMm),
+    boxThickness: formatRawVal(opening?.boxThicknessMm),
+    boxDepth: formatRawVal(opening?.boxDehabaMm),
+    poleDia: formatRawVal(opening?.poleDiameterMm),
+    poleThk: formatRawVal(opening?.poleThicknessMm),
+    r: formatRawVal(geom.outerRadiusMm),
+    r0: formatRawVal(geom.innerRadiusMm),
+    theta1: formatRawVal(geom.openingHalfAngleRad),
+    theta2: formatRawVal(geom.boxEdgeHalfAngleRad),
   };
 
   return {
-    id: "opening-box-page",
+    id: `opening-box-page-${index}`,
     dedicatedPage: true,
     renderPage: ({ pageNumber, cover }) => (
       <div className="page-preview">
@@ -185,7 +227,8 @@ const createOpeningBoxDedicatedBlock = (officialReport = null) => {
                       textAnchor="start"
                       dominantBaseline="central"
                     >
-                      φ {diagValues.poleDia} × t {diagValues.poleThk}
+                      φ {diagValues.poleDia} <tspan fontSize="26">×</tspan> t{" "}
+                      {diagValues.poleThk}
                     </text>
 
                     {/* Sumbu Y (atas & bawah) */}
@@ -293,7 +336,7 @@ const createOpeningBoxDedicatedBlock = (officialReport = null) => {
                       R0= {diagValues.r0}
                     </text>
 
-                    {/* Dimensi bawah: 20, h, f, g */}
+                    {/* Dimensi bawah: dehaba, h, f, g */}
                     <text x="188" y="717" textAnchor="middle">
                       {diagValues.boxDepth}
                     </text>
@@ -382,7 +425,7 @@ const createOpeningBoxDedicatedBlock = (officialReport = null) => {
                 </div>
 
                 <div className="ml-[48px] mt-[2px] jp tracking-[0.05em]">
-                  安全側として、地際部の応力を採用し最弱断面方向にて検討する。(Zy1)
+                  {engineeringNote}
                 </div>
 
                 <div className="ml-[38px] mt-[12px]">
@@ -400,14 +443,14 @@ const createOpeningBoxDedicatedBlock = (officialReport = null) => {
                   <div className="jp tracking-[0.08em]">・強度判定</div>
                   <div className="ml-[28px] mt-[2px] inline-block border-b border-black pb-[3px] pr-[36px]">
                     <span className="tracking-[0.08em]">cσb&apos; =</span>
-                    <span className="ml-[6px]">M/Zy1 =</span>
+                    <span className="ml-[6px]">M/{governingModulusName} =</span>
                     <span className="inline-block min-w-[48px] text-right mr-[4px]">
                       {opStressDisplay}
                     </span>
                     <span>
                       N/mm<sup>2</sup>
                     </span>
-                    <span className="mx-[18px]">&lt;</span>
+                    <span className="mx-[18px]">{comparisonOp}</span>
                     <span className="inline-block min-w-[32px] text-right mr-[4px]">
                       {opAllowDisplay}
                     </span>
@@ -426,6 +469,350 @@ const createOpeningBoxDedicatedBlock = (officialReport = null) => {
       </div>
     ),
   };
+};
+
+/**
+ * Dedicated 1-page block: ○開口部断面での検討 (R Type Opening — selalu 1 halaman A4 tersendiri)
+ */
+const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
+  const {
+    sp,
+    geom,
+    pickNum,
+    governingModulusName,
+    mDisplay,
+    opStressDisplay,
+    opAllowDisplay,
+    opStatusText,
+    comparisonOp,
+    engineeringNote,
+  } = extractCommonOpeningFields(opening, "Zy2");
+
+  const ixDisplay = pickNum(sp.momentOfInertiaXCm4, toFixed2);
+  const iyDisplay = pickNum(sp.momentOfInertiaYCm4, toFixed2);
+  const zxDisplay = pickNum(sp.sectionModulusXCm3, toFixed2);
+  const zy1Display = pickNum(sp.sectionModulusY1Cm3, toFixed2);
+  const zy2Display = pickNum(sp.sectionModulusY2Cm3, toFixed2);
+
+  const diagValues = {
+    b: formatRawVal(opening?.openingWidthMm),
+    poleDia: formatRawVal(opening?.poleDiameterMm),
+    poleThk: formatRawVal(opening?.poleThicknessMm),
+    r: formatRawVal(geom.outerRadiusMm),
+    r0: formatRawVal(geom.innerRadiusMm),
+    theta1: formatRawVal(geom.openingHalfAngleRad),
+    h: formatRawVal(geom.centroidOffsetHMm),
+    g: formatRawVal(geom.gMm),
+  };
+
+  const opMinus = (
+    <span className="inline-block text-[11pt] leading-none mx-[1px]">
+      &minus;
+    </span>
+  );
+  const opPlus = (
+    <span className="inline-block text-[11pt] leading-none mx-[1px]">+</span>
+  );
+  const opMul = (
+    <span className="inline-block text-[11pt] leading-none font-medium">
+      ・
+    </span>
+  );
+
+  return {
+    id: `opening-r-page-${index}`,
+    dedicatedPage: true,
+    renderPage: ({ pageNumber, cover }) => (
+      <div className="page-preview">
+        <div className="page-a4">
+          <div className="page-header">
+            No. {cover?.calculationNumber ?? ""} P-{pageNumber}
+          </div>
+          <div className="page1-content">
+            <section className="pt-[8px]">
+              <h2 className="page1-title">
+                <span className="jp tracking-[0.08em]">
+                  ○開口部断面での検討
+                </span>
+              </h2>
+
+              {/* 1). 仕様図 */}
+              <div className="flex justify-start ml-[22px] mt-[8px]">
+                <span className="page1-number">1).</span>
+                <span className="page1-text tracking-[0.1em] jp">仕様図</span>
+              </div>
+
+              <div className="mt-[12px] flex justify-center">
+                <svg
+                  viewBox="-55 -30 875 725"
+                  className="w-[140mm] max-w-full h-auto block"
+                  role="img"
+                  aria-label="R開口部仕様図"
+                >
+                  <image
+                    href="/images/opening-r-report.png"
+                    x="0"
+                    y="0"
+                    width="684"
+                    height="679"
+                  />
+                  <g
+                    fill="#000"
+                    fontSize="23"
+                    fontFamily='"Times New Roman", "IPAex Mincho", serif'
+                  >
+                    {/* Spesifikasi pipa kanan atas */}
+                    <text
+                      x="604"
+                      y="3"
+                      textAnchor="start"
+                      dominantBaseline="central"
+                    >
+                      φ{diagValues.poleDia} <tspan fontSize="23">×</tspan> t{" "}
+                      {diagValues.poleThk}
+                    </text>
+
+                    {/* Sumbu Y (atas & bawah) */}
+                    <text
+                      x="354"
+                      y="0"
+                      textAnchor="start"
+                      dominantBaseline="central"
+                    >
+                      Y
+                    </text>
+                    <text
+                      x="336"
+                      y="624"
+                      textAnchor="end"
+                      dominantBaseline="central"
+                    >
+                      Y
+                    </text>
+
+                    {/* Dimensi vertikal kiri: b */}
+                    <text
+                      x="-14"
+                      y="300"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      transform="rotate(-90 -14 295)"
+                    >
+                      b= {diagValues.b}
+                    </text>
+
+                    {/* Sumbu X (kiri & kanan) */}
+                    <text
+                      x="46"
+                      y="280"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      X
+                    </text>
+                    <text
+                      x="660"
+                      y="280"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      X
+                    </text>
+
+                    {/* Sudut θ1 & nilainya */}
+                    <text
+                      x="218"
+                      y="252"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      θ1
+                    </text>
+                    <text
+                      x="236"
+                      y="316"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      θ1= {diagValues.theta1} (rad)
+                    </text>
+
+                    {/* Radius R & R0 (sejajar panah) */}
+                    <text
+                      x="466"
+                      y="169"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      transform="rotate(-42 466 171)"
+                    >
+                      R= {diagValues.r}
+                    </text>
+                    <text
+                      x="494"
+                      y="363"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      transform="rotate(30 494 362)"
+                    >
+                      R0= {diagValues.r0}
+                    </text>
+
+                    {/* Dimensi bawah: h, g */}
+                    <text
+                      x="454"
+                      y="594"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      h= {diagValues.h}
+                    </text>
+                    <text
+                      x="506"
+                      y="654"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      g= {diagValues.g}
+                    </text>
+                  </g>
+                </svg>
+              </div>
+
+              {/* 断面性能一覧 (dengan rumus R-type) */}
+              <div className="ml-[34px] mt-[22px] flex flex-col gap-[10px]">
+                <div>
+                  <div className="jp tracking-[0.08em]">
+                    ・ X軸に関する断面二次モーメント
+                  </div>
+                  <div className="ml-[42px]">
+                    Ix= (R<sup>4</sup>
+                    {opMinus}R0<sup>4</sup>){opMul}(π{opMinus}θ1{opPlus}sinθ1
+                    {opMul}cosθ1)/4 = <span>{ixDisplay}</span> cm<sup>4</sup>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="jp tracking-[0.08em]">
+                    ・ Y軸に関する断面二次モーメント
+                  </div>
+                  <div className="ml-[42px]">
+                    Iy= (R<sup>4</sup>
+                    {opMinus}R0<sup>4</sup>){opMul}(π{opMinus}θ1{opMinus}sinθ1
+                    {opMul}cosθ1)/4
+                  </div>
+                  <div className="ml-[68px]">
+                    {opMinus}4{opMul}(R<sup>3</sup>
+                    {opMinus}R0<sup>3</sup>)<sup>2</sup>
+                    {opMul}sin<sup>2</sup>θ1/{"{"}9{opMul}(π{opMinus}θ1){opMul}
+                    (R<sup>2</sup>
+                    {opMinus}R0<sup>2</sup>){"}"} = <span>{iyDisplay}</span> cm
+                    <sup>4</sup>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="jp tracking-[0.08em]">
+                    ・ X軸に関する断面係数
+                  </div>
+                  <div className="ml-[42px]">
+                    Zx= Ix/R =
+                    <span className="inline-block min-w-[46px] text-right mr-[4px]">
+                      {zxDisplay}
+                    </span>
+                    cm<sup>3</sup>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="jp tracking-[0.08em]">
+                    ・ Y軸に関する断面係数
+                  </div>
+                  <div className="ml-[36px]">
+                    Zy1= Iy/g =
+                    <span className="inline-block min-w-[46px] text-right mr-[4px]">
+                      {zy1Display}
+                    </span>
+                    cm<sup>3</sup>
+                  </div>
+                  <div className="ml-[36px]">
+                    Zy2= Iy/(h{opPlus}R{opMul}cosθ1) =
+                    <span className="inline-block min-w-[46px] text-right mr-[4px]">
+                      {zy2Display}
+                    </span>
+                    cm<sup>3</sup>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2). 断面算定 */}
+              <div className="mt-[20px] flex flex-col">
+                <div className="flex justify-start ml-[22px]">
+                  <span className="page1-number">2).</span>
+                  <span className="page1-text tracking-[0.1em] jp">
+                    断面算定
+                  </span>
+                </div>
+
+                <div className="ml-[48px] mt-[2px] jp tracking-[0.05em]">
+                  {engineeringNote}
+                </div>
+
+                <div className="ml-[38px] mt-[12px]">
+                  <span className="jp tracking-[0.08em]">・曲げモーメント</span>
+                  <span className="ml-[12px]">
+                    M=
+                    <span className="inline-block min-w-[54px] text-right mr-[4px]">
+                      {mDisplay}
+                    </span>
+                    N・m
+                  </span>
+                </div>
+
+                <div className="ml-[38px] mt-[10px]">
+                  <div className="jp tracking-[0.08em]">・強度判定</div>
+                  <div className="ml-[28px] mt-[2px] inline-block border-b border-black pb-[3px] pr-[36px]">
+                    <span className="tracking-[0.08em]">cσb&apos;=</span>
+                    <span className="ml-[6px]">M/{governingModulusName}=</span>
+                    <span className="inline-block min-w-[48px] text-right mr-[4px]">
+                      {opStressDisplay}
+                    </span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="mx-[18px]">{comparisonOp}</span>
+                    <span className="inline-block min-w-[32px] text-right mr-[4px]">
+                      {opAllowDisplay}
+                    </span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span>
+                      {opStatusText ? `・・・${opStatusText}` : "・・・"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    ),
+  };
+};
+
+/**
+ * Buat halaman dedicated untuk setiap item di `officialReport.openingParts`
+ * sesuai tipe masing-masing (`r_type` / `r` -> R Type, selain itu -> Box Type).
+ */
+const createOpeningDedicatedBlocks = (officialReport = null) => {
+  const parts = normalizeOpeningParts(officialReport);
+  return parts.map((part, idx) => {
+    const type = String(part?.openingType || "").toLowerCase();
+    if (type === "r_type" || type === "r") {
+      return createOpeningRTypeDedicatedBlock(part, idx);
+    }
+    return createOpeningBoxDedicatedBlock(part, idx);
+  });
 };
 
 export const createBlocks = (
@@ -1994,10 +2381,8 @@ export const createBlocks = (
       ),
     });
 
-    // Dedicated standalone page: ■BOX開口部断面性能の算定 (hanya tampil bila data opening tersedia dari BE)
-    if (officialReport?.opening) {
-      blocks.push(createOpeningBoxDedicatedBlock(officialReport));
-    }
+    // Dedicated standalone opening page(s): Box (■BOX開口部断面性能の算定) atau R-type (○開口部断面での検討)
+    blocks.push(...createOpeningDedicatedBlocks(officialReport));
 
     return blocks;
   }
@@ -2341,10 +2726,8 @@ export const createBlocks = (
       ),
     });
 
-    // Dedicated standalone page: ■BOX開口部断面性能の算定 (hanya tampil bila data opening tersedia dari BE)
-    if (officialReport?.opening) {
-      blocks.push(createOpeningBoxDedicatedBlock(officialReport));
-    }
+    // Dedicated standalone opening page(s): Box atau R-type (hanya tampil bila data opening tersedia dari BE)
+    blocks.push(...createOpeningDedicatedBlocks(officialReport));
   }
 
   return blocks;

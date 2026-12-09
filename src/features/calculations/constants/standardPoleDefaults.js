@@ -1,14 +1,16 @@
 // Default specifications for Standard Pole additional components (Opening & Baseplate)
 export const STANDARD_OPENING_TYPE = {
   type: "box",
+  momentSource: "lowest_evaluated_height",
 };
 
 export const STANDARD_BOX_TYPE = {
-  boxHeight: "6", // Box Thickness = 6
+  boxHeight: "4.5", // Box Thickness = 4.5
   boxWidth: "150", // Box Width = 150
+  boxDehaba: "15", // Box Dehaba = 15
   opWidth: "130", // Cut Width = 130
-  opSurfaceHeight: "600", // Opening Cut Length = 600
-  opLength: "750", // Opening Center Height = 750
+  opSurfaceHeight: "750", // Opening Center Height = 750
+  opLength: "600", // Opening Cut Length = 600
   openingDirection: "",
 };
 

@@ -24,15 +24,7 @@ const OPENING_TYPE_OPTIONS = [
  */
 export function OpeningType({ openingType, onUpdate, errors, readOnly = false }) {
   return (
-    <div
-      className="
-        bg-slate-50/40
-        border border-slate-200
-        rounded-xl
-        px-4 py-4 md:px-5 md:py-5
-        w-full xl:max-w-xl
-      "
-    >
+    <div className="border border-gray-200 rounded p-4 bg-white w-full max-w-xs">
       <div className="relative">
         <FormSelect
           id="type"
@@ -42,6 +34,7 @@ export function OpeningType({ openingType, onUpdate, errors, readOnly = false })
           hasError={!!errors.type}
           placeholder="Select Opening Type"
           disabled={readOnly}
+          className="h-10 !py-0 !rounded-md"
         />
         <ErrorStyle show={errors.type} text={errors.type} />
       </div>

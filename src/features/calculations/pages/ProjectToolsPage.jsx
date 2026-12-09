@@ -40,6 +40,10 @@ import {
   getUnderGLKey,
 } from "../utils/underGLStandardHandler";
 import { resolveStandardHeightId } from "../services/poleStandardService";
+import {
+  STANDARD_OPENING_TYPE,
+  STANDARD_BOX_TYPE,
+} from "../constants/standardPoleDefaults";
 import { ToastModal } from "../components/modals/ToastModal";
 
 export default function ProjectToolsPage() {
@@ -419,7 +423,11 @@ export default function ProjectToolsPage() {
       sessionStorage.removeItem("lighting-project_projectToolsSelection");
       sessionStorage.removeItem("lighting-project_openingType");
       sessionStorage.removeItem("lighting-project_boxType");
+      sessionStorage.removeItem("lighting-project_rType");
       sessionStorage.removeItem("lighting-project_calculatedOp");
+      sessionStorage.removeItem("lighting-project_isCalculatedOp");
+      sessionStorage.removeItem("lighting-project_showResultsOp");
+      sessionStorage.removeItem("lighting-project_lastStructuralPayload");
       sessionStorage.removeItem("lighting-project_baseplateType");
       sessionStorage.removeItem("lighting-project_calculatedBaseplate");
       sessionStorage.removeItem("lighting-project_foundationType");
@@ -780,7 +788,7 @@ export default function ProjectToolsPage() {
             poleType: "standard",
             installationPole,
             groundPosition: groundPositionCondition,
-            openingEnabled: false,
+            openingEnabled: true,
             baseplateEnabled: !isEmbedment,
             foundationEnabled: false,
           }),
@@ -862,31 +870,16 @@ export default function ProjectToolsPage() {
         // Data spesifikasi opening & baseplate default
         sessionStorage.setItem(
           "lighting-project_openingType",
-          JSON.stringify({ type: "box" }),
+          JSON.stringify(STANDARD_OPENING_TYPE),
         );
         sessionStorage.setItem(
           "lighting-project_boxType",
-          JSON.stringify({
-            boxWidth: "150",
-            opWidth: "130",
-            boxHeight: "6",
-            opSurfaceHeight: "750",
-            opLength: "600",
-            openingDirection: "0",
-          }),
+          JSON.stringify(STANDARD_BOX_TYPE),
         );
-        sessionStorage.setItem(
-          "lighting-project_calculatedOp",
-          JSON.stringify({
-            isCalculated: true,
-            openingType: { type: "box" },
-            boxWidth: "150",
-            opWidth: "130",
-            boxHeight: "6",
-            opSurfaceHeight: "750",
-            opLength: "600",
-          }),
-        );
+        sessionStorage.removeItem("lighting-project_calculatedOp");
+        sessionStorage.removeItem("lighting-project_isCalculatedOp");
+        sessionStorage.removeItem("lighting-project_showResultsOp");
+        sessionStorage.removeItem("lighting-project_lastStructuralPayload");
         sessionStorage.setItem(
           "lighting-project_baseplateType",
           JSON.stringify({

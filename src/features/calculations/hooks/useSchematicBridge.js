@@ -49,10 +49,23 @@ export function useSchematicBridge({
   const lastRequestIdRef = useRef("");
   const pendingStandardIdRef = useRef(null);
   const preserveManualEditRef = useRef(false);
+  const pendingRequestRef = useRef(null);
   const generatingTimeoutRef = useRef(null);
+  const retryTimersRef = useRef([]);
   const onAppliedRef = useRef(onApplied);
   const onCancelRef = useRef(onCancel);
   const onErrorRef = useRef(onError);
+
+  const clearGenerationTimers = useCallback(() => {
+    if (generatingTimeoutRef.current) {
+      clearTimeout(generatingTimeoutRef.current);
+      generatingTimeoutRef.current = null;
+    }
+    if (retryTimersRef.current.length > 0) {
+      retryTimersRef.current.forEach((id) => clearTimeout(id));
+      retryTimersRef.current = [];
+    }
+  }, []);
 
   useEffect(() => {
     onAppliedRef.current = onApplied;
@@ -62,12 +75,9 @@ export function useSchematicBridge({
 
   useEffect(() => {
     return () => {
-      if (generatingTimeoutRef.current) {
-        clearTimeout(generatingTimeoutRef.current);
-        generatingTimeoutRef.current = null;
-      }
+      clearGenerationTimers();
     };
-  }, []);
+  }, [clearGenerationTimers]);
   const targetOrigin = (() => {
     try {
       return new URL(schematicUrl, window.location.href).origin;
@@ -125,30 +135,55 @@ export function useSchematicBridge({
       lastRequestIdRef.current = reqId;
       pendingStandardIdRef.current = standardId;
       preserveManualEditRef.current = Boolean(preserveManualEdit);
+      const requestPayload = {
+        ...payload,
+        replaceManualEdit,
+      };
+      pendingRequestRef.current = {
+        requestId: reqId,
+        payload: requestPayload,
+      };
       if (!silent) {
         setIsGenerating(true);
       }
       setError(null);
 
-      if (generatingTimeoutRef.current) clearTimeout(generatingTimeoutRef.current);
+      clearGenerationTimers();
+
+      const dispatchSetParameters = () => {
+        if (
+          !pendingRequestRef.current ||
+          pendingRequestRef.current.requestId !== reqId
+        ) {
+          return;
+        }
+        postToSchematic({
+          version: 1,
+          type: "SET_PARAMETERS",
+          requestId: reqId,
+          payload: requestPayload,
+        });
+      };
+
+      // Automatic background retries for cold-start cross-origin iframe latency
+      // (especially Firefox Fission on Netlify where initial module waterfall can
+      // delay or miss the very first SET_PARAMETERS message).
+      retryTimersRef.current = [2500, 6500, 12000].map((delayMs) =>
+        setTimeout(dispatchSetParameters, delayMs),
+      );
+
       generatingTimeoutRef.current = setTimeout(() => {
+        clearGenerationTimers();
+        pendingRequestRef.current = null;
         setIsGenerating(false);
         if (!silent) {
           setError(
             "Schematic engine did not respond in time. Please check your connection or browser settings (e.g. Mixed Content / Enhanced Tracking Protection in Firefox).",
           );
         }
-      }, 15000);
+      }, 22000);
 
-      postToSchematic({
-        version: 1,
-        type: "SET_PARAMETERS",
-        requestId: reqId,
-        payload: {
-          ...payload,
-          replaceManualEdit,
-        },
-      });
+      dispatchSetParameters();
 
       if (!silent) {
         updateData((prev) => {
@@ -169,7 +204,7 @@ export function useSchematicBridge({
       }
       return reqId;
     },
-    [postToSchematic, updateData]
+    [postToSchematic, updateData, clearGenerationTimers]
   );
 
   // Command: OPEN_EDITOR
@@ -258,10 +293,8 @@ export function useSchematicBridge({
         type?.includes("CANCEL") ||
         type?.includes("CLOSE")
       ) {
-        if (generatingTimeoutRef.current) {
-          clearTimeout(generatingTimeoutRef.current);
-          generatingTimeoutRef.current = null;
-        }
+        clearGenerationTimers();
+        pendingRequestRef.current = null;
       }
 
       switch (type) {
@@ -283,6 +316,16 @@ export function useSchematicBridge({
         case "SCHEMATIC_READY":
         case "SCHEMATIC_SNAPSHOT": {
           setIsReady(true);
+          // If a SET_PARAMETERS request was already dispatched while the iframe
+          // was still booting/reloading, immediately replay it now that it is ready.
+          if (type === "SCHEMATIC_READY" && pendingRequestRef.current) {
+            postToSchematic({
+              version: 1,
+              type: "SET_PARAMETERS",
+              requestId: pendingRequestRef.current.requestId,
+              payload: pendingRequestRef.current.payload,
+            });
+          }
           break;
         }
 
@@ -359,7 +402,25 @@ export function useSchematicBridge({
     return () => {
       window.removeEventListener("message", handleMessage);
     };
-  }, [iframeRef, targetOrigin, updateData]);
+  }, [iframeRef, targetOrigin, updateData, postToSchematic, clearGenerationTimers]);
+
+  // Trigger an immediate handshake probe when the iframe finishes its load event
+  const notifyIframeLoad = useCallback(() => {
+    postToSchematic({
+      version: 1,
+      type: "GET_SNAPSHOT",
+      requestId: `onload-handshake-${Date.now()}`,
+      payload: {},
+    });
+    if (pendingRequestRef.current) {
+      postToSchematic({
+        version: 1,
+        type: "SET_PARAMETERS",
+        requestId: pendingRequestRef.current.requestId,
+        payload: pendingRequestRef.current.payload,
+      });
+    }
+  }, [postToSchematic]);
 
   // Handshake recovery: if the iframe emitted SCHEMATIC_READY before this listener
   // attached (common in Firefox), actively probe with GET_SNAPSHOT until ready.
@@ -374,7 +435,7 @@ export function useSchematicBridge({
         requestId: `handshake-${Date.now()}`,
         payload: {},
       });
-      if (attempts >= 20) {
+      if (attempts >= 40) {
         clearInterval(intervalId);
       }
     };
@@ -428,5 +489,6 @@ export function useSchematicBridge({
     openEditor,
     openProject,
     updateData,
+    notifyIframeLoad,
   };
 }
