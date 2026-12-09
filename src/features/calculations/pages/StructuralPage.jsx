@@ -4573,6 +4573,7 @@ export default function StructuralPage() {
                               )}
                             </div>
 
+                            {/* Temporarily hidden: H-Distance (Arm)
                             <div>
                               <label
                                 className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
@@ -4611,6 +4612,7 @@ export default function StructuralPage() {
                                 </p>
                               )}
                             </div>
+                            */}
 
                             <div>
                               <label
@@ -4651,6 +4653,7 @@ export default function StructuralPage() {
                               )}
                             </div>
 
+                            {/* Temporarily hidden: nnC (Arm)
                             <div>
                               <label
                                 className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
@@ -4685,6 +4688,7 @@ export default function StructuralPage() {
                                 </p>
                               )}
                             </div>
+                            */}
 
                             <div>
                               <label

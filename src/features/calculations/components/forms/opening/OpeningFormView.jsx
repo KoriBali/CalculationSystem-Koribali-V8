@@ -108,7 +108,8 @@ export default function OpeningFormView() {
   const lowestEvaluatedHeightInfo = (() => {
     try {
       const lastPayload = JSON.parse(
-        sessionStorage.getItem(`${projectType}_lastStructuralPayload`) || "null",
+        sessionStorage.getItem(`${projectType}_lastStructuralPayload`) ||
+          "null",
       );
       const positions = lastPayload?.input?.evaluatedPositionsM;
       if (Array.isArray(positions) && positions.length > 0) {
@@ -125,7 +126,8 @@ export default function OpeningFormView() {
         sessionStorage.getItem(`${projectType}_poleConfig`) || "{}",
       );
       const lowestMm =
-        poleConfig?.lowestHeight !== undefined && poleConfig?.lowestHeight !== ""
+        poleConfig?.lowestHeight !== undefined &&
+        poleConfig?.lowestHeight !== ""
           ? Number(poleConfig.lowestHeight)
           : 0;
       if (!Number.isNaN(lowestMm)) {
@@ -157,9 +159,9 @@ export default function OpeningFormView() {
 
   const momentSourceSelector = (
     <div className="border-t mx-4 md:mx-6 border-gray-200 pt-5 pb-5">
-      <label className="block text-xs md:text-sm font-medium text-[#0d3b66] mb-2.5">
+      <label className="block text-xs md:text-sm text-gray-700 mb-2.5">
         Moment Evaluation Source{" "}
-        <span className="text-red-500 font-semibold">*</span>
+        <span className="text-red-500 ml-1 font-semibold">*</span>
       </label>
       <div
         role="radiogroup"
@@ -183,7 +185,7 @@ export default function OpeningFormView() {
                 isReadOnly
                   ? "cursor-not-allowed opacity-70 border-gray-200 bg-gray-50 text-gray-500"
                   : isSelected
-                    ? "border-blue-500 bg-blue-50/50 text-blue-900 font-medium cursor-pointer"
+                    ? "border-blue-500 bg-blue-50/50 text-blue-900 font-reguler cursor-pointer"
                     : "border-gray-200 hover:border-gray-400 text-gray-700 bg-white cursor-pointer"
               }`}
             >
