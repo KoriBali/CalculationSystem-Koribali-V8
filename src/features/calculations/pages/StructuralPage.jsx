@@ -411,10 +411,30 @@ export default function StructuralPage() {
     "onGL";
 
   const isStandard = condition.poleType === "standard";
+  const designStandardSectionRef = useRef(null);
   const summarySectionRef = useRef(null);
 
   const handleCalculateClick = async () => {
     if (calculation.loading) return;
+
+    // Block calculation if user selected an unavailable design standard (e.g. New JIL)
+    const activeStandard = DESIGN_STANDARDS.find(
+      (s) => s.id === selectedStandardTab,
+    );
+    if (activeStandard && !activeStandard.available) {
+      setOpenSections((prev) => ({ ...prev, condition: true }));
+      setTimeout(() => {
+        designStandardSectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 60);
+      calculation.setToast({
+        type: "error",
+        message: `The "${activeStandard.label}" design standard is not available yet. Please select "Old JIL" to calculate.`,
+      });
+      return;
+    }
 
     const alreadyUpToDate = Boolean(
       calculation.isCalculated &&
@@ -2074,7 +2094,10 @@ export default function StructuralPage() {
       {/* ── ACCORDION SECTIONS ── */}
       <div className="space-y-10">
         {/* ── SECTION 1: Standard and Condition ── */}
-        <div className="border border-gray-300 rounded bg-white overflow-hidden">
+        <div
+          ref={designStandardSectionRef}
+          className="border border-gray-300 rounded bg-white overflow-hidden scroll-mt-6"
+        >
           <button
             type="button"
             aria-expanded={openSections.condition}
