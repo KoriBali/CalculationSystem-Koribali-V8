@@ -106,7 +106,7 @@ export default function Layout() {
 
   let currentTitle;
   if (location.pathname === "/project-tools") {
-    currentTitle = "Project Tools";
+    currentTitle = "Pole Type Configuration";
   } else if (location.pathname.startsWith("/project-tools/")) {
     const rawStep = location.pathname
       .replace("/project-tools/", "")

@@ -1,18 +1,5 @@
 import React from "react";
-import { FormSelect } from "../../../../../shared/components/FormSelect";
-
-/**
- * HELPER COMPONENTS & FUNCTIONS
- * Defined outside to prevent re-creation on every component re-render
- */
-
-// Renders a red error message below an invalid field
-const ErrorStyle = ({ show, text }) =>
-  show ? (
-    <div className="absolute left-0 -bottom-4 md:-bottom-5 flex items-center gap-1 text-[9px] md:text-[11px] text-red-500">
-      <span>*{text}</span>
-    </div>
-  ) : null;
+import { CheckCircle, Circle } from "lucide-react";
 
 const OPENING_TYPE_OPTIONS = [
   { value: "box", label: "Box Type" },
@@ -22,22 +9,60 @@ const OPENING_TYPE_OPTIONS = [
 /**
  * MAIN COMPONENT: OpeningType
  */
-export function OpeningType({ openingType, onUpdate, errors, readOnly = false }) {
+export function OpeningType({
+  openingType,
+  onUpdate,
+  errors,
+  readOnly = false,
+}) {
   return (
-    <div className="border border-gray-200 rounded p-4 bg-white w-full max-w-xs">
-      <div className="relative">
-        <FormSelect
-          id="type"
-          value={openingType.type}
-          onChange={(val) => !readOnly && onUpdate({ type: val })}
-          options={OPENING_TYPE_OPTIONS}
-          hasError={!!errors.type}
-          placeholder="Select Opening Type"
-          disabled={readOnly}
-          className="h-10 !py-0 !rounded-md"
-        />
-        <ErrorStyle show={errors.type} text={errors.type} />
+    <div
+      id="type"
+      className="bg-white rounded border border-gray-200 px-4 md:px-6 py-4 relative"
+    >
+      <div
+        role="radiogroup"
+        aria-label="Opening Type"
+        className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-md"
+      >
+        {OPENING_TYPE_OPTIONS.map((opt) => {
+          const isSelected = openingType?.type === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              role="radio"
+              aria-checked={isSelected}
+              disabled={readOnly}
+              onClick={() => {
+                if (readOnly || isSelected) return;
+                onUpdate({ type: opt.value });
+              }}
+              className={`w-full text-left px-3 sm:px-4 py-2 sm:py-2.5 rounded border text-xs md:text-sm flex items-center justify-between gap-2 transition-colors ${
+                readOnly
+                  ? "cursor-not-allowed opacity-70 border-gray-200 bg-gray-50 text-gray-500"
+                  : isSelected
+                    ? "border-blue-500 bg-blue-50/50 text-blue-900 cursor-pointer"
+                    : errors?.type
+                      ? "border-red-400 hover:border-red-500 text-gray-700 bg-[#fff5f5] cursor-pointer"
+                      : "border-gray-200 hover:border-gray-400 text-gray-700 bg-white cursor-pointer"
+              }`}
+            >
+              <span className="leading-tight truncate">{opt.label}</span>
+              {isSelected ? (
+                <CheckCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500 shrink-0" />
+              ) : (
+                <Circle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-300 shrink-0" />
+              )}
+            </button>
+          );
+        })}
       </div>
+      {errors?.type && (
+        <p className="mt-1.5 text-[10px] md:text-xs text-red-500">
+          *{errors.type}
+        </p>
+      )}
     </div>
   );
 }

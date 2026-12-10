@@ -145,12 +145,12 @@ export default function OpeningFormView() {
   const momentSourceOptions = [
     {
       value: "lowest_evaluated_height",
-      label: "Lowest Evaluated Height",
+      label: "Lowest Height of Pole",
       heightBadge: `${lowestEvaluatedHeightInfo.mm} mm`,
     },
     {
       value: "actual_opening_height",
-      label: "Actual Opening Height",
+      label: "Lowest Height of Opening",
       heightBadge: actualOpeningHeightInfo
         ? `${actualOpeningHeightInfo.mm} mm`
         : "—",
@@ -160,12 +160,12 @@ export default function OpeningFormView() {
   const momentSourceSelector = (
     <div className="border-t mx-4 md:mx-6 border-gray-200 pt-5 pb-5">
       <label className="block text-xs md:text-sm text-gray-700 mb-2.5">
-        Moment Evaluation Source{" "}
+        Moment Evaluation Height{" "}
         <span className="text-red-500 ml-1 font-semibold">*</span>
       </label>
       <div
         role="radiogroup"
-        aria-label="Moment Evaluation Source"
+        aria-label="Moment Evaluation Height"
         className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl"
       >
         {momentSourceOptions.map((opt) => {

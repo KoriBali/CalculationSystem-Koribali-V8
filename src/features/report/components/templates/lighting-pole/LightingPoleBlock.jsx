@@ -359,7 +359,7 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ X軸に関する断面二次モーメント
                   </div>
-                  <div className="ml-[42px]">
+                  <div className="ml-[36px]">
                     Ix =
                     <span className="inline-block min-w-[52px] text-right mr-[4px]">
                       {ixDisplay}
@@ -372,7 +372,7 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ Y軸に関する断面二次モーメント
                   </div>
-                  <div className="ml-[42px]">
+                  <div className="ml-[36px]">
                     Iy =
                     <span className="inline-block min-w-[52px] text-right mr-[4px]">
                       {iyDisplay}
@@ -385,7 +385,7 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ X軸に関する断面係数
                   </div>
-                  <div className="ml-[42px]">
+                  <div className="ml-[36px]">
                     Zx =
                     <span className="inline-block min-w-[52px] text-right mr-[4px]">
                       {zxDisplay}
@@ -684,7 +684,7 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ X軸に関する断面二次モーメント
                   </div>
-                  <div className="ml-[42px]">
+                  <div className="ml-[36px]">
                     Ix= (R<sup>4</sup>
                     {opMinus}R0<sup>4</sup>){opMul}(π{opMinus}θ1{opPlus}sinθ1
                     {opMul}cosθ1)/4 = <span>{ixDisplay}</span> cm<sup>4</sup>
@@ -695,12 +695,12 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ Y軸に関する断面二次モーメント
                   </div>
-                  <div className="ml-[42px]">
+                  <div className="ml-[36px]">
                     Iy= (R<sup>4</sup>
                     {opMinus}R0<sup>4</sup>){opMul}(π{opMinus}θ1{opMinus}sinθ1
                     {opMul}cosθ1)/4
                   </div>
-                  <div className="ml-[68px]">
+                  <div className="ml-[62px]">
                     {opMinus}4{opMul}(R<sup>3</sup>
                     {opMinus}R0<sup>3</sup>)<sup>2</sup>
                     {opMul}sin<sup>2</sup>θ1/{"{"}9{opMul}(π{opMinus}θ1){opMul}
@@ -714,7 +714,7 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ X軸に関する断面係数
                   </div>
-                  <div className="ml-[42px]">
+                  <div className="ml-[36px]">
                     Zx= Ix/R =
                     <span className="inline-block min-w-[46px] text-right mr-[4px]">
                       {zxDisplay}

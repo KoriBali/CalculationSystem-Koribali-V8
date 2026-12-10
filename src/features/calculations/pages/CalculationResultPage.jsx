@@ -123,16 +123,10 @@ export default function CalculationResultPage() {
   }, [projectType, location.key]);
 
   const isStandardMode = sessionSnapshot.condition?.poleType === "standard";
-  const effectiveStructuralResults =
-    isStandardMode &&
-    Array.isArray(sessionSnapshot.calculatedOp?.structuralResults) &&
-    sessionSnapshot.calculatedOp.structuralResults.length > 0
-      ? sessionSnapshot.calculatedOp.structuralResults
-      : sessionSnapshot.results;
-  const effectiveStructuralDisplay =
-    isStandardMode && sessionSnapshot.calculatedOp?.structuralDisplay
-      ? sessionSnapshot.calculatedOp.structuralDisplay
-      : sessionSnapshot.displayResult;
+  // Always keep the Structural summary table identical to the Structural page;
+  // any extra opening evaluation height is included only in the generated Report.
+  const effectiveStructuralResults = sessionSnapshot.results;
+  const effectiveStructuralDisplay = sessionSnapshot.displayResult;
 
   const hasCalculationResults = Boolean(
     effectiveStructuralResults.length > 0 && effectiveStructuralDisplay,
