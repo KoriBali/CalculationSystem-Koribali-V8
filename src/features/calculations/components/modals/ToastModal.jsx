@@ -102,7 +102,7 @@ export const ToastModal = ({
                     <h4 className="text-slate-900 font-bold text-sm sm:text-base tracking-tight mb-1">
                       {toast.title || (toast.type === "error" ? "Calculation Notice" : "Notice")}
                     </h4>
-                    <p className="text-slate-600 font-normal leading-relaxed text-xs sm:text-sm">
+                    <p className="text-slate-600 font-normal leading-relaxed text-xs sm:text-sm whitespace-pre-line">
                       {toast.message}
                     </p>
                   </div>

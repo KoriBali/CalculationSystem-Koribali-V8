@@ -65,7 +65,6 @@ import { usePoleCalculation } from "../hooks/usePoleCalculation";
 import { usePoleStandardData } from "../hooks/usePoleStandardData";
 
 // Komponen Ilustrasi, Tabel, & Modal
-import { ProjectToolsFlowHeader } from "../components/layout/ProjectToolsFlowHeader";
 import { ResultsTableView } from "../components/tables/pole-result/ResultTableView";
 import { FormSelect } from "../../../shared/components/FormSelect";
 import { ToastModal } from "../components/modals/ToastModal";
@@ -414,25 +413,32 @@ export default function StructuralPage() {
   const designStandardSectionRef = useRef(null);
   const summarySectionRef = useRef(null);
 
+  const selectedStandardObj = DESIGN_STANDARDS.find(
+    (s) => s.id === selectedStandardTab,
+  );
+  const isSelectedStandardAvailable =
+    !selectedStandardObj || Boolean(selectedStandardObj.available);
+
+  const notifyUnavailableStandard = () => {
+    setOpenSections((prev) => ({ ...prev, condition: true }));
+    setTimeout(() => {
+      designStandardSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 60);
+    calculation.setToast({
+      type: "error",
+      message: `The "${selectedStandardObj?.label || selectedStandardTab}" design standard is not available yet. Please select "Old JIL" to calculate.`,
+    });
+  };
+
   const handleCalculateClick = async () => {
     if (calculation.loading) return;
 
     // Block calculation if user selected an unavailable design standard (e.g. New JIL)
-    const activeStandard = DESIGN_STANDARDS.find(
-      (s) => s.id === selectedStandardTab,
-    );
-    if (activeStandard && !activeStandard.available) {
-      setOpenSections((prev) => ({ ...prev, condition: true }));
-      setTimeout(() => {
-        designStandardSectionRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
-      }, 60);
-      calculation.setToast({
-        type: "error",
-        message: `The "${activeStandard.label}" design standard is not available yet. Please select "Old JIL" to calculate.`,
-      });
+    if (!isSelectedStandardAvailable) {
+      notifyUnavailableStandard();
       return;
     }
 
@@ -673,10 +679,9 @@ export default function StructuralPage() {
 
   const handleSelectDesignStandard = (std) => {
     setSelectedStandardTab(std.id);
-    if (std.id === "old_lighting_pole") {
+    if (std.available && condition.designStandard !== std.id) {
       updateCondition({ designStandard: std.id });
     }
-    calculation.resetCalculation?.();
   };
 
   // ─── GROUND MODE & LOWEST HEIGHT CONFIGURATION ──────────────────────────────
@@ -2040,6 +2045,7 @@ export default function StructuralPage() {
 
   // Already calculated & current input values match the last calculated snapshot
   const isCalculationUpToDate =
+    isSelectedStandardAvailable &&
     Boolean(calculation.isCalculated) &&
     !calculation.loading &&
     !calculation.isInputsChanged &&
@@ -2059,16 +2065,6 @@ export default function StructuralPage() {
       <Helmet>
         <title>Structural · Project Tools · KORI BALI</title>
       </Helmet>
-
-      {/* ── TOP HEADER / BREADCRUMB BAR (Unified Project Tools Flow Header) ── */}
-      <ProjectToolsFlowHeader
-        currentStep="structural"
-        isStandard={isStandard}
-        isStructuralCalculated={
-          isCalculationUpToDate || (isSavedToDb && hasCalculationResults)
-        }
-        onLockedStepClick={() => setShowOpeningBlockedModal(true)}
-      />
 
       {/* ── LOCKED BANNER (Displayed after draft is saved to selected project) ── */}
       {isSavedToDb && projectInfo && (
@@ -2692,8 +2688,8 @@ export default function StructuralPage() {
                             <div
                               className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${
                                 isStraight
-                                  ? "xl:grid-cols-[1.5fr_1fr_1fr_0.95fr_0.95fr_0.95fr_0.65fr]"
-                                  : "xl:grid-cols-[1.5fr_1.05fr_1.05fr_0.95fr_0.95fr_0.95fr_0.95fr_0.95fr_0.65fr]"
+                                  ? "2xl:grid-cols-[1.5fr_1fr_1fr_0.95fr_0.95fr_0.95fr_0.65fr]"
+                                  : "xl:grid-cols-5 2xl:grid-cols-[1.5fr_1.05fr_1.05fr_0.95fr_0.95fr_0.95fr_0.95fr_0.95fr_0.65fr]"
                               } gap-2.5`}
                             >
                               {/* Pole Name */}
@@ -3254,8 +3250,8 @@ export default function StructuralPage() {
                           <div
                             className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${
                               obj.type === "directional"
-                                ? "xl:grid-cols-[1.65fr_1.15fr_0.95fr_0.95fr_0.95fr_1fr_0.65fr_0.75fr_0.95fr]"
-                                : "xl:grid-cols-[1.7fr_1.05fr_0.95fr_0.95fr_1fr_0.65fr_0.7fr]"
+                                ? "xl:grid-cols-5 2xl:grid-cols-[1.65fr_1.15fr_0.95fr_0.95fr_0.95fr_1fr_0.65fr_0.75fr_0.95fr]"
+                                : "2xl:grid-cols-[1.7fr_1.05fr_0.95fr_0.95fr_1fr_0.65fr_0.7fr]"
                             } gap-2.5`}
                           >
                             {/* Object Name */}
@@ -3760,7 +3756,7 @@ export default function StructuralPage() {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-[1.7fr_1.1fr_1fr_1fr_1fr_0.75fr_0.65fr_0.9fr_0.9fr] gap-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-[1.7fr_1.1fr_1fr_1fr_1fr_0.9fr_0.75fr_0.95fr_0.95fr] gap-2.5">
                             {/* 1. Overhead Wire Name */}
                             <div>
                               <label
@@ -4337,7 +4333,7 @@ export default function StructuralPage() {
                           </div>
 
                           {/* Arm Input Fields */}
-                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-[1.75fr_1.15fr_0.95fr_0.95fr_0.95fr_0.95fr_0.95fr_0.95fr_0.95fr_0.65fr_0.8fr] gap-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-[1.75fr_1.15fr_0.95fr_0.95fr_0.95fr_0.95fr_0.95fr_0.95fr_0.8fr] gap-2.5">
                             <div>
                               <label
                                 className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
@@ -4888,8 +4884,8 @@ export default function StructuralPage() {
                                       <div
                                         className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 ${
                                           ao.type === "directional"
-                                            ? "xl:grid-cols-[1.65fr_1.15fr_0.95fr_0.95fr_0.95fr_0.95fr_0.65fr_0.75fr]"
-                                            : "xl:grid-cols-[1.7fr_1.05fr_0.95fr_0.95fr_1fr_0.65fr_0.7fr]"
+                                            ? "2xl:grid-cols-[1.65fr_1.15fr_0.95fr_0.95fr_0.95fr_0.95fr_0.65fr_0.75fr]"
+                                            : "2xl:grid-cols-[1.7fr_1.05fr_0.95fr_0.95fr_1fr_0.65fr_0.7fr]"
                                         } gap-2.5`}
                                       >
                                         <div>
@@ -5293,12 +5289,12 @@ export default function StructuralPage() {
               ) : needsRecalculate ? (
                 <>
                   <RotateCcw className="w-4 h-4" />
-                  <span>Recalculate Results</span>
+                  <span>Recalculate</span>
                 </>
               ) : (
                 <>
                   <Calculator className="w-4 h-4" />
-                  <span>Calculate Results</span>
+                  <span>Calculate</span>
                 </>
               )}
             </button>
@@ -5307,6 +5303,10 @@ export default function StructuralPage() {
               type="button"
               onClick={() => {
                 if (calculation.loading) return;
+                if (!isSelectedStandardAvailable) {
+                  notifyUnavailableStandard();
+                  return;
+                }
                 if (
                   !(isCalculationUpToDate || (isSavedToDb && hasCalculationResults))
                 ) {
@@ -5322,7 +5322,7 @@ export default function StructuralPage() {
               title={
                 isCalculationUpToDate || (isSavedToDb && hasCalculationResults)
                   ? "Proceed to Opening calculation"
-                  : 'Click "Calculate Results" first to enable Next: Opening'
+                  : 'Click "Calculate" first to enable Next: Opening'
               }
               className={`px-6 py-2.5 rounded text-xs md:text-sm font-medium transition-colors flex items-center gap-2 ${
                 (isCalculationUpToDate ||
@@ -5381,12 +5381,12 @@ export default function StructuralPage() {
             ) : needsRecalculate ? (
               <>
                 <RotateCcw className="w-4 h-4" />
-                <span>Recalculate Results</span>
+                <span>Recalculate</span>
               </>
             ) : (
               <>
                 <Calculator className="w-4 h-4" />
-                <span>Calculate Results</span>
+                <span>Calculate</span>
               </>
             )}
           </button>
@@ -5404,6 +5404,7 @@ export default function StructuralPage() {
             results={calculation.results}
             display={calculation.displayResult}
             calculationKey={calculation.calculationKey}
+            title="Structural Check"
           />
         </div>
       )}
@@ -5460,7 +5461,7 @@ export default function StructuralPage() {
         message={
           needsRecalculate
             ? "Input values have changed since the last calculation. Please recalculate the structural results on this page before proceeding to the Opening step."
-            : 'Please click "Calculate Results" on this Structural page first before proceeding to the Opening step.'
+            : 'Please click "Calculate" on this Structural page first before proceeding to the Opening step.'
         }
       />
 

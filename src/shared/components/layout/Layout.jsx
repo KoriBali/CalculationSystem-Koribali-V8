@@ -33,6 +33,8 @@ import {
 } from "../../../features/calculations/utils/coreLogic";
 import { projectTypeLabel } from "../../../features/calculations/constants/projectTypes";
 import { ConfirmResetAllModal } from "../../../features/calculations/components/modals/ConfirmResetAllModal";
+import { CalculationRequiredModal } from "../../../features/calculations/components/modals/CalculationRequiredModal";
+import { CALCULATION_PROGRESS_EVENT } from "../../../features/calculations/utils/calculationProgressEvent";
 import { useLeaveNewRequest } from "../../../features/calculations/hooks/useLeaveNewRequest";
 import { clearNewRequestDraft } from "../../../features/calculations/utils/newRequestDraft";
 import {
@@ -73,6 +75,22 @@ export default function Layout() {
   const [userData, setUserData] = useState({ name: "User", email: "" });
   // Set to { ptype, draftId, target } while the "save this draft?" prompt is open.
   const [draftPrompt, setDraftPrompt] = useState(null);
+  // Reactive counter bumped whenever any calculation/report flag changes in sessionStorage
+  const [progressTick, setProgressTick] = useState(0);
+  // Modal shown when user clicks a locked step tab in the unified Project Tools sticky header
+  const [lockedStepNotice, setLockedStepNotice] = useState({
+    open: false,
+    title: "Calculation Notice",
+    message: "",
+  });
+
+  useEffect(() => {
+    const handleProgress = () => setProgressTick((n) => n + 1);
+    window.addEventListener(CALCULATION_PROGRESS_EVENT, handleProgress);
+    return () => {
+      window.removeEventListener(CALCULATION_PROGRESS_EVENT, handleProgress);
+    };
+  }, []);
   // Logo / breadcrumb out of the New Request form: "Leave this request?"
   // first when it has entries (navigates straight away anywhere else).
   const { leave: leaveNewRequest, confirmProps: leaveNewRequestProps } =
@@ -104,9 +122,151 @@ export default function Layout() {
     pathParts[2];
   const draftCase = draftId ? findRequestOfCase(draftId) : null;
 
+  // Build unified single-header navigation tabs for Project Tools calculation flow
+  // (/project-tools/structural, /opening, /result, /report)
+  const projectToolsFlowNav = (() => {
+    // Depend on progressTick so lock states update immediately after Calculate / Edit / Generate Report
+    void progressTick;
+    if (!location.pathname.startsWith("/project-tools/")) return null;
+    const rawStep = location.pathname
+      .replace("/project-tools/", "")
+      .split("/")[0];
+    const validFlowSteps = ["structural", "opening", "result", "report"];
+    if (!validFlowSteps.includes(rawStep)) return null;
+
+    const pt = sessionStorage.getItem("projectType") || "lighting-project";
+    const readJson = (key, fallback = null) => {
+      try {
+        const raw = sessionStorage.getItem(`${pt}_${key}`);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    };
+
+    const cond = readJson("condition", {}) || {};
+    const isStandardMode = cond?.poleType === "standard";
+    const isSavedToDb = Boolean(
+      readJson("projectToolsSelection", null)?.savedToDb,
+    );
+
+    const poleResults = readJson("results", []);
+    const hasPoleResults = Array.isArray(poleResults) && poleResults.length > 0;
+    const isCalculatedPoleFlag =
+      sessionStorage.getItem(`${pt}_isCalculatedPole`) === "true";
+    const isStructuralCalculated =
+      hasPoleResults && (isCalculatedPoleFlag || isSavedToDb);
+
+    const calculatedOp = readJson("calculatedOp", null);
+    const hasOpResults = Boolean(
+      calculatedOp && Object.keys(calculatedOp).length > 0,
+    );
+    const isCalculatedOpFlag =
+      sessionStorage.getItem(`${pt}_isCalculatedOp`) === "true";
+    const isOpeningCalculated =
+      hasOpResults && (isCalculatedOpFlag || isSavedToDb);
+
+    const hasReportFlag = sessionStorage.getItem(`${pt}_hasReport`) === "true";
+    const hasReportSnapshot = Boolean(
+      sessionStorage.getItem(`${pt}_reportSnapshot`),
+    );
+
+    const isResultEnabled = isStandardMode
+      ? isStructuralCalculated && isOpeningCalculated
+      : isStructuralCalculated;
+    const isReportEnabled =
+      isResultEnabled && (hasReportFlag || isSavedToDb) && hasReportSnapshot;
+
+    const steps = [
+      {
+        id: "structural",
+        label: "Structural",
+        path: "/project-tools/structural",
+        enabled: true,
+        tooltip: "Structural calculation",
+      },
+      ...(isStandardMode
+        ? [
+            {
+              id: "opening",
+              label: "Opening",
+              path: "/project-tools/opening",
+              enabled: isStructuralCalculated,
+              tooltip: isStructuralCalculated
+                ? "Opening calculation"
+                : 'Calculate "Structural" first to unlock Opening',
+            },
+          ]
+        : []),
+      {
+        id: "result",
+        label: "Result",
+        path: "/project-tools/result",
+        enabled: isResultEnabled,
+        tooltip: isResultEnabled
+          ? "Calculation result summary & schematic"
+          : isStandardMode
+            ? 'Calculate "Structural" and "Opening" first to unlock Result'
+            : 'Calculate "Structural" first to unlock Result',
+      },
+      {
+        id: "report",
+        label: "Report",
+        path: "/project-tools/report",
+        enabled: isReportEnabled,
+        tooltip: isReportEnabled
+          ? "View generated calculation report"
+          : 'Generate the report from "Result" first to unlock Report',
+      },
+    ];
+
+    const handleSelectStep = (step) => {
+      if (step.id === rawStep) return;
+      if (!step.enabled) {
+        let message =
+          'Please click "Calculate" first before proceeding to this tab.';
+        if (step.id === "opening") {
+          message =
+            'Please click "Calculate" on the Structural tab first before proceeding to Opening.';
+        } else if (step.id === "result") {
+          message = isStandardMode
+            ? isStructuralCalculated
+              ? 'Please click "Calculate" on the Opening tab first before viewing Result.'
+              : 'Please complete and calculate both Structural and Opening first before viewing Result.'
+            : 'Please click "Calculate" on the Structural tab first before viewing Result.';
+        } else if (step.id === "report") {
+          message = isResultEnabled
+            ? 'Please click "Generate Report" on the Result tab first before viewing Report.'
+            : isStandardMode
+              ? 'Please calculate Structural and Opening, then click "Generate Report" on the Result tab first.'
+              : 'Please calculate Structural, then click "Generate Report" on the Result tab first.';
+        }
+        setLockedStepNotice({
+          open: true,
+          title: "Calculation Notice",
+          message,
+        });
+        return;
+      }
+      navigate(step.path);
+    };
+
+    return {
+      backLabel: "Pole Configuration",
+      backShortLabel: "Pole Config",
+      onBack: () => {
+        forgetProjectToolsPath();
+        navigate("/project-tools");
+      },
+      activeStepId: rawStep,
+      steps,
+      onSelectStep: handleSelectStep,
+    };
+  })();
+
   let currentTitle;
   if (location.pathname === "/project-tools") {
-    currentTitle = "Pole Type Configuration";
+    currentTitle = "Pole Configuration";
   } else if (location.pathname.startsWith("/project-tools/")) {
     const rawStep = location.pathname
       .replace("/project-tools/", "")
@@ -485,6 +645,16 @@ export default function Layout() {
           form while it has entries. */}
       <ConfirmResetAllModal {...leaveNewRequestProps} />
 
+      {/* Locked flow tab notice modal (Project Tools unified header) */}
+      <CalculationRequiredModal
+        open={lockedStepNotice.open}
+        onClose={() =>
+          setLockedStepNotice((prev) => ({ ...prev, open: false }))
+        }
+        title={lockedStepNotice.title}
+        message={lockedStepNotice.message}
+      />
+
       {/* Mobile sidebar — slide-in overlay */}
       {isMobile && (
         <MobileSidebar
@@ -514,6 +684,7 @@ export default function Layout() {
           isMobile={isMobile}
           currentTitle={currentTitle}
           rootLabel={isProjectTools ? "Project Tools" : "My Works"}
+          flowNav={projectToolsFlowNav}
           userData={userData}
           onRootCrumbClick={
             isProjectTools
@@ -547,10 +718,10 @@ export default function Layout() {
         </main>
       </div>
 
-      {(/^\/project-tools\/(structural|result|report)(\/|$)/.test(
+      {(/^\/project-tools\/(structural|opening|result|report)(\/|$)/.test(
         location.pathname,
       ) ||
-        /^\/project-tools\/[^/]+\/(structural|pole|result|report)(\/|$)/.test(
+        /^\/project-tools\/[^/]+\/(structural|opening|pole|result|report)(\/|$)/.test(
           location.pathname,
         )) && <ScrollToTopButton />}
     </div>

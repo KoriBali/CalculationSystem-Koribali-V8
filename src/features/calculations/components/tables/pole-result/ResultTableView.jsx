@@ -10,6 +10,7 @@ export function ResultsTableView({
   display = null,
   calculationKey = 0,
   openingResult = null,
+  title = "Summary",
 }) {
   const hasResults = Array.isArray(results) && results.length > 0;
   const hasOpeningResult = Boolean(
@@ -31,7 +32,7 @@ export function ResultsTableView({
         </div>
         <div>
           <h2 className="text-gray-900 text-sm hp:text-xs font-semibold mb-0.5">
-            Summary
+            {title}
           </h2>
         </div>
       </div>

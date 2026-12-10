@@ -174,7 +174,8 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
       <div className="page-preview">
         <div className="page-a4">
           <div className="page-header">
-            No. {cover?.calculationNumber ?? ""} P-{pageNumber}
+            <span>No. {cover?.calculationNumber ?? ""}</span>
+            <span className="ml-[16px]">P-{pageNumber}</span>
           </div>
           <div className="page1-content">
             <section className="pt-[8px]">
@@ -526,7 +527,8 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
       <div className="page-preview">
         <div className="page-a4">
           <div className="page-header">
-            No. {cover?.calculationNumber ?? ""} P-{pageNumber}
+            <span>No. {cover?.calculationNumber ?? ""}</span>
+            <span className="ml-[16px]">P-{pageNumber}</span>
           </div>
           <div className="page1-content">
             <section className="pt-[8px]">
@@ -1633,7 +1635,7 @@ export const createBlocks = (
             <h2 className="page1-title">
               <span className="page1-number">{3 + sectionCounter++}.</span>
               <span className="page1-text tracking-[0.1em] jp">
-                照明アーム-{armSuffix}の検討
+                照明アームの検討
               </span>
               <span className="page1-text ml-[18px] jp">φ</span>
               <span className="page1-text">{armDia}</span>
@@ -1914,7 +1916,95 @@ export const createBlocks = (
         ? reportArms.map((_, i) => `MwA${i + 1}`).join("+")
         : "MwA1";
 
-    sections.forEach((s, index) => {
+    // Identifikasi section tambahan milik Opening (momentSource === "actual_opening_height")
+    // agar selalu ditempatkan di urutan paling bawah setelah 支持柱 terakhir (sebelum 基礎部に加わる応力),
+    // dengan judul 開口部下端高さでの応力算出, tanpa Z, dan tanpa 曲げ応力度.
+    const openingPartsList = normalizeOpeningParts(officialReport);
+    const openingEvalHeights = openingPartsList
+      .filter((p) => p?.momentSource === "actual_opening_height")
+      .map((p) => {
+        const raw = p?.momentEvaluationHeightM ?? p?.evaluationHeightM;
+        return raw != null && raw !== "" ? Number(raw) : NaN;
+      })
+      .filter((h) => !Number.isNaN(h));
+
+    let poleSections = [];
+    const openingSections = [];
+
+    if (openingEvalHeights.length === 0 || sections.length === 0) {
+      // Tidak ada actual_opening_height (misal lowest_evaluated_height / tanpa opening):
+      // langsung pakai sections apa adanya tanpa menjalankan logic pemisahan & pengurutan.
+      poleSections = sections.map((sec) => ({
+        section: sec,
+        isOpeningSection: false,
+      }));
+    } else {
+      const isSameHeightM = (a, b) =>
+        a != null && b != null && Math.abs(Number(a) - Number(b)) < 1e-4;
+
+      // Titik evaluasi asli pole murni dari response BE: titik terbawah sections + sambungan antar stepPoles
+      const basePoleEvalPositions = [];
+      const sectionPositions = sections
+        .map((sec) =>
+          sec?.evaluatedPositionM != null && sec.evaluatedPositionM !== ""
+            ? Number(sec.evaluatedPositionM)
+            : NaN,
+        )
+        .filter((n) => !Number.isNaN(n));
+      if (sectionPositions.length > 0) {
+        basePoleEvalPositions.push(Math.min(...sectionPositions));
+      }
+      const geom = officialReport?.geometry;
+      const geomStepPoles = geom?.stepPoles;
+      const isStandardPole =
+        String(geom?.poleKind || "").toLowerCase() === "standard";
+      const isSingleStepStandard =
+        isStandardPole &&
+        /\b(IS|LS|TS)\b/i.test(String(geom?.poleStandardName || ""));
+
+      if (
+        Array.isArray(geomStepPoles) &&
+        geomStepPoles.length > 1 &&
+        !isSingleStepStandard
+      ) {
+        const sortedTops = geomStepPoles
+          .map((sp) => Number(sp?.topElevationM))
+          .filter((n) => !Number.isNaN(n))
+          .sort((a, b) => b - a);
+        if (isStandardPole) {
+          // Standard multi-step (IA, LA, TA): titik evaluasi struktural hanya topElevation pole ke-2 (+ titik terbawah)
+          if (sortedTops[1] !== undefined) {
+            basePoleEvalPositions.push(sortedTops[1]);
+          }
+        } else {
+          // Custom multi-step: semua topElevationM selain segmen paling atas adalah titik sambungan antar step pole
+          sortedTops.slice(1).forEach((h) => basePoleEvalPositions.push(h));
+        }
+      }
+
+      sections.forEach((sec) => {
+        const posM =
+          sec?.evaluatedPositionM != null && sec.evaluatedPositionM !== ""
+            ? Number(sec.evaluatedPositionM)
+            : null;
+        const matchesOpeningHeight =
+          posM != null &&
+          openingEvalHeights.some((oh) => isSameHeightM(posM, oh));
+        const isNativePoleHeight =
+          posM != null &&
+          basePoleEvalPositions.some((ph) => isSameHeightM(posM, ph));
+
+        if (matchesOpeningHeight && !isNativePoleHeight) {
+          openingSections.push({ section: sec, isOpeningSection: true });
+        } else {
+          poleSections.push({ section: sec, isOpeningSection: false });
+        }
+      });
+    }
+
+    const orderedSections = [...poleSections, ...openingSections];
+
+    orderedSections.forEach(({ section: s, isOpeningSection }, index) => {
       const suffix = index + 1;
       const rows = s.rows || [];
       const sectionHasOhw =
@@ -1933,7 +2023,7 @@ export const createBlocks = (
         ? (s.windLoadN ?? s.horizontalLoadN)
         : s.horizontalLoadN;
 
-      // c1 = (Consideration of pillars) & 荷重計算 (Load calculation)
+      // c1 = (Consideration of pillars / Opening lower-edge stress) & 荷重計算 (Load calculation)
       blocks.push({
         id: `c1-${suffix}`,
         ptValue: 40,
@@ -1941,19 +2031,50 @@ export const createBlocks = (
           <section className="pt-[40px]">
             <h2 className="page1-title">
               <span className="page1-number">{3 + sectionCounter++}.</span>
-              <span className="page1-text tracking-[0.1em] jp">
-                支持柱-{suffix}の検討
-              </span>
-              <span className="page1-text ml-[18px] jp">φ</span>
-              <span className="page1-text">{formatRawVal(s.diameterMm)}</span>
-              <span className="page1-text px-[2px] text-[10.5pt]">×</span>
-              <span className="page1-text">t{formatRawVal(s.thicknessMm)}</span>
-              <span className="page1-text ml-[20px]">
-                {s.materialName || ""}
-              </span>
-              <span className="page1-text ml-[20px]">
-                Z = {formatRawVal(s.sectionModulusCm3)} cm<sup>3</sup>
-              </span>
+              {isOpeningSection ? (
+                <>
+                  <span className="page1-text tracking-[0.1em] jp">
+                    開口部下端高さでの応力算出
+                  </span>
+                  <span className="page1-text ml-[18px] tracking-[0.08em] jp">
+                    検討部:
+                  </span>
+                  <span className="page1-text ml-[14px] jp">φ</span>
+                  <span className="page1-text">
+                    {formatRawVal(s.diameterMm)}
+                  </span>
+                  <span className="page1-text px-[2px] text-[10.5pt]">×</span>
+                  <span className="page1-text">
+                    t{formatRawVal(s.thicknessMm)}
+                  </span>
+                  <span className="page1-text ml-[20px]">
+                    {s.materialName || ""}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="page1-text tracking-[0.1em] jp">
+                    支持柱の検討
+                  </span>
+                  <span className="page1-text ml-[18px] tracking-[0.08em] jp">
+                    検討部:
+                  </span>
+                  <span className="page1-text ml-[14px] jp">φ</span>
+                  <span className="page1-text">
+                    {formatRawVal(s.diameterMm)}
+                  </span>
+                  <span className="page1-text px-[2px] text-[10.5pt]">×</span>
+                  <span className="page1-text">
+                    t{formatRawVal(s.thicknessMm)}
+                  </span>
+                  <span className="page1-text ml-[20px]">
+                    {s.materialName || ""}
+                  </span>
+                  <span className="page1-text ml-[20px]">
+                    Z = {formatRawVal(s.sectionModulusCm3)} cm<sup>3</sup>
+                  </span>
+                </>
+              )}
             </h2>
 
             <div className="flex flex-col">
@@ -2253,87 +2374,89 @@ export const createBlocks = (
         });
       }
 
-      // c3 = 曲げ応力度 (Bending Stress)
-      const stressSubNumber = subNum++;
-      const calcStress = toFixed1(s.calculatedStressNMm2);
-      const allowStress =
-        s.allowableStressNMm2 != null
-          ? String(Math.round(Number(s.allowableStressNMm2)))
-          : officialReport?.allowableStressNMm2 != null
-            ? String(Math.round(Number(officialReport.allowableStressNMm2)))
-            : "";
-      const utilRatio = formatRawVal(s.utilizationRatio);
-      const isOk =
-        s.status === "ok" ||
-        (s.status !== "ng" &&
-          s.utilizationRatio != null &&
-          Number(s.utilizationRatio) <= 1.0);
+      // c3 = 曲げ応力度 (Bending Stress — tidak ditampilkan untuk section 開口部下端高さでの応力算出)
+      if (!isOpeningSection) {
+        const stressSubNumber = subNum++;
+        const calcStress = toFixed1(s.calculatedStressNMm2);
+        const allowStress =
+          s.allowableStressNMm2 != null
+            ? String(Math.round(Number(s.allowableStressNMm2)))
+            : officialReport?.allowableStressNMm2 != null
+              ? String(Math.round(Number(officialReport.allowableStressNMm2)))
+              : "";
+        const utilRatio = formatRawVal(s.utilizationRatio);
+        const isOk =
+          s.status === "ok" ||
+          (s.status !== "ng" &&
+            s.utilizationRatio != null &&
+            Number(s.utilizationRatio) <= 1.0);
 
-      blocks.push({
-        id: `c3-${suffix}`,
-        node: (
-          <section className="pt-[20px]">
-            <div className="flex flex-col">
-              <div className="flex justify-start ml-[22px] mb-0">
-                <span className="page1-number">{stressSubNumber}).</span>
-                <span className="page1-text tracking-[0.1em] jp">
-                  曲げ応力度
-                </span>
-              </div>
+        blocks.push({
+          id: `c3-${suffix}`,
+          node: (
+            <section className="pt-[20px]">
+              <div className="flex flex-col">
+                <div className="flex justify-start ml-[22px] mb-0">
+                  <span className="page1-number">{stressSubNumber}).</span>
+                  <span className="page1-text tracking-[0.1em] jp">
+                    曲げ応力度
+                  </span>
+                </div>
 
-              <div className="flex justify-start ml-[44px]">
-                <span className="mr-[8px] tracking-[0.1em]">cσb =</span>
-                <span className="mr-[8px]">
-                  {hasCombinedMoment ? `Mmax${suffix}/Z =` : `Mp${suffix}/Z =`}
-                </span>
-                <span>
-                  {calcStress} N/mm<sup>2</sup>
-                </span>
-              </div>
+                <div className="flex justify-start ml-[44px]">
+                  <span className="mr-[8px] tracking-[0.1em]">cσb =</span>
+                  <span className="mr-[8px]">
+                    {hasCombinedMoment ? `Mmax${suffix}/Z =` : `Mp${suffix}/Z =`}
+                  </span>
+                  <span>
+                    {calcStress} N/mm<sup>2</sup>
+                  </span>
+                </div>
 
-              <div className="ml-[68px] leading-none inline-block">
-                <div className="inline-block">
-                  <div className="flex items-center whitespace-nowrap">
-                    <div className="flex flex-col items-center">
-                      <div className="border-b border-black pb-[3px] tracking-[0.1em] px-1.5">
-                        cσb
+                <div className="ml-[68px] leading-none inline-block">
+                  <div className="inline-block">
+                    <div className="flex items-center whitespace-nowrap">
+                      <div className="flex flex-col items-center">
+                        <div className="border-b border-black pb-[3px] tracking-[0.1em] px-1.5">
+                          cσb
+                        </div>
+                        <div className="mt-[3px] tracking-[0.05em]">sfb</div>
                       </div>
-                      <div className="mt-[3px] tracking-[0.05em]">sfb</div>
-                    </div>
-                    <div className="mx-2">=</div>
-                    <div className="flex flex-col items-center">
-                      <div className="border-b border-black pb-[3px] px-1.5">
-                        {calcStress}
+                      <div className="mx-2">=</div>
+                      <div className="flex flex-col items-center">
+                        <div className="border-b border-black pb-[3px] px-1.5">
+                          {calcStress}
+                        </div>
+                        <div className="mt-[3px]">{allowStress}</div>
                       </div>
-                      <div className="mt-[3px]">{allowStress}</div>
+                      <div className="mx-2">=</div>
+                      <div className="flex items-center">
+                        <span>{utilRatio}</span>
+                        <span className="mx-3.5">{isOk ? "<" : ">"}</span>
+                        <span className="pr-4">
+                          {utilRatio ? `1.0・・・${isOk ? "O.K" : "N.G"}` : ""}
+                        </span>
+                      </div>
                     </div>
-                    <div className="mx-2">=</div>
-                    <div className="flex items-center">
-                      <span>{utilRatio}</span>
-                      <span className="mx-3.5">{isOk ? "<" : ">"}</span>
-                      <span className="pr-4">
-                        {utilRatio ? `1.0・・・${isOk ? "O.K" : "N.G"}` : ""}
-                      </span>
-                    </div>
+                    <div className="border-t border-black mt-[3px] w-full"></div>
                   </div>
-                  <div className="border-t border-black mt-[3px] w-full"></div>
                 </div>
               </div>
-            </div>
-          </section>
-        ),
-      });
+            </section>
+          ),
+        });
+      }
     });
 
-    // c4 = 基礎部に加わる応力 (Stress applied to the foundation)
-    const fVert =
-      foundation?.verticalLoadN ?? sections[sections.length - 1]?.verticalLoadN;
+    // c4 = 基礎部に加わる応力 (Stress applied to the foundation — fallback selalu ke poleSection terbawah)
+    const lastPoleSection =
+      poleSections[poleSections.length - 1]?.section ??
+      sections[sections.length - 1];
+    const fVert = foundation?.verticalLoadN ?? lastPoleSection?.verticalLoadN;
     const fHoriz =
-      foundation?.horizontalLoadN ??
-      sections[sections.length - 1]?.horizontalLoadN;
+      foundation?.horizontalLoadN ?? lastPoleSection?.horizontalLoadN;
     const fMoment =
-      foundation?.bendingMomentNm ??
-      sections[sections.length - 1]?.bendingMomentNm;
+      foundation?.bendingMomentNm ?? lastPoleSection?.bendingMomentNm;
 
     blocks.push({
       id: "c4",
@@ -2402,9 +2525,12 @@ export const createBlocks = (
           <h2 className="page1-title">
             <span className="page1-number">{3 + sectionCounter++}.</span>
             <span className="page1-text tracking-[0.1em] jp">
-              支持柱-{suffix}の検討
+              支持柱の検討
             </span>
-            <span className="page1-text ml-[18px] jp">φ</span>
+            <span className="page1-text ml-[18px] tracking-[0.08em] jp">
+              検討部:
+            </span>
+            <span className="page1-text ml-[14px] jp">φ</span>
             <span className="page1-text">{formatRawVal(r?.lowerDiameter)}</span>
             <span className="page1-text px-[2px] text-[10.5pt]">×</span>
             <span className="page1-text">

@@ -57,24 +57,17 @@ export function ProfileDropdown({ userData, onLogout }) {
       className="relative"
     >
       {/* ─────────────────────────────────────────────
-          PROFILE BUTTON
+          PROFILE BUTTON (Compact Circular Avatar)
       ───────────────────────────────────────────── */}
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex items-center gap-2.5 group rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3399cc]/40 py-1"
+        title={displayRole ? `${displayName} · ${displayRole}` : displayName}
+        aria-label={`Account menu for ${displayName}`}
+        aria-expanded={isOpen}
+        aria-haspopup="menu"
+        className="flex items-center group rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3399cc]/40 p-0.5 cursor-pointer"
       >
-        <div className="hidden sm:flex flex-col items-end text-right">
-          <span className="text-[13px] leading-tight font-semibold tracking-normal text-slate-800 whitespace-nowrap">
-            {displayName}
-          </span>
-          {displayRole && (
-            <span className="text-[11px] leading-none font-medium text-slate-500 whitespace-nowrap mt-1">
-              {displayRole}
-            </span>
-          )}
-        </div>
-
         <div
           className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold tracking-wide transition-all shadow-sm ${isOpen
             ? "bg-[#0d3b66] text-white ring-2 ring-[#0d3b66]/30 scale-105"

@@ -153,7 +153,8 @@ export function SchematicReportPage({
         <div className="page-a4 flex flex-col justify-between">
           {/* Page Header */}
           <div className="page-header shrink-0">
-            No. {calculationNumber} P-{pageNumber}
+            <span>No. {calculationNumber}</span>
+            <span className="ml-[16px]">P-{pageNumber}</span>
           </div>
 
           {/* Subtitle: 仕様略図 */}

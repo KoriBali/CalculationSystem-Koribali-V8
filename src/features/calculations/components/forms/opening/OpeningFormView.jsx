@@ -10,7 +10,7 @@ import {
   CheckCircle,
   Circle,
   RotateCcw,
-  ChevronRight,
+  ArrowRight,
   ChevronLeft,
   Calculator,
   Lock,
@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 
 import { HeaderCalculationPage } from "../../layout/HeaderCalculationPage";
-import { ProjectToolsFlowHeader } from "../../layout/ProjectToolsFlowHeader";
 import { OpeningType } from "./OpeningType";
 import { BoxTypeForm } from "./BoxTypeForm";
 import { RTypeForm } from "./RTypeForm";
@@ -273,7 +272,7 @@ export default function OpeningFormView() {
       return;
     }
     if (!opening.isCalculated) {
-      opening.showToast('Click "Calculate Results" first', "error");
+      opening.showToast('Click "Calculate" first', "error");
       return;
     }
     const result = opening.finish();
@@ -331,7 +330,9 @@ export default function OpeningFormView() {
     }
   };
 
-  const actionButtonLabel = isProjectTools ? "Finish" : opening.buttonLabel;
+  const actionButtonLabel = isProjectTools
+    ? "Next: Result"
+    : opening.buttonLabel;
   const hideActionNextButton = isProjectTools ? false : isFinalStepInStandard;
 
   const handleSaveDraft = () => {
@@ -377,18 +378,7 @@ export default function OpeningFormView() {
               : "flex-1 rounded-t-2xl hp:rounded-t-xl bg-gray-50"
           }
         >
-          {isProjectTools ? (
-            <div className="w-full max-w-[1440px] mx-auto pt-0">
-              <ProjectToolsFlowHeader
-                currentStep="opening"
-                isStandard={isStandard}
-                isStructuralCalculated={hasStructuralResults}
-                isOpeningCalculated={opening.isCalculated}
-              />
-            </div>
-          ) : (
-            <HeaderCalculationPage />
-          )}
+          {!isProjectTools && <HeaderCalculationPage />}
 
           <div className="w-full max-w-[1440px] mx-auto pt-0 pb-24 sm:pb-8">
             {/* ── Opening configuration (Opening Type + Detail) ── */}
@@ -543,7 +533,7 @@ export default function OpeningFormView() {
                         <>
                           <Calculator className="w-4 h-4" />
                           <span className="hp:text-[11px] whitespace-nowrap">
-                            Calculate Results
+                            Calculate
                           </span>
                         </>
                       )}
@@ -560,7 +550,7 @@ export default function OpeningFormView() {
                           rounded font-medium transition-colors text-xs md:text-sm bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
                       >
                         <span className="hp:hidden">{actionButtonLabel}</span>
-                        <ChevronRight className="w-4 h-4" />
+                        <ArrowRight className="w-4 h-4" />
                       </button>
                     ) : (
                       <button
@@ -570,7 +560,7 @@ export default function OpeningFormView() {
                         aria-disabled={!opening.isCalculated}
                         title={
                           !opening.isCalculated
-                            ? 'Click "Calculate Results" first'
+                            ? 'Click "Calculate" first'
                             : actionButtonLabel
                         }
                         className={`flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
@@ -582,7 +572,7 @@ export default function OpeningFormView() {
                           }`}
                       >
                         <span className="hp:hidden">{actionButtonLabel}</span>
-                        <ChevronRight className="w-4 h-4" />
+                        <ArrowRight className="w-4 h-4" />
                       </button>
                     ))}
                 </div>
@@ -704,7 +694,7 @@ export default function OpeningFormView() {
         open={showFinishBlockedModal}
         onClose={() => setShowFinishBlockedModal(false)}
         title="Calculation Notice"
-        message='Please click "Calculate Results" on this Opening page first before proceeding to the Result page.'
+        message='Please click "Calculate" on this Opening page first before proceeding to the Result page.'
       />
 
       {/* ── Reset Confirmation Modal ── */}

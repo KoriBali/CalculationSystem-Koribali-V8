@@ -304,6 +304,7 @@ export default function ProjectToolsPage() {
       sessionStorage.removeItem("lighting-project_showResults");
       sessionStorage.removeItem("lighting-project_calculatedInputsFingerprint");
       sessionStorage.removeItem("lighting-project_standardPreset");
+      sessionStorage.removeItem("lighting-project_hasReport");
       sessionStorage.removeItem("lighting-project_reportSnapshot");
       sessionStorage.removeItem("lighting-project_report");
       sessionStorage.removeItem("lighting-project_schematic_data");
@@ -373,6 +374,7 @@ export default function ProjectToolsPage() {
       sessionStorage.removeItem("lighting-project_showResults");
       sessionStorage.removeItem("lighting-project_calculatedInputsFingerprint");
       sessionStorage.removeItem("lighting-project_standardPreset");
+      sessionStorage.removeItem("lighting-project_hasReport");
       sessionStorage.removeItem("lighting-project_reportSnapshot");
       sessionStorage.removeItem("lighting-project_report");
       sessionStorage.removeItem("lighting-project_schematic_data");
@@ -456,6 +458,7 @@ export default function ProjectToolsPage() {
       sessionStorage.removeItem("lighting-project_showResults");
       sessionStorage.removeItem("lighting-project_calculatedInputsFingerprint");
       sessionStorage.removeItem("lighting-project_standardPreset");
+      sessionStorage.removeItem("lighting-project_hasReport");
       sessionStorage.removeItem("lighting-project_reportSnapshot");
       sessionStorage.removeItem("lighting-project_report");
       sessionStorage.removeItem("lighting-project_schematic_data");
@@ -909,6 +912,7 @@ export default function ProjectToolsPage() {
         sessionStorage.removeItem(
           "lighting-project_calculatedInputsFingerprint",
         );
+        sessionStorage.removeItem("lighting-project_hasReport");
         sessionStorage.removeItem("lighting-project_reportSnapshot");
         sessionStorage.removeItem("lighting-project_report");
         sessionStorage.removeItem("lighting-project_schematic_data");
@@ -976,6 +980,7 @@ export default function ProjectToolsPage() {
           "lighting-project_calculatedInputsFingerprint",
         );
         sessionStorage.removeItem("lighting-project_standardPreset");
+        sessionStorage.removeItem("lighting-project_hasReport");
         sessionStorage.removeItem("lighting-project_reportSnapshot");
         sessionStorage.removeItem("lighting-project_report");
         sessionStorage.removeItem("lighting-project_schematic_data");
@@ -997,17 +1002,17 @@ export default function ProjectToolsPage() {
   return (
     <div className="w-full max-w-[1440px] mx-auto">
       <Helmet>
-        <title>Pole Type Configuration · KORI BALI</title>
+        <title>Pole Configuration · KORI BALI</title>
       </Helmet>
 
       {/* Page Header */}
       <div className="mb-4">
         <h1 className="text-md md:text-lg font-bold text-gray-900 tracking-tight">
-          Pole type configuration
+          Road Lighting Pole Standard
         </h1>
         <p className="text-gray-500 mt-1 text-xs md:text-sm">
-          Choose a road lighting pole standard to apply its predefined
-          specifications.
+          Apply predefined specifications from a selected road lighting pole
+          standard.
         </p>
       </div>
 
@@ -1170,7 +1175,7 @@ export default function ProjectToolsPage() {
             {/* Header Bar: Pure Diagram Preview (tanpa dropdown Ground Position) */}
             <div className="flex items-center justify-between gap-2.5 mb-3.5 pb-2 border-b border-gray-200">
               <h2 className="text-xs md:text-sm font-medium text-[#0d3b66] shrink-0">
-                Pole Diagram Preview
+                Diagram Preview
               </h2>
             </div>
 

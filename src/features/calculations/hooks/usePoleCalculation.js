@@ -232,6 +232,7 @@ export function usePoleCalculation({
     sessionStorage.removeItem(`${projectType}_isCalculatedOp`);
     sessionStorage.removeItem(`${projectType}_isCalculatedBp`);
     sessionStorage.removeItem(`${projectType}_isCalculatedFd`);
+    sessionStorage.removeItem(`${projectType}_hasReport`);
 
     // Header nav computes tab-lock state by reading sessionStorage
     // directly, which a plain write like the ones above can't itself
@@ -509,6 +510,7 @@ export function usePoleCalculation({
       setCalculationError(null);
       setCalculationKey((prev) => prev + 1);
       sessionStorage.setItem(`${projectType}_isCalculatedPole`, "true");
+      sessionStorage.removeItem(`${projectType}_hasReport`);
       try {
         sessionStorage.setItem(
           `${projectType}_calculatedInputsFingerprint`,
@@ -579,6 +581,7 @@ export function usePoleCalculation({
       `${projectType}_reportSnapshot`,
       JSON.stringify(reportPayload),
     );
+    notifyCalculationProgressChanged();
 
     const activeDraft = draftId || sessionStorage.getItem(`${projectType}_active_draft_id`);
     if (isProjectTools) {
@@ -621,6 +624,7 @@ export function usePoleCalculation({
     sessionStorage.removeItem(`${projectType}_isCalculatedOp`);
     sessionStorage.removeItem(`${projectType}_isCalculatedBp`);
     sessionStorage.removeItem(`${projectType}_isCalculatedFd`);
+    sessionStorage.removeItem(`${projectType}_hasReport`);
     notifyCalculationProgressChanged();
   };
 

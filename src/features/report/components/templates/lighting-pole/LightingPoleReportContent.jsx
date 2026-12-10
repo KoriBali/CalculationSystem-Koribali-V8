@@ -200,7 +200,8 @@ export default function LightingPoleReportContent({
           <div className="page-preview" key={`page-${i}`}>
             <div className="page-a4">
               <div className="page-header">
-                No. {cover?.calculationNumber ?? ""} P-{pageNumber}
+                <span>No. {cover?.calculationNumber ?? ""}</span>
+                <span className="ml-[16px]">P-{pageNumber}</span>
               </div>
               <div className="page1-content">{pageItem}</div>
             </div>

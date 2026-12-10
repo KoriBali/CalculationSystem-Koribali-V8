@@ -105,39 +105,103 @@ export function transformBackendCalculationResult(
   };
 }
 
+const extractErrorListMessages = (errors) => {
+  if (!Array.isArray(errors) || errors.length === 0) return [];
+  const messages = [];
+  for (const item of errors) {
+    if (typeof item === "string" && item.trim()) {
+      messages.push(item.trim());
+    } else if (item && typeof item === "object") {
+      const m = item.message || item.msg;
+      if (typeof m === "string" && m.trim()) {
+        messages.push(m.trim());
+      }
+    }
+  }
+  return [...new Set(messages)];
+};
+
+export function extractCalculationErrorMessage(
+  apiErr,
+  fallbackMessage = "Structural calculation failed on the backend server.",
+) {
+  const respData = apiErr?.response?.data;
+  const detail = respData?.detail;
+
+  if (typeof detail === "string" && detail.trim()) {
+    return detail.trim();
+  }
+
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail
+      .map((item) => {
+        if (typeof item === "string") return item;
+        const loc = Array.isArray(item?.loc)
+          ? item.loc.filter((p) => p !== "body").join(" -> ")
+          : item?.field || "";
+        const text = item?.msg || item?.message || "invalid";
+        return loc ? `${loc}: ${text}` : text;
+      })
+      .join("\n");
+  }
+
+  if (detail && typeof detail === "object") {
+    const engineRes = detail.engineResponse || detail.engine_response;
+    if (engineRes && typeof engineRes === "object") {
+      const engineErrors = extractErrorListMessages(engineRes.errors);
+      if (engineErrors.length > 0) {
+        return engineErrors.join("\n");
+      }
+      if (typeof engineRes.message === "string" && engineRes.message.trim()) {
+        return engineRes.message.trim();
+      }
+    }
+
+    const detailErrors = extractErrorListMessages(detail.errors);
+    if (detailErrors.length > 0) {
+      return detailErrors.join("\n");
+    }
+
+    if (typeof detail.message === "string" && detail.message.trim()) {
+      return detail.message.trim();
+    }
+
+    if (detail.reason) {
+      const reasonMessages = {
+        wind_speed_missing:
+          "Wind speed has not been specified in the Calculation Conditions.",
+        design_standard_not_calculable:
+          "This design standard is not currently supported by the calculation engine.",
+        pole_height_not_calculable:
+          "This pole height is not calculable or catalog geometry is unavailable on the server.",
+        engine_unavailable:
+          "The calculation engine service is currently unavailable. Please try again later.",
+        opening_engine_rejected:
+          "Opening calculation was rejected by the calculation engine. Please check your opening parameters.",
+      };
+      return reasonMessages[detail.reason] || detail.reason;
+    }
+  }
+
+  const topErrors = extractErrorListMessages(respData?.errors);
+  if (topErrors.length > 0) {
+    return topErrors.join("\n");
+  }
+
+  if (typeof respData?.message === "string" && respData.message.trim()) {
+    return respData.message.trim();
+  }
+
+  if (typeof apiErr?.message === "string" && apiErr.message.trim()) {
+    return apiErr.message.trim();
+  }
+
+  return fallbackMessage;
+}
+
 export function formatCalculationError(apiErr) {
   console.error("Backend calculation failed:", apiErr);
-  const detail = apiErr?.response?.data?.detail;
-  let msg = "Structural calculation failed on the backend server.";
-  if (typeof detail === "string") {
-    msg = detail;
-  } else if (Array.isArray(detail)) {
-    msg = detail
-      .map(
-        (item) =>
-          `${item?.loc ? item.loc.filter((p) => p !== "body").join(" -> ") : "Parameter"}: ${item?.msg || "invalid"}`,
-      )
-      .join("\n");
-  } else if (detail?.reason) {
-    const reasonMessages = {
-      wind_speed_missing:
-        "Wind speed has not been specified in the Calculation Conditions.",
-      design_standard_not_calculable:
-        "This design standard is not currently supported by the calculation engine.",
-      pole_height_not_calculable:
-        "This pole height is not calculable or catalog geometry is unavailable on the server.",
-      engine_unavailable:
-        "The calculation engine service is currently unavailable. Please try again later.",
-    };
-    msg = reasonMessages[detail.reason] || detail.message || detail.reason;
-  } else if (detail?.message) {
-    msg = detail.message;
-  } else if (apiErr?.response?.data?.message) {
-    msg = apiErr.response.data.message;
-  } else if (apiErr?.message) {
-    msg = apiErr.message;
-  }
-  return new Error(msg);
+  return new Error(extractCalculationErrorMessage(apiErr));
 }
 
 /**

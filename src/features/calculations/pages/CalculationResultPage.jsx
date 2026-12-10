@@ -587,19 +587,6 @@ export default function CalculationResultPage() {
         <title>Calculation Result | Pole Calculation</title>
       </Helmet>
 
-      {/* ── TOP NAVIGATION BAR: Back to Calculation ── */}
-      <div className="mb-6 pb-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => navigate("/project-tools/structural")}
-          className="h-10 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded shadow-sm transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer font-medium"
-          title="Back to Calculation"
-        >
-          <ArrowLeft className="w-4 h-4 shrink-0" />
-          <span>Back to Calculation</span>
-        </button>
-      </div>
-
       {/* ── SAVED & LOCKED BANNER ── */}
       {isSavedToDb && projectInfo && (
         <div className="mb-5 px-4 py-3 rounded border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs md:text-sm flex items-start gap-2.5 shadow-2xs">
@@ -627,7 +614,7 @@ export default function CalculationResultPage() {
             <span>
               Input values have changed since this calculation. Please return to{" "}
               <span className="font-semibold">Calculation</span> and click{" "}
-              <span className="font-semibold">Recalculate Results</span> before
+              <span className="font-semibold">Recalculate</span> before
               generating the report.
             </span>
           </div>

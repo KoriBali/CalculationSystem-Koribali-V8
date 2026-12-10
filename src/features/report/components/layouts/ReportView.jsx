@@ -1951,22 +1951,23 @@ export function ReportView() {
   // ── Report view ──
   return (
     <div className="w-full max-w-[1440px] mx-auto min-h-screen bg-gray-50">
-      {/* Navigation bar — hidden on print */}
-      <div className="print:hidden border-b border-[#0d3b66]">
+      {/* Navigation / Action bar — hidden on print */}
+      <div
+        className={
+          isProjectTools
+            ? "print:hidden border-b border-slate-200 bg-white/80"
+            : "print:hidden border-b border-[#0d3b66]"
+        }
+      >
         <div className="mx-auto px-4 sm:px-6 py-2.5 sm:py-3">
-          <div className="flex items-center justify-between gap-2 sm:gap-4 overflow-x-auto scrollbar-none">
-            {/* Back Buttons */}
-            <div className="flex items-center gap-2 shrink-0">
-              {isProjectTools ? (
-                <button
-                  onClick={onBackCalculation}
-                  className="h-10 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded shadow-sm transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
-                  title="Back to Result"
-                >
-                  <ArrowLeft className="w-4 h-4 shrink-0" />
-                  <span>Back to Result</span>
-                </button>
-              ) : (
+          <div
+            className={`flex items-center gap-2 sm:gap-4 overflow-x-auto scrollbar-none ${
+              isProjectTools ? "justify-end" : "justify-between"
+            }`}
+          >
+            {/* Back Buttons (legacy project flow only; Project Tools uses the unified sticky header tabs) */}
+            {!isProjectTools && (
+              <div className="flex items-center gap-2 shrink-0">
                 <>
                   <button
                     onClick={onBackRequest}
@@ -1995,8 +1996,8 @@ export function ReportView() {
                     </button>
                   )}
                 </>
-              )}
-            </div>
+              </div>
+            )}
 
             {/* Actions */}
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
@@ -2019,8 +2020,8 @@ export function ReportView() {
                       disabled={isSubmittingProject}
                       title={
                         salesforceProjectInfo?.requestId
-                          ? `Submit calculation to project ${salesforceProjectLabel}`
-                          : "Link Salesforce data first before submitting to project"
+                          ? `Submit calculation for check under project ${salesforceProjectLabel}`
+                          : "Link Salesforce data first before submitting for check"
                       }
                       className="h-10 px-3.5 sm:px-4 text-xs sm:text-sm bg-[#0d3b66] hover:bg-[#0a2e50] text-white rounded transition-all shadow-sm flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium disabled:opacity-60 disabled:cursor-not-allowed"
                     >
@@ -2033,7 +2034,7 @@ export function ReportView() {
                         <>
                           <SendHorizontal className="w-4 h-4 shrink-0" />
                           <span className="hidden sm:inline">
-                            Submit to Project
+                            Submit for Check
                           </span>
                           <span className="sm:hidden">Submit</span>
                         </>
@@ -2299,16 +2300,16 @@ export function ReportView() {
                     id="submit-project-modal-title"
                     className="text-base sm:text-lg font-semibold text-slate-900 mb-2"
                   >
-                    Submit to Project?
+                    Submit for Check?
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-6">
-                    Are you sure you want to submit this calculation to project{" "}
+                    Are you sure you want to submit this calculation for checking under project{" "}
                     <span className="font-mono font-semibold text-slate-800">
                       {salesforceProjectLabel}
                     </span>
-                    ? Once submitted, the calculation will be saved to the
-                    selected project and you will return to Project Tools to
-                    start a new calculation.
+                    ? Once submitted, the calculation will be saved for checking
+                    and you will return to Pole Configuration to start a new
+                    calculation.
                   </p>
                   <div className="flex items-center gap-3 w-full">
                     <button
@@ -2333,7 +2334,7 @@ export function ReportView() {
                       ) : (
                         <>
                           <SendHorizontal className="w-4 h-4 shrink-0" />
-                          <span>Submit to Project</span>
+                          <span>Submit for Check</span>
                         </>
                       )}
                     </button>

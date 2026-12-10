@@ -196,6 +196,8 @@ export function useOpeningForm() {
   // value is a no-op re-render-wise.
   const invalidateCalculation = () => {
     setIsCalculated(false);
+    sessionStorage.removeItem(`${projectType}_isCalculatedOp`);
+    sessionStorage.removeItem(`${projectType}_hasReport`);
     // Header nav reads this flag straight from sessionStorage to lock/
     // unlock tabs, which a plain state update can't itself prompt it to
     // re-read — this nudges it to re-render right away.
@@ -286,6 +288,8 @@ export function useOpeningForm() {
       });
       setShowResultsOp(true);
       setIsCalculated(true);
+      sessionStorage.setItem(`${projectType}_isCalculatedOp`, "true");
+      sessionStorage.removeItem(`${projectType}_hasReport`);
       // Let Header re-read sessionStorage now — otherwise the next tab
       // stays locked-looking until the user also clicks Next and navigates.
       notifyCalculationProgressChanged();

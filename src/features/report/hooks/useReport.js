@@ -32,6 +32,8 @@ import {
   buildOpeningPartsPayload,
   mergeEvaluatedPositionsWithOpening,
 } from "../../calculations/logic/opening/openingCalculation";
+import { extractCalculationErrorMessage } from "../../calculations/logic/pole/poleCalculation";
+import { notifyCalculationProgressChanged } from "../../calculations/utils/calculationProgressEvent";
 
 // ─── HOOK ────────────────────────────────────────────────────────────────────
 
@@ -581,22 +583,10 @@ export function useReport(paramProjectType) {
           (runErr?.response ? "HTTP Error" : "Network Error");
 
         const respData = runErr?.response?.data;
-        let detailMessage = "Failed to process calculation on the calculation engine server.";
-
-        if (typeof respData?.detail === "string") {
-          detailMessage = respData.detail;
-        } else if (Array.isArray(respData?.detail)) {
-          detailMessage = respData.detail
-            .map(
-              (item) =>
-                `${item?.loc ? item.loc.join(" -> ") : "Parameter"}: ${item?.msg || "invalid"}`,
-            )
-            .join("\n");
-        } else if (respData?.message) {
-          detailMessage = respData.message;
-        } else if (runErr?.message) {
-          detailMessage = runErr.message;
-        }
+        const detailMessage = extractCalculationErrorMessage(
+          runErr,
+          "Failed to process calculation on the calculation engine server.",
+        );
 
         setReportError({
           title:
@@ -811,22 +801,10 @@ export function useReport(paramProjectType) {
             ptErr?.status ||
             (ptErr?.response ? "HTTP Error" : "Network Error");
           const respData = ptErr?.response?.data;
-          let detailMessage =
-            "Failed to generate calculation report from the server. Please try again.";
-          if (typeof respData?.detail === "string") {
-            detailMessage = respData.detail;
-          } else if (Array.isArray(respData?.detail)) {
-            detailMessage = respData.detail
-              .map(
-                (item) =>
-                  `${item?.loc ? item.loc.join(" -> ") : "Parameter"}: ${item?.msg || "invalid"}`,
-              )
-              .join("\n");
-          } else if (respData?.message) {
-            detailMessage = respData.message;
-          } else if (ptErr?.message) {
-            detailMessage = ptErr.message;
-          }
+          const detailMessage = extractCalculationErrorMessage(
+            ptErr,
+            "Failed to generate calculation report from the server. Please try again.",
+          );
           setReportError({
             title:
               status === 422
@@ -857,6 +835,7 @@ export function useReport(paramProjectType) {
       JSON.stringify(finalReportPayload),
     );
     sessionStorage.setItem(`${projectType}_cover`, JSON.stringify(cover));
+    notifyCalculationProgressChanged();
 
     // Persist report header to backend API
     if (activeDraftId && reqId && cover) {

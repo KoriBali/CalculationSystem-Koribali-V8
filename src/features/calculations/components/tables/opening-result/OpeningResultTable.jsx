@@ -179,7 +179,11 @@ export function OpeningSummaryTable({ openingType, calculatedOp = null }) {
 }
 
 // Standalone Card wrapper used on Opening calculation page
-export function OpeningResultTable({ openingType, calculatedOp = null }) {
+export function OpeningResultTable({
+  openingType,
+  calculatedOp = null,
+  title = "Opening Check",
+}) {
   return (
     <div className="bg-white rounded border border-gray-300 overflow-hidden mt-8">
       <div className="px-6 py-4 hp:px-4 hp:py-3 flex items-center gap-3 hp:gap-2 border-b border-gray-200">
@@ -188,7 +192,7 @@ export function OpeningResultTable({ openingType, calculatedOp = null }) {
         </div>
         <div>
           <h2 className="text-gray-900 text-sm hp:text-xs font-semibold mb-0.5">
-            Summary
+            {title}
           </h2>
         </div>
       </div>
