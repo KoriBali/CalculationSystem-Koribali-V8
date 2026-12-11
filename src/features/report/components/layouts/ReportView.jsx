@@ -823,10 +823,21 @@ export function ReportView() {
       // Namun bila backend officialReport belum tiba/null, fallback ke spesifikasi standar pole agar tidak blank
       return rawList.map((r, idx) => {
         if (!r) return {};
-        const isArmRow = r.kind === "arm";
-        // For arm rows, specPole/sectionItem lookup is for poles only (by pole index), skip for arms
+        const isArmRow =
+          r.kind === "arm" || String(r.component || "").toLowerCase() === "arm";
+        const armSpec = isArmRow
+          ? official?.arms?.find((a) => a?.name && a.name === r.name)
+              ?.specification || null
+          : null;
+        // Cocokkan section pole berdasarkan poleName & diameter agar tidak salah indeks saat arm berada di atas specifications
+        const rDia = Number(r.diameterMm ?? r.lowerDiameter ?? r.diameter ?? 0);
         const sectionItem = !isArmRow
-          ? official?.sections?.[idx] || null
+          ? official?.sections?.find(
+              (sec) =>
+                sec?.poleName &&
+                sec.poleName === (r.name || r.poleName) &&
+                (rDia <= 0 || Math.abs(Number(sec?.diameterMm) - rDia) < 0.5),
+            ) || null
           : null;
         const specPole = !isArmRow ? standardSpecPoles?.[idx] || null : null;
         return {
@@ -861,10 +872,12 @@ export function ReportView() {
           sectionModulus:
             r.sectionModulusCm3 ??
             r.sectionModulus ??
+            armSpec?.sectionModulusCm3 ??
             sectionItem?.sectionModulusCm3 ??
             (specPole?.sectionModulus ? Number(specPole.sectionModulus) : null),
           sectionModulusCm3:
             r.sectionModulusCm3 ??
+            armSpec?.sectionModulusCm3 ??
             sectionItem?.sectionModulusCm3 ??
             (specPole?.sectionModulus ? Number(specPole.sectionModulus) : null),
           momentInertia:

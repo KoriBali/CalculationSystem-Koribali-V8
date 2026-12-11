@@ -238,25 +238,33 @@
 }
 
 /* ===== Tables ===== */
-/* Styling for table page*/
+/* Styling for table page — ketebalan garis konsisten antara screen preview & print PDF */
 .tables-pages {
+  --table-border-bold: 1.4pt solid #000;
+  --table-border-thin: 0.5pt solid #949494;
+  --table-gap-width: 3px;
+
   width: 100%;
   border-collapse: collapse;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 
-/* Styling for th td table page */
+/* Garis dalam (inner grid): tipis & soft */
 .tables-pages th,
 .tables-pages td {
   font-weight: normal;
-  border: 0.75px solid #000;
+  border: var(--table-border-thin);
 }
 
 .tables-pages th {
   padding: 0 3px;
+  text-align: center;
 }
 
 .tables-pages td {
   padding: 0 6px;
+  text-align: right;
 }
 
 .tables-pages tfoot td:nth-child(3),
@@ -264,40 +272,83 @@
   padding: 0 3px;
 }
 
-.tables-pages th {
-  text-align: center;
-}
-
-.tables-pages td {
-  text-align: right;
-}
-
-/* == Styling border table == */
-/* Styling for second head column */
+/* == Styling border struktural tabel (pakai --table-border-bold, bebas konflik border-collapse) == */
+/* Hilangkan garis tengah di antara 2 baris header */
 .tables-pages thead tr:nth-child(1) th {
   border-bottom: none;
-}
-
-.tables-pages.multi-purpose-project thead tr:nth-child(1) th:nth-child(10) {
-  border-bottom: 1.5px solid #000;
 }
 
 .tables-pages thead tr:nth-child(2) th {
   border-top: none;
 }
 
+.tables-pages.multi-purpose-project thead tr:nth-child(1) th:nth-child(10) {
+  border-bottom: var(--table-border-bold);
+}
+
+/* Garis atas & bawah header tabel (diterapkan di kedua sisi batas agar tidak pernah kalah saat border-collapse) */
+.tables-pages thead tr:first-child th:not(.col-num) {
+  border-top: var(--table-border-bold);
+}
+
+.tables-pages thead tr:last-child th:not(.col-num):not(.col-gap),
+.tables-pages thead tr:first-child th[rowspan="2"]:not(.col-num) {
+  border-bottom: var(--table-border-bold);
+}
+
+.tables-pages tbody tr:first-child td:not(.col-num):not(.col-gap) {
+  border-top: var(--table-border-bold);
+}
+
+/* Garis atas & bawah baris ringkasan (tfoot) — diterapkan di tbody:last-child bottom & tfoot:first-child top */
+.tables-pages tbody tr:last-child td:not(.col-num):not(.col-gap) {
+  border-bottom: var(--table-border-bold);
+}
+
+.tables-pages tfoot tr:first-child td:not(.col-num):not(.col-gap) {
+  border-top: var(--table-border-bold);
+}
+
+.tables-pages tfoot tr:last-child td:not(.col-num) {
+  border-bottom: var(--table-border-bold);
+}
+
+/* Garis batas luar kiri & pemisah kanan kolom 名称 */
+.tables-pages thead tr:first-child th:nth-child(2),
+.tables-pages .col-1-tf {
+  border: var(--table-border-bold);
+}
+
+.tables-pages .col-1 {
+  text-align: left;
+  padding: 0 2px;
+  border-left: var(--table-border-bold);
+  border-right: var(--table-border-bold);
+}
+
+/* Garis ganda vertikal pemisah tengah (固定荷重 | 受風面積) — diterapkan juga di sisi kanan sel sebelum .col-gap */
+.tables-pages th:has(+ .col-gap),
+.tables-pages td:has(+ .col-gap),
+.tables-pages thead tr:first-child th:nth-child(5),
+.tables-pages thead tr:nth-child(2) th:nth-child(2),
+.tables-pages tbody tr td:nth-child(5),
+.tables-pages tfoot tr td:nth-child(4) {
+  border-right: var(--table-border-bold);
+}
+
 .tables-pages .col-gap {
-  width: 3px !important;
-  border-right: 1.5px solid #000;
-  border-left: 1.5px solid #000;
+  width: var(--table-gap-width) !important;
+  border-right: var(--table-border-bold);
+  border-left: var(--table-border-bold);
   padding: 0 !important;
 }
 
-.tables-pages thead .col-gap {
-  border-top: 1.5px solid #000;
+.tables-pages thead tr:first-child .col-gap {
+  border-top: var(--table-border-bold);
   border-bottom: none;
 }
 
+.tables-pages thead tr:nth-child(2) .col-gap,
 .tables-pages tbody .col-gap {
   border-top: none;
   border-bottom: none;
@@ -305,39 +356,20 @@
 
 .tables-pages tfoot .col-gap {
   border-top: none;
-  border-bottom: 1.5px solid #000;
+  border-bottom: var(--table-border-bold);
 }
 
-/* Styling for second column tbody border left and right */
-.tables-pages .col-1 {
-  text-align: left;
-  padding: 0 2px;
-  border-left: 1.5px solid #000;
-  border-right: 1.5px solid #000;
+/* Garis batas luar kanan tabel */
+.tables-pages thead tr th:last-child,
+.tables-pages tbody tr td:last-child,
+.tables-pages tfoot tr td:last-child {
+  border-right: var(--table-border-bold);
 }
 
-/* Styling for table border right */
-.tables-pages {
-  border-right: 1.5px solid #000;
-}
-
-/* Styling for first column number */
+/* Kolom nomor urut di luar tabel (tanpa border) */
 .tables-pages .col-num {
-  border: none;
+  border: none !important;
   text-align: center;
-}
-
-/* Styling for second column thead and tfoot border */
-.tables-pages thead tr:first-child th:nth-child(2),
-.tables-pages .col-1-tf {
-  border: 1.5px solid #000;
-}
-
-/* Styling for thead and tfoot border top */
-.tables-pages .col-left,
-.tables-pages .col-right {
-  border-top: 1.5px solid #000;
-  border-bottom: 1.5px solid #000;
 }
 
 /* ====== Measurement container (screen only) ====== */
@@ -422,7 +454,7 @@
 /* Print mode */
 @media print {
   .page-a4 {
-    font-family: "ReportTimesNumbers", "IPAex Mincho", serif;
+    font-family: "ReportTimesNumbersPrint", "IPAex Mincho", serif;
     width: 210mm;
     height: 297mm;
     box-sizing: border-box;
@@ -466,8 +498,16 @@
   src: local("Times New Roman"), local("Times"), local("Liberation Serif");
   /* Hanya menargetkan angka 0-9 dan desimal . , sehingga huruf Latin (sfb, JIL, Pole, dll) tetap memakai IPAex Mincho */
   unicode-range: U+0030-0039, U+002E, U+002C;
-  /* Kurangi skala 90% agar ketebalan goresan lebih tipis dan proporsinya serasi dengan teks Mincho */
+  /* Skala layar (ClearType 9pt) agar tinggi angka sejajar persis dengan huruf kapital IPAex Mincho */
   size-adjust: 98%;
+}
+
+@font-face {
+  font-family: "ReportTimesNumbersPrint";
+  src: local("Times New Roman"), local("Times"), local("Liberation Serif");
+  unicode-range: U+0030-0039, U+002E, U+002C;
+  /* Skala vektor Print PDF agar tinggi cap-height angka (~68.5% * 107% = 73.3%) sejajar persis dengan IPAex Mincho (~73%) */
+  size-adjust: 107%;
 }
 
 /* ===== Old Lighting Pole JP Font Styling ===== */
@@ -529,7 +569,7 @@
   .old-lighting-pole-report .tables-pages *,
   .old-lighting-pole-report .latin,
   .old-lighting-pole-report .jp {
-    font-family: "ReportTimesNumbers", "IPAex Mincho", serif !important;
+    font-family: "ReportTimesNumbersPrint", "IPAex Mincho", serif !important;
   }
 
   .old-lighting-pole-report .page-header,

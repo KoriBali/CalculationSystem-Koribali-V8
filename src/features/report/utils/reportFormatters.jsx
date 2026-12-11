@@ -129,10 +129,16 @@ export const normalizeCover = (rawCover) => {
   };
 };
 
-// Formats calculation number as "No. {number}" (e.g. "No. 12345")
+// Replaces ASCII hyphen '-' with mathematical minus '−' (U+2212) for longer, crisp report header dashes
+export const formatReportDash = (val) => {
+  if (val == null || val === "") return "";
+  return String(val).replace(/-/g, "\u2212");
+};
+
+// Formats calculation number as "No. {number}" (e.g. "No. WS76509−001")
 export const formatCalculationNumber = (num) => {
   if (!num) return "";
-  const trimmed = String(num).trim();
+  const trimmed = formatReportDash(String(num).trim());
   if (/^no\.?\s*/i.test(trimmed)) {
     return trimmed.replace(/^no\.?\s*/i, "No. ");
   }

@@ -8,6 +8,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { validateSvg } from "../../../calculations/utils/schematicValidator";
+import { formatReportDash } from "../../utils/reportFormatters";
 
 /**
  * SchematicReportPage
@@ -153,8 +154,8 @@ export function SchematicReportPage({
         <div className="page-a4 flex flex-col justify-between">
           {/* Page Header */}
           <div className="page-header shrink-0">
-            <span>No. {calculationNumber}</span>
-            <span className="ml-[16px]">P-{pageNumber}</span>
+            <span>No. {formatReportDash(calculationNumber)}</span>
+            <span className="ml-[16px]">P{"\u2212"}{pageNumber}</span>
           </div>
 
           {/* Subtitle: 仕様略図 */}

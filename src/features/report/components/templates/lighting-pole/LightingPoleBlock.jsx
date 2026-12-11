@@ -2,24 +2,31 @@ import React from "react";
 import {
   getRowsForStep,
   getDesignStandardText,
+  formatReportDash,
 } from "../../../utils/reportFormatters";
 import { SchematicReportPage } from "../../pages/SchematicReportPage";
+
+/**
+ * Ganti tanda minus ASCII '-' di depan angka negatif dengan minus matematis '−' (U+2212)
+ * agar tanda negatif lebih panjang dan jelas terbaca di report (misal: "-50.8" -> "−50.8").
+ */
+const formatLeadingMinus = (str) => String(str).replace(/^-(?=\d)/, "\u2212");
 
 /**
  * Terima nilai apa adanya dari backend tanpa pembulatan.
  */
 const formatRawVal = (val, fallback = "") => {
   if (val === undefined || val === null || val === "") return fallback;
-  return String(val);
+  return formatLeadingMinus(String(val));
 };
 
 /**
- * Format 1 angka di belakang desimal (misal: 1521.0, 137.3, 221.4)
+ * Format 1 angka di belakang desimal (misal: 1521.0, 137.3, −50.8)
  */
 const toFixed1 = (val, fallback = "") => {
   if (val === undefined || val === null || val === "") return fallback;
   const n = Number(val);
-  return Number.isNaN(n) ? String(val) : n.toFixed(1);
+  return formatLeadingMinus(Number.isNaN(n) ? String(val) : n.toFixed(1));
 };
 
 /**
@@ -28,7 +35,7 @@ const toFixed1 = (val, fallback = "") => {
 const toFixed2 = (val, fallback = "") => {
   if (val === undefined || val === null || val === "") return fallback;
   const n = Number(val);
-  return Number.isNaN(n) ? String(val) : n.toFixed(2);
+  return formatLeadingMinus(Number.isNaN(n) ? String(val) : n.toFixed(2));
 };
 
 /**
@@ -37,7 +44,7 @@ const toFixed2 = (val, fallback = "") => {
 const toFixed3 = (val, fallback = "") => {
   if (val === undefined || val === null || val === "") return fallback;
   const n = Number(val);
-  return Number.isNaN(n) ? String(val) : n.toFixed(3);
+  return formatLeadingMinus(Number.isNaN(n) ? String(val) : n.toFixed(3));
 };
 
 /**
@@ -47,8 +54,8 @@ const toFixed3 = (val, fallback = "") => {
 const formatShapeFactor = (val, fallback = "") => {
   if (val === undefined || val === null || val === "") return fallback;
   const n = Number(val);
-  if (Number.isNaN(n)) return String(val);
-  return Number.isInteger(n) ? n.toFixed(1) : String(n);
+  if (Number.isNaN(n)) return formatLeadingMinus(String(val));
+  return formatLeadingMinus(Number.isInteger(n) ? n.toFixed(1) : String(n));
 };
 
 /**
@@ -58,8 +65,8 @@ const formatShapeFactor = (val, fallback = "") => {
 const formatAllowableStress = (val, fallback = "") => {
   if (val === undefined || val === null || val === "") return fallback;
   const n = Number(val);
-  if (Number.isNaN(n)) return String(val);
-  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+  if (Number.isNaN(n)) return formatLeadingMinus(String(val));
+  return formatLeadingMinus(Number.isInteger(n) ? String(n) : n.toFixed(1));
 };
 
 /**
@@ -174,8 +181,8 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
       <div className="page-preview">
         <div className="page-a4">
           <div className="page-header">
-            <span>No. {cover?.calculationNumber ?? ""}</span>
-            <span className="ml-[16px]">P-{pageNumber}</span>
+            <span>No. {formatReportDash(cover?.calculationNumber ?? "")}</span>
+            <span className="ml-[16px]">P{"\u2212"}{pageNumber}</span>
           </div>
           <div className="page1-content">
             <section className="pt-[8px]">
@@ -360,12 +367,15 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ X軸に関する断面二次モーメント
                   </div>
-                  <div className="ml-[36px]">
-                    Ix =
-                    <span className="inline-block min-w-[52px] text-right mr-[4px]">
-                      {ixDisplay}
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Ix
                     </span>
-                    cm<sup>4</sup>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span className="mr-[4px]">{ixDisplay}</span>
+                    <span>
+                      cm<sup>4</sup>
+                    </span>
                   </div>
                 </div>
 
@@ -373,12 +383,15 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ Y軸に関する断面二次モーメント
                   </div>
-                  <div className="ml-[36px]">
-                    Iy =
-                    <span className="inline-block min-w-[52px] text-right mr-[4px]">
-                      {iyDisplay}
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Iy
                     </span>
-                    cm<sup>4</sup>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span className="mr-[4px]">{iyDisplay}</span>
+                    <span>
+                      cm<sup>4</sup>
+                    </span>
                   </div>
                 </div>
 
@@ -386,12 +399,15 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ X軸に関する断面係数
                   </div>
-                  <div className="ml-[36px]">
-                    Zx =
-                    <span className="inline-block min-w-[52px] text-right mr-[4px]">
-                      {zxDisplay}
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Zx
                     </span>
-                    cm<sup>3</sup>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span className="mr-[4px]">{zxDisplay}</span>
+                    <span>
+                      cm<sup>3</sup>
+                    </span>
                   </div>
                 </div>
 
@@ -399,19 +415,25 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ Y軸に関する断面係数
                   </div>
-                  <div className="ml-[36px]">
-                    Zy1 =
-                    <span className="inline-block min-w-[52px] text-right mr-[4px]">
-                      {zy1Display}
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Zy1
                     </span>
-                    cm<sup>3</sup>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span className="mr-[4px]">{zy1Display}</span>
+                    <span>
+                      cm<sup>3</sup>
+                    </span>
                   </div>
-                  <div className="ml-[36px]">
-                    Zy2 =
-                    <span className="inline-block min-w-[52px] text-right mr-[4px]">
-                      {zy2Display}
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Zy2
                     </span>
-                    cm<sup>3</sup>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span className="mr-[4px]">{zy2Display}</span>
+                    <span>
+                      cm<sup>3</sup>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -433,32 +455,26 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
                   <span className="jp tracking-[0.08em]">・曲げモーメント</span>
                   <span className="ml-[12px]">
                     M =
-                    <span className="inline-block min-w-[54px] text-right mr-[4px]">
-                      {mDisplay}
-                    </span>
+                    <span className="ml-[4px] mr-[4px]">{mDisplay}</span>
                     N・m
                   </span>
                 </div>
 
                 <div className="ml-[38px] mt-[10px]">
                   <div className="jp tracking-[0.08em]">・強度判定</div>
-                  <div className="ml-[28px] mt-[2px] inline-block border-b border-black pb-[3px] pr-[36px]">
+                  <div className="ml-[28px] mt-[2px] inline-block border-b border-black pb-[3px] pr-[24px]">
                     <span className="tracking-[0.08em]">cσb&apos; =</span>
-                    <span className="ml-[6px]">M/{governingModulusName} =</span>
-                    <span className="inline-block min-w-[48px] text-right mr-[4px]">
-                      {opStressDisplay}
-                    </span>
+                    <span className="ml-[4px]">M/{governingModulusName} =</span>
+                    <span className="ml-[4px] mr-[4px]">{opStressDisplay}</span>
                     <span>
                       N/mm<sup>2</sup>
                     </span>
-                    <span className="mx-[18px]">{comparisonOp}</span>
-                    <span className="inline-block min-w-[32px] text-right mr-[4px]">
-                      {opAllowDisplay}
-                    </span>
+                    <span className="mx-[8px]">{comparisonOp}</span>
+                    <span className="mr-[4px]">{opAllowDisplay}</span>
                     <span>
                       N/mm<sup>2</sup>
                     </span>
-                    <span>
+                    <span className="ml-[2px]">
                       {opStatusText ? `・・・${opStatusText}` : "・・・"}
                     </span>
                   </div>
@@ -527,8 +543,8 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
       <div className="page-preview">
         <div className="page-a4">
           <div className="page-header">
-            <span>No. {cover?.calculationNumber ?? ""}</span>
-            <span className="ml-[16px]">P-{pageNumber}</span>
+            <span>No. {formatReportDash(cover?.calculationNumber ?? "")}</span>
+            <span className="ml-[16px]">P{"\u2212"}{pageNumber}</span>
           </div>
           <div className="page1-content">
             <section className="pt-[8px]">
@@ -686,10 +702,18 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ X軸に関する断面二次モーメント
                   </div>
-                  <div className="ml-[36px]">
-                    Ix= (R<sup>4</sup>
-                    {opMinus}R0<sup>4</sup>){opMul}(π{opMinus}θ1{opPlus}sinθ1
-                    {opMul}cosθ1)/4 = <span>{ixDisplay}</span> cm<sup>4</sup>
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Ix
+                    </span>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span>
+                      (R<sup>4</sup>
+                      {opMinus}R0<sup>4</sup>){opMul}(π{opMinus}θ1{opPlus}sinθ1
+                      {opMul}cosθ1)/4 =
+                      <span className="ml-[4px] mr-[4px]">{ixDisplay}</span>cm
+                      <sup>4</sup>
+                    </span>
                   </div>
                 </div>
 
@@ -697,17 +721,24 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ Y軸に関する断面二次モーメント
                   </div>
-                  <div className="ml-[36px]">
-                    Iy= (R<sup>4</sup>
-                    {opMinus}R0<sup>4</sup>){opMul}(π{opMinus}θ1{opMinus}sinθ1
-                    {opMul}cosθ1)/4
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Iy
+                    </span>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span>
+                      (R<sup>4</sup>
+                      {opMinus}R0<sup>4</sup>){opMul}(π{opMinus}θ1{opMinus}sinθ1
+                      {opMul}cosθ1)/4
+                    </span>
                   </div>
-                  <div className="ml-[62px]">
+                  <div className="ml-[77px]">
                     {opMinus}4{opMul}(R<sup>3</sup>
                     {opMinus}R0<sup>3</sup>)<sup>2</sup>
                     {opMul}sin<sup>2</sup>θ1/{"{"}9{opMul}(π{opMinus}θ1){opMul}
                     (R<sup>2</sup>
-                    {opMinus}R0<sup>2</sup>){"}"} = <span>{iyDisplay}</span> cm
+                    {opMinus}R0<sup>2</sup>){"}"} =
+                    <span className="ml-[4px] mr-[4px]">{iyDisplay}</span>cm
                     <sup>4</sup>
                   </div>
                 </div>
@@ -716,12 +747,16 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ X軸に関する断面係数
                   </div>
-                  <div className="ml-[36px]">
-                    Zx= Ix/R =
-                    <span className="inline-block min-w-[46px] text-right mr-[4px]">
-                      {zxDisplay}
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Zx
                     </span>
-                    cm<sup>3</sup>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span>
+                      Ix/R =
+                      <span className="ml-[4px] mr-[4px]">{zxDisplay}</span>
+                      cm<sup>3</sup>
+                    </span>
                   </div>
                 </div>
 
@@ -729,19 +764,27 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
                   <div className="jp tracking-[0.08em]">
                     ・ Y軸に関する断面係数
                   </div>
-                  <div className="ml-[36px]">
-                    Zy1= Iy/g =
-                    <span className="inline-block min-w-[46px] text-right mr-[4px]">
-                      {zy1Display}
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Zy1
                     </span>
-                    cm<sup>3</sup>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span>
+                      Iy/g =
+                      <span className="ml-[4px] mr-[4px]">{zy1Display}</span>
+                      cm<sup>3</sup>
+                    </span>
                   </div>
-                  <div className="ml-[36px]">
-                    Zy2= Iy/(h{opPlus}R{opMul}cosθ1) =
-                    <span className="inline-block min-w-[46px] text-right mr-[4px]">
-                      {zy2Display}
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Zy2
                     </span>
-                    cm<sup>3</sup>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span>
+                      Iy/(h{opPlus}R{opMul}cosθ1) =
+                      <span className="ml-[4px] mr-[4px]">{zy2Display}</span>
+                      cm<sup>3</sup>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -762,33 +805,27 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
                 <div className="ml-[38px] mt-[12px]">
                   <span className="jp tracking-[0.08em]">・曲げモーメント</span>
                   <span className="ml-[12px]">
-                    M=
-                    <span className="inline-block min-w-[54px] text-right mr-[4px]">
-                      {mDisplay}
-                    </span>
+                    M =
+                    <span className="ml-[4px] mr-[4px]">{mDisplay}</span>
                     N・m
                   </span>
                 </div>
 
                 <div className="ml-[38px] mt-[10px]">
                   <div className="jp tracking-[0.08em]">・強度判定</div>
-                  <div className="ml-[28px] mt-[2px] inline-block border-b border-black pb-[3px] pr-[36px]">
-                    <span className="tracking-[0.08em]">cσb&apos;=</span>
-                    <span className="ml-[6px]">M/{governingModulusName}=</span>
-                    <span className="inline-block min-w-[48px] text-right mr-[4px]">
-                      {opStressDisplay}
-                    </span>
+                  <div className="ml-[28px] mt-[2px] inline-block border-b border-black pb-[3px] pr-[24px]">
+                    <span className="tracking-[0.08em]">cσb&apos; =</span>
+                    <span className="ml-[4px]">M/{governingModulusName} =</span>
+                    <span className="ml-[4px] mr-[4px]">{opStressDisplay}</span>
                     <span>
                       N/mm<sup>2</sup>
                     </span>
-                    <span className="mx-[18px]">{comparisonOp}</span>
-                    <span className="inline-block min-w-[32px] text-right mr-[4px]">
-                      {opAllowDisplay}
-                    </span>
+                    <span className="mx-[8px]">{comparisonOp}</span>
+                    <span className="mr-[4px]">{opAllowDisplay}</span>
                     <span>
                       N/mm<sup>2</sup>
                     </span>
-                    <span>
+                    <span className="ml-[2px]">
                       {opStatusText ? `・・・${opStatusText}` : "・・・"}
                     </span>
                   </div>
@@ -926,9 +963,11 @@ export const createBlocks = (
 
         {/* 1) Design standard */}
         <div className="page1-item">
-          <span className="page1-number">1).</span>
-          <span className="page1-text tracking-[0.1em] jp">設計基準</span>
-          <span className="page1-text tracking-[0.1em] jp ml-[8px] mr-[8px]">
+          <span className="page1-number shrink-0">1).</span>
+          <span className="page1-text tracking-[0.1em] jp w-[56px] shrink-0">
+            設計基準
+          </span>
+          <span className="page1-text tracking-[0.1em] jp ml-[6px] mr-[8px] shrink-0">
             :
           </span>
           <span className="page1-text tracking-[0.1em] jp">
@@ -938,9 +977,11 @@ export const createBlocks = (
 
         {/* 2) Wind speed */}
         <div className="flex justify-start ml-[22px]">
-          <span className="page1-number">2).</span>
-          <span className="page1-text tracking-[0.1em] jp">設計風速</span>
-          <span className="page1-text tracking-[0.1em] jp ml-[8px] mr-[8px]">
+          <span className="page1-number shrink-0">2).</span>
+          <span className="page1-text tracking-[0.1em] jp w-[56px] shrink-0">
+            設計風速
+          </span>
+          <span className="page1-text tracking-[0.1em] jp ml-[6px] mr-[8px] shrink-0">
             :
           </span>
           <span className="page1-text">
@@ -965,9 +1006,11 @@ export const createBlocks = (
       <section className="pt-[20px]">
         <div className="flex flex-col">
           <div className="flex justify-start ml-[22px] mb-0">
-            <span className="page1-number">3).</span>
-            <span className="page1-text tracking-[0.1em] jp">風荷重</span>
-            <span className="page1-text tracking-[0.1em] jp ml-[22.8px] mr-[8px]">
+            <span className="page1-number shrink-0">3).</span>
+            <span className="page1-text tracking-[0.1em] jp w-[56px] shrink-0">
+              風荷重
+            </span>
+            <span className="page1-text tracking-[0.1em] jp ml-[6px] mr-[8px] shrink-0">
               :
             </span>
             <span className="page1-text">P = q・C・A (N)</span>
@@ -977,8 +1020,9 @@ export const createBlocks = (
 
           <div className="flex ml-[68px] flex-col">
             <div className="flex justify-start">
-              <span>q:</span>
-              <span className="jp tracking-[0.1em] ml-[6px]">速度圧</span>
+              <span className="inline-block w-[11px] shrink-0">q</span>
+              <span className="mr-[6px] shrink-0">:</span>
+              <span className="jp tracking-[0.1em]">速度圧</span>
               <span className="mr-[22px]">
                 (N/m<sup>2</sup>)
               </span>
@@ -991,7 +1035,7 @@ export const createBlocks = (
                 N・sec<sup>2</sup>/m<sup>4</sup>
               </span>
             </div>
-            <div className="ml-[19px]">
+            <div className="ml-[20px]">
               q = 1/2・ρ・V<sup>2</sup> ={" "}
               {toFixed1(
                 officialReport?.windPressureNM2 ??
@@ -1015,10 +1059,11 @@ export const createBlocks = (
             </div>
 
             <div className="flex justify-start">
-              <span>C:</span>
-              <span className="jp tracking-[0.1em] ml-[4px]">風力係数</span>
+              <span className="inline-block w-[11px] shrink-0">C</span>
+              <span className="mr-[6px] shrink-0">:</span>
+              <span className="jp tracking-[0.1em]">風力係数</span>
             </div>
-            <div className="flex justify-start ml-[19px]">
+            <div className="flex justify-start ml-[20px]">
               <span className="jp tracking-[0.1em] mr-[2px]">○鋼管:</span>
               <span className="mr-9">
                 {formatShapeFactor(officialReport?.poleShapeFactor ?? 0.7)}
@@ -1042,8 +1087,9 @@ export const createBlocks = (
             </div>
 
             <div className="flex justify-start">
-              <span>A:</span>
-              <span className="jp tracking-[0.1em] ml-[4px]">受風圧面積</span>
+              <span className="inline-block w-[11px] shrink-0">A</span>
+              <span className="mr-[6px] shrink-0">:</span>
+              <span className="jp tracking-[0.1em]">受風圧面積</span>
               <span>
                 (m<sup>2</sup>)
               </span>
@@ -1151,7 +1197,51 @@ export const createBlocks = (
   };
 
   // p1-4-*: 5). 支持柱の仕様
-  const poleRows = results?.filter((r) => !r?.kind || r?.kind === "pole") ?? [];
+  // - Standard Type S (IS, LS, TS) mode Under GL: sembunyikan Pole ke-2 (segmen tanam bawah GL)
+  // - Standard Type A (IA, LA, TA): hanya tampilkan pole paling atas & pole paling bawah
+  // Kedua aturan diterapkan khusus pada item pole murni (arm tetap ditampilkan semua).
+  const specGeom = officialReport?.geometry;
+  const isSpecStandard =
+    specGeom?.poleKind != null
+      ? String(specGeom.poleKind).toLowerCase() === "standard"
+      : condition?.poleType === "standard";
+  const isSpecUnderGL =
+    specGeom?.groundPosition != null
+      ? String(specGeom.groundPosition).toLowerCase() === "under_gl"
+      : condition?.groundPosition === "under_gl" ||
+        condition?.groundPosition === "underGL";
+  const isSpecTypeS =
+    specGeom?.poleStandardName != null
+      ? /\b(IS|LS|TS)\b/i.test(String(specGeom.poleStandardName))
+      : /^(IS|LS|TS)$/i.test(String(condition?.taperPoleType || "").trim());
+  const isSpecTypeA =
+    specGeom?.poleStandardName != null
+      ? /\b(IA|LA|TA)\b/i.test(String(specGeom.poleStandardName))
+      : /^(IA|LA|TA)$/i.test(String(condition?.taperPoleType || "").trim());
+  const isTypeSUnderGLSpec = isSpecStandard && isSpecUnderGL && isSpecTypeS;
+  const isTypeAStandardSpec = isSpecStandard && isSpecTypeA;
+
+  const isArmSpecItem = (r) =>
+    String(r?.component || r?.kind || "").toLowerCase() === "arm";
+
+  const rawPoleRows =
+    results?.filter((r) => !r?.kind || r?.kind === "pole") ?? [];
+  const purePoleIndices = [];
+  rawPoleRows.forEach((r, i) => {
+    if (!isArmSpecItem(r)) purePoleIndices.push(i);
+  });
+
+  const poleRows = rawPoleRows.filter((r, i) => {
+    if (isArmSpecItem(r)) return true;
+    const poleOrder = purePoleIndices.indexOf(i);
+    if (isTypeSUnderGLSpec) {
+      return poleOrder !== 1;
+    }
+    if (isTypeAStandardSpec && purePoleIndices.length > 2) {
+      return poleOrder === 0 || poleOrder === purePoleIndices.length - 1;
+    }
+    return true;
+  });
   const armRows = results?.filter((r) => r?.kind === "arm") ?? [];
 
   const renderSpecRow = (r, index, isArm = false) => {
@@ -1164,13 +1254,26 @@ export const createBlocks = (
     const rawThk = r?.thicknessMm ?? r?.lowerThickness ?? r?.thickness;
     const diaVal = Number(rawDia) || 0;
     const diaCm = diaVal > 0 ? diaVal / 10 : 0;
+    const isArmSpec =
+      isArm || String(r?.component || r?.kind || "").toLowerCase() === "arm";
+    const matchedArmSpec = isArmSpec
+      ? officialReport?.arms?.find((a) => a?.name && a.name === r?.name)
+          ?.specification
+      : null;
+    const matchedPoleSection = !isArmSpec
+      ? officialReport?.sections?.find(
+          (sec) =>
+            sec?.poleName &&
+            sec.poleName === (r?.name || r?.poleName) &&
+            (diaVal <= 0 ||
+              Math.abs(Number(sec?.diameterMm) - diaVal) < 0.5),
+        )
+      : null;
     const rawZ =
       r?.sectionModulusCm3 ??
       r?.sectionModulus ??
-      (!isArm
-        ? (officialReport?.sections?.[index]?.sectionModulusCm3 ??
-          officialReport?.sections?.[index]?.sectionModulus)
-        : null) ??
+      matchedArmSpec?.sectionModulusCm3 ??
+      matchedPoleSection?.sectionModulusCm3 ??
       null;
     const zVal =
       rawZ != null && rawZ !== ""
@@ -1184,53 +1287,103 @@ export const createBlocks = (
       r?.poleName ||
       (isArm ? `アーム-${index + 1}` : `Pole-${index + 1}`);
 
+    const materialDisplay = r?.materialName || r?.material || "";
+
+    const resolvedPoleType = (() => {
+      if (isArmSpec) return "";
+      if (r?.poleType) return String(r.poleType).toLowerCase();
+      const stepPoles = officialReport?.geometry?.stepPoles;
+      if (Array.isArray(stepPoles) && stepPoles.length > 0) {
+        const matched =
+          stepPoles.find(
+            (sp) => sp?.name && sp.name === (r?.name || r?.poleName),
+          ) || stepPoles[index];
+        if (matched?.poleType) return String(matched.poleType).toLowerCase();
+      }
+      return "";
+    })();
+    const isTaperPole = !isArmSpec && resolvedPoleType === "taper";
+
+    const diaDisplay =
+      rawDia != null && rawDia !== "" ? toFixed1(rawDia) : "";
+    const thkDisplay =
+      rawThk != null && rawThk !== "" ? toFixed1(rawThk) : "";
+
     return (
-      <div className="ml-[44px] grid grid-cols-[210px_160px] gap-x-[35px] w-fit">
-        <div className="flex flex-col">
-          <div className="flex whitespace-nowrap items-baseline">
-            <span className="mr-1 jp tracking-[0.1em]">{displayName}:</span>
-            <span className="jp">φ</span>
-            <span className="tracking-[0.05em]">{formatRawVal(rawDia)}</span>
-            <span className="text-[10.5pt] mx-[1.5px]">×</span>
-            <span className="tracking-[0.05em]">t{formatRawVal(rawThk)}</span>
-          </div>
+      <div className="ml-[44px] flex flex-col">
+        {/* Baris 1: Taper -> "{Nama}: t{thk} 1/100テーパー柱" | Straight/Arm -> "{Nama}:" */}
+        <div className="flex whitespace-nowrap items-baseline">
+          <span className="jp tracking-[0.1em]">{displayName}:</span>
+          {isTaperPole && (
+            <>
+              <span className="ml-[10px] tracking-[0.05em]">
+                t{thkDisplay}
+              </span>
+              <span className="ml-[8px] tracking-[0.05em]">
+                1/100
+                <span className="jp tracking-[0.08em]">テーパー柱</span>
+              </span>
+            </>
+          )}
+        </div>
+
+        {/* Baris 2: 検討部: φ{dia} × t{thk} ({material}) */}
+        <div className="flex whitespace-nowrap items-baseline">
+          <span className="jp tracking-[0.08em]">検討部:</span>
+          <span className="ml-[10px] jp">φ</span>
+          <span className="tracking-[0.05em]">{diaDisplay}</span>
+          <span className="text-[10.5pt] px-[4px]">×</span>
+          <span className="tracking-[0.05em]">t{thkDisplay}</span>
+          {materialDisplay && (
+            <span className="ml-[10px] tracking-[0.05em]">
+              ({materialDisplay})
+            </span>
+          )}
+        </div>
+
+        {/* Baris properti penampang: Taper -> kiri (A, I, i) & kanan (Z); Non-Taper -> kiri (w, I, i) & kanan (A, Z) */}
+        <div className="grid grid-cols-[165px_175px] gap-x-[25px] w-fit">
           <div className="flex justify-start">
-            <div className="flex flex-col mr-1">
-              <div>w</div>
+            <div className="flex flex-col w-[11px] shrink-0 mr-1">
+              <div>{isTaperPole ? "A" : "w"}</div>
               <div>I</div>
               <div>i</div>
             </div>
-            <div className="flex flex-col mr-1">
+            <div className="flex flex-col mr-1 shrink-0">
               <div className="page1-text">=</div>
               <div className="page1-text">=</div>
               <div className="page1-text">=</div>
             </div>
-            <div className="flex flex-col">
-              <div className="tracking-[0.05em]">{toFixed2(wVal)} kg/m</div>
+            <div className="flex flex-col whitespace-nowrap">
+              {isTaperPole ? (
+                <div className="tracking-[0.05em]">
+                  {toFixed2(aVal)} cm<sup>2</sup>
+                </div>
+              ) : (
+                <div className="tracking-[0.05em]">{toFixed2(wVal)} kg/m</div>
+              )}
               <div className="tracking-[0.05em]">
                 {toFixed2(iVal)} cm<sup>4</sup>
               </div>
               <div className="tracking-[0.05em]">{toFixed2(radVal)} cm</div>
             </div>
           </div>
-        </div>
-        <div className="flex flex-col">
-          <div className="flex whitespace-nowrap items-baseline">
-            {r?.materialName || r?.material || ""}
-          </div>
+
           <div className="flex justify-start">
-            <div className="flex flex-col mr-1">
-              <div>A</div>
+            <div className="flex flex-col w-[11px] shrink-0 mr-1">
+              {!isTaperPole && <div>A</div>}
               <div>Z</div>
             </div>
-            <div className="flex flex-col mr-1">
-              <div className="page1-text">=</div>
+            <div className="flex flex-col mr-1 shrink-0">
+              {!isTaperPole && <div className="page1-text">=</div>}
               <div className="page1-text">=</div>
             </div>
-            <div className="flex flex-col">
-              <div className="tracking-[0.05em]">
-                {toFixed2(aVal)} cm<sup>2</sup>
-              </div>
+            <div className="flex flex-col whitespace-nowrap">
+              {!isTaperPole && (
+                <div className="tracking-[0.05em]">
+                  {toFixed2(aVal)} cm<sup>2</sup>
+                </div>
+              )}
               <div className="tracking-[0.05em]">
                 {toFixed2(zVal)} cm<sup>3</sup>
               </div>
@@ -1264,7 +1417,7 @@ export const createBlocks = (
       blocks.push({
         id: `p1-4-pole-${idx + 1}`,
         node: (
-          <section className="pt-[18px]">
+          <section className="pt-[14px]">
             {renderSpecRow(r, idx + 1, false)}
           </section>
         ),
@@ -1275,7 +1428,7 @@ export const createBlocks = (
       blocks.push({
         id: `p1-4-arm-${idx}`,
         node: (
-          <section className={idx === 0 ? "pt-[16px]" : "pt-[18px]"}>
+          <section className="pt-[14px]">
             {renderSpecRow(r, idx, true)}
           </section>
         ),
@@ -1303,7 +1456,7 @@ export const createBlocks = (
       blocks.push({
         id: `p1-4-arm-${idx + 1}`,
         node: (
-          <section className="pt-[18px]">
+          <section className="pt-[14px]">
             {renderSpecRow(r, idx + 1, true)}
           </section>
         ),
@@ -1331,7 +1484,7 @@ export const createBlocks = (
     }
 
     const renderOhwPairRow = (pair) => (
-      <div className="ml-[44px] grid grid-cols-[210px_210px] gap-x-[35px] w-fit">
+      <div className="ml-[44px] grid grid-cols-[165px_175px] gap-x-[25px] w-fit">
         {pair.map((w, pairIdx) => (
           <React.Fragment key={pairIdx}>{renderOhwSpecBlock(w)}</React.Fragment>
         ))}
@@ -1485,8 +1638,8 @@ export const createBlocks = (
 
       return (
         <div className="flex flex-col">
-          <div className="flex justify-start items-baseline ml-[22px]">
-            <span className="jp">■</span>
+          <div className="flex justify-start items-baseline ml-[22px] mt-[4px]">
+            <span className="jp mr-[3px]">■</span>
             <span
               className={
                 wireName ? "tracking-[0.05em]" : "jp tracking-[0.05em]"
@@ -1494,8 +1647,9 @@ export const createBlocks = (
             >
               {wireName || "架空線"}
             </span>
-            <span className="ml-[36px]">
-              S = {spanDisplay ? `${spanDisplay} m` : "m"}
+            <span className="ml-[36px] inline-flex items-baseline">
+              <span className="mr-[4px]">S =</span>
+              <span>{spanDisplay ? `${spanDisplay} m` : "m"}</span>
             </span>
             {showWireSag && (
               <span className="ml-[18px] jp tracking-[0.05em]">
@@ -1504,29 +1658,36 @@ export const createBlocks = (
             )}
           </div>
 
-          <div className="flex justify-start ml-[22px] mt-[2px]">
+          <div className="flex justify-start ml-[22px] mt-[4px]">
             <span className="page1-number">1).</span>
             <span className="page1-text tracking-[0.1em] jp">固定時</span>
           </div>
-          <div className="ml-[28px]">
-            Tw{wireNum} = w・S<sup>2</sup>/(8・D) ={" "}
-            {twDisplay ? `${twDisplay} N` : "N"}
+          <div className="flex justify-start ml-[44px]">
+            <span className="mr-[4px]">
+              Tw{wireNum} = w・S<sup>2</sup>/(8・D) =
+            </span>
+            <span>{twDisplay ? `${twDisplay} N` : "N"}</span>
           </div>
 
-          <div className="flex justify-start ml-[22px] mt-[14px]">
+          <div className="flex justify-start ml-[22px] mt-[12px]">
             <span className="page1-number">2).</span>
             <span className="page1-text tracking-[0.1em] jp">風圧時</span>
           </div>
-          <div className="ml-[28px]">
-            Tp{wireNum} = pw{wireNum}・S<sup>2</sup>/(8・D) ={" "}
-            {tpDisplay ? `${tpDisplay} N` : "N"}
+          <div className="flex justify-start ml-[44px]">
+            <span className="mr-[4px]">
+              Tp{wireNum} = pw{wireNum}・S<sup>2</sup>/(8・D) =
+            </span>
+            <span>{tpDisplay ? `${tpDisplay} N` : "N"}</span>
           </div>
-          <div className="ml-[28px]">
-            <span className="jp">∴</span>pw{wireNum} = {"{"}w<sup>2</sup>
-            +(q・C・
-            <span className="jp">φ</span>)<sup>2</sup>
-            {"}"}
-            <sup>0.5</sup> = {pwDisplay ? `${pwDisplay} N/m` : "N/m"}
+          <div className="flex justify-start ml-[44px]">
+            <span className="mr-[4px]">
+              <span className="jp">∴</span>pw{wireNum} = {"{"}w<sup>2</sup>
+              +(q・C・
+              <span className="jp">φ</span>)<sup>2</sup>
+              {"}"}
+              <sup>0.5</sup> =
+            </span>
+            <span>{pwDisplay ? `${pwDisplay} N/m` : "N/m"}</span>
           </div>
         </div>
       );
@@ -1637,7 +1798,10 @@ export const createBlocks = (
               <span className="page1-text tracking-[0.1em] jp">
                 照明アームの検討
               </span>
-              <span className="page1-text ml-[18px] jp">φ</span>
+              <span className="page1-text ml-[18px] tracking-[0.08em] jp">
+                検討部:
+              </span>
+              <span className="page1-text ml-[14px] jp">φ</span>
               <span className="page1-text">{armDia}</span>
               <span className="page1-text px-[2px] text-[10.5pt]">×</span>
               <span className="page1-text">t{armThk}</span>
@@ -1792,7 +1956,7 @@ export const createBlocks = (
                 </span>
               </div>
               <div className="flex justify-start ml-[44px]">
-                <span className="mr-[8px]">Mw{armVarSuffix} =</span>
+                <span className="mr-[4px]">Mw{armVarSuffix} =</span>
                 <span>{armMwDisplay ? `${armMwDisplay} N・m` : "N・m"}</span>
               </div>
             </div>
@@ -1813,7 +1977,7 @@ export const createBlocks = (
                 </span>
               </div>
               <div className="flex justify-start ml-[44px]">
-                <span className="mr-[8px]">Mp{armVarSuffix} =</span>
+                <span className="mr-[4px]">Mp{armVarSuffix} =</span>
                 <span>{armMpDisplay ? `${armMpDisplay} N・m` : "N・m"}</span>
               </div>
             </div>
@@ -1834,7 +1998,7 @@ export const createBlocks = (
                 </span>
               </div>
               <div className="flex justify-start ml-[44px]">
-                <span className="mr-[8px]">
+                <span className="mr-[4px]">
                   Mmax{armVarSuffix} = (Mw{armVarSuffix}
                   <sup>2</sup>+Mp{armVarSuffix}
                   <sup>2</sup>)<sup>0.5</sup> =
@@ -1862,8 +2026,8 @@ export const createBlocks = (
               </div>
 
               <div className="flex justify-start ml-[44px]">
-                <span className="mr-[8px] tracking-[0.1em]">cσb =</span>
-                <span className="mr-[8px]">M{armVarSuffix}/Z =</span>
+                <span className="mr-[4px] tracking-[0.1em]">cσb =</span>
+                <span className="mr-[4px]">M{armVarSuffix}/Z =</span>
                 <span>
                   {armCalcStress} N/mm<sup>2</sup>
                 </span>
@@ -2236,7 +2400,7 @@ export const createBlocks = (
                   </span>
                 </div>
                 <div className="flex justify-start ml-[44px]">
-                  <span className="mr-[8px]">
+                  <span className="mr-[4px]">
                     Mw{suffix} = {armMwRefLabel} =
                   </span>
                   <span>{mwDisplay ? `${mwDisplay} N・m` : "N・m"}</span>
@@ -2273,7 +2437,7 @@ export const createBlocks = (
                 </span>
               </div>
               <div className="flex justify-start ml-[44px]">
-                <span className="mr-[8px]">Mp{suffix} =</span>
+                <span className="mr-[4px]">Mp{suffix} =</span>
                 <span>{mpDisplay ? `${mpDisplay} N・m` : "N・m"}</span>
               </div>
             </div>
@@ -2308,7 +2472,7 @@ export const createBlocks = (
                   </span>
                 </div>
                 <div className="flex justify-start ml-[44px]">
-                  <span className="mr-[8px]">MT{suffix} =</span>
+                  <span className="mr-[4px]">MT{suffix} =</span>
                   <span>{mtDisplay ? `${mtDisplay} N・m` : "N・m"}</span>
                 </div>
               </div>
@@ -2339,7 +2503,7 @@ export const createBlocks = (
                   </span>
                 </div>
                 <div className="flex justify-start ml-[44px]">
-                  <span className="mr-[8px]">
+                  <span className="mr-[4px]">
                     Mmax{suffix} ={" "}
                     {sectionHasArm && sectionHasOhw ? (
                       <>
@@ -2404,8 +2568,8 @@ export const createBlocks = (
                 </div>
 
                 <div className="flex justify-start ml-[44px]">
-                  <span className="mr-[8px] tracking-[0.1em]">cσb =</span>
-                  <span className="mr-[8px]">
+                  <span className="mr-[4px] tracking-[0.1em]">cσb =</span>
+                  <span className="mr-[4px]">
                     {hasCombinedMoment ? `Mmax${suffix}/Z =` : `Mp${suffix}/Z =`}
                   </span>
                   <span>
@@ -2724,7 +2888,7 @@ export const createBlocks = (
             </div>
 
             <div className="flex justify-start ml-[44px]">
-              <span className="mr-[8px]">Mp{index + 1} =</span>
+              <span className="mr-[4px]">Mp{index + 1} =</span>
               <span>
                 {formatRawVal(r?.bendingMomentNm ?? r?.bendingMoment)} N・m
               </span>
@@ -2758,8 +2922,8 @@ export const createBlocks = (
             </div>
 
             <div className="flex justify-start ml-[44px]">
-              <span className="mr-[8px] tracking-[0.1em]">cσb =</span>
-              <span className="mr-[8px]">Mp{index + 1}/Z =</span>
+              <span className="mr-[4px] tracking-[0.1em]">cσb =</span>
+              <span className="mr-[4px]">Mp{index + 1}/Z =</span>
               <span>
                 {calcStress} N/mm<sup>2</sup>
               </span>

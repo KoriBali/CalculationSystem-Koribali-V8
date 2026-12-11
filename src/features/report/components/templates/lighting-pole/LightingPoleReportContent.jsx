@@ -4,6 +4,7 @@ import {
   formatDateYS,
   formatCalculationNumber,
   formatManagementCode,
+  formatReportDash,
 } from "../../../utils/reportFormatters";
 import "../../../styles/report.css";
 
@@ -200,8 +201,8 @@ export default function LightingPoleReportContent({
           <div className="page-preview" key={`page-${i}`}>
             <div className="page-a4">
               <div className="page-header">
-                <span>No. {cover?.calculationNumber ?? ""}</span>
-                <span className="ml-[16px]">P-{pageNumber}</span>
+                <span>No. {formatReportDash(cover?.calculationNumber ?? "")}</span>
+                <span className="ml-[16px]">P{"\u2212"}{pageNumber}</span>
               </div>
               <div className="page1-content">{pageItem}</div>
             </div>
