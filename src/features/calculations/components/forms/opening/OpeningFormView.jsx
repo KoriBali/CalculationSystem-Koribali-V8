@@ -21,6 +21,7 @@ import { HeaderCalculationPage } from "../../layout/HeaderCalculationPage";
 import { OpeningType } from "./OpeningType";
 import { BoxTypeForm } from "./BoxTypeForm";
 import { RTypeForm } from "./RTypeForm";
+import { SmartTypeForm } from "./SmartTypeForm";
 import { OpeningResultTable } from "../../tables/opening-result/OpeningResultTable";
 import { ToastModal } from "../../modals/ToastModal";
 import { FinishCalculationModal } from "../../modals/FinishCalculationModal";
@@ -73,8 +74,24 @@ export default function OpeningFormView() {
     }
   })();
 
+  const taperPoleStandard = (() => {
+    try {
+      return JSON.parse(
+        sessionStorage.getItem(`${projectType}_taperPoleStandard`) || "null",
+      );
+    } catch {
+      return null;
+    }
+  })();
+
   const isStandard = condition?.poleType === "standard";
-  const isFinalStepInStandard = isStandard && !condition?.baseplateEnabled;
+  const isEmbedment =
+    condition?.groundPosition === "embedment" ||
+    condition?.installationPole === "embedment" ||
+    taperPoleStandard?.groundPosition === "embedment" ||
+    taperPoleStandard?.installationPole === "embedment";
+  const hasBaseplate = isStandard && !isEmbedment;
+  const isFinalStepInStandard = isStandard && !hasBaseplate;
 
   // ── Hooks ──
   const opening = useOpeningForm();
@@ -83,7 +100,11 @@ export default function OpeningFormView() {
 
   // Compute live height previews for the Moment Evaluation Source radio options
   const activeOpeningSpec =
-    opening.openingType?.type === "R" ? opening.rType : opening.boxType;
+    opening.openingType?.type === "R"
+      ? opening.rType
+      : opening.openingType?.type === "smart"
+        ? opening.smartType
+        : opening.boxType;
 
   const actualOpeningHeightInfo = (() => {
     const rawCenter = activeOpeningSpec?.opSurfaceHeight;
@@ -259,6 +280,10 @@ export default function OpeningFormView() {
         setShowFinishBlockedModal(true);
         return;
       }
+      if (hasBaseplate) {
+        navigate("/project-tools/baseplate");
+        return;
+      }
       navigate("/project-tools/result", {
         state: { justCalculated: true, calcTimestamp: Date.now() },
       });
@@ -327,11 +352,23 @@ export default function OpeningFormView() {
         opLength: "",
         openingDirection: "",
       });
+    } else if (opening.openingType?.type === "smart") {
+      opening.updateSmartType({
+        opWidth: "",
+        opSurfaceHeight: "",
+        opLength: "",
+        flatBarThickness: "",
+        flatBarLength: "",
+        flatBarDistance: "",
+        openingDirection: "",
+      });
     }
   };
 
   const actionButtonLabel = isProjectTools
-    ? "Next: Result"
+    ? hasBaseplate
+      ? "Next: Baseplate"
+      : "Next: Result"
     : opening.buttonLabel;
   const hideActionNextButton = isProjectTools ? false : isFinalStepInStandard;
 
@@ -444,6 +481,18 @@ export default function OpeningFormView() {
                       rType={opening.rType}
                       onUpdate={opening.updateRType}
                       errors={opening.rTypeErrors}
+                      isCalculationAndDrawing={opening.isCalculationAndDrawing}
+                      readOnly={isReadOnly}
+                      extraContent={momentSourceSelector}
+                    />
+                  )}
+
+                  {/* Smart type form */}
+                  {opening.openingType.type === "smart" && (
+                    <SmartTypeForm
+                      smartType={opening.smartType}
+                      onUpdate={opening.updateSmartType}
+                      errors={opening.smartTypeErrors}
                       isCalculationAndDrawing={opening.isCalculationAndDrawing}
                       readOnly={isReadOnly}
                       extraContent={momentSourceSelector}
@@ -689,12 +738,16 @@ export default function OpeningFormView() {
         onConfirm={handleConfirmCover}
       />
 
-      {/* ── Calculation Required Modal (Opening -> Result) ── */}
+      {/* ── Calculation Required Modal (Opening -> Baseplate/Result) ── */}
       <CalculationRequiredModal
         open={showFinishBlockedModal}
         onClose={() => setShowFinishBlockedModal(false)}
         title="Calculation Notice"
-        message='Please click "Calculate" on this Opening page first before proceeding to the Result page.'
+        message={
+          hasBaseplate
+            ? 'Please click "Calculate" on this Opening page first before proceeding to the Baseplate page.'
+            : 'Please click "Calculate" on this Opening page first before proceeding to the Result page.'
+        }
       />
 
       {/* ── Reset Confirmation Modal ── */}

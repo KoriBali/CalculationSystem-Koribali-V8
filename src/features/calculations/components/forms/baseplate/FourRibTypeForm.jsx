@@ -1,61 +1,17 @@
-import { RotateCcw, ChevronRight, ChevronLeft, Calculator, Lock } from "lucide-react";
 import { FieldErrorHint } from "../../../../../shared/components/FieldErrorHint";
-import { useState } from "react";
-import { ConfirmResetAllModal } from "../../modals/ConfirmResetAllModal";
 
 /**
- * Reusable Input Field Component
- * - Handles label, unit, error, and styling
+ * HELPER FUNCTIONS
  */
-const InputField = ({
-  label,
-  value,
-  onChange,
-  error,
-  unit = "mm",
-  colSpan = "",
-}) => {
-  return (
-    <div className={`relative ${colSpan}`}>
-      <label className="block text-xs md:text-sm text-gray-700 mb-1 md:mb-3">
-        {label}
-      </label>
-
-      <div className="relative w-fit">
-        <input
-          type="number"
-          min={0}
-          value={value}
-          onChange={onChange}
-          onWheel={(e) => e.target.blur()}
-          className={`${inputStyle(error)} pr-12`}
-        />
-        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-400">
-          {unit}
-        </span>
-      </div>
-    </div>
-  );
-};
-
-/**
- * HELPER COMPONENTS & FUNCTIONS
- */
-const inputStyle = (hasError) =>
-  `px-2 sm:px-3 xl:px-4 py-2 lg:py-2.5 rounded-lg hp:rounded-md outline-none transition-all text-xs md:text-sm border
+const inputStyle = (hasError, readOnly = false) =>
+  `h-10 px-2 sm:px-3 xl:px-4 rounded-md outline-none transition-all text-xs md:text-sm border
   ${
-    hasError
-      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200"
-      : "border-gray-300 bg-white focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+    readOnly
+      ? "border-gray-200 bg-gray-50 text-gray-500 cursor-not-allowed"
+      : hasError
+        ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+        : "border-gray-300 bg-white text-slate-900 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
   }`;
-
-// Renders a red error message below an invalid field
-const ErrorStyle = ({ show, text }) =>
-  show ? (
-    <div className="absolute left-0 -bottom-4 md:-bottom-5 flex items-center gap-1 text-[9px] md:text-[11px] text-red-500">
-      <span>*{text}</span>
-    </div>
-  ) : null;
 
 /**
  * MAIN COMPONENT: FourRibTypeForm
@@ -64,34 +20,17 @@ export function FourRibTypeForm({
   fourRibType,
   onUpdate,
   errors,
-  onCalculate,
-  onBack,
-  onNext,
-  isCalculated,
-  buttonLabel,
   readOnly = false,
-  hideNextButton = false,
 }) {
-  const [showResetModal, setShowResetModal] = useState(false);
-
-  // Clear all dimension input fields
-  const handleReset = () => {
-    if (readOnly) return;
-    const emptyState = Object.keys(fourRibType).reduce((acc, key) => {
-      acc[key] = "";
-      return acc;
-    }, {});
-    onUpdate(emptyState);
-  };
-
   // Helper to bind input change
   const handleChange = (field) => (e) => {
+    if (readOnly) return;
     onUpdate({ [field]: e.target.value });
   };
 
   return (
-    <div className="bg-white rounded-xl md:rounded-2xl shadow-[0_1px_6px_rgba(15,23,42,0.04)] border border-gray-200">
-      <div className="sm:p-4 md:p-6">
+    <div className="bg-white rounded border border-gray-200">
+      <div className="p-4 md:p-6 pb-10 overflow-x-auto">
         <div className="flex justify-center items-center pt-3 sm:pl-[93px] xl:pl-0 xl:pt-0 xl:pr-0 2xl:pr-[245px]">
           {/* ================= TOP VIEW : SVG + POSITIONED INPUTS ================= */}
           <div className="relative">
@@ -102,20 +41,22 @@ export function FourRibTypeForm({
             />
 
             {/* Baseplate Width (EW) — top center */}
-            <div className="absolute top-12 sm:top-0 xl:top-2 left-[52.6%] sm:left-[51.3%] xl:left-[49.6%] -translate-x-1/2">
-              <label className="block text-xs md:text-sm text-gray-700 mb-1">
+            <div className="absolute top-12 sm:top-0 xl:top-2 left-[49.6%] -translate-x-1/2 w-[100px] sm:w-[120px] xl:w-[140px]">
+              <label className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap">
                 Baseplate Width <span className="text-red-500 ml-1 font-semibold">*</span>
               </label>
-              <div className="relative w-fit">
+              <div className="relative w-full">
                 <input
                   id="bpWidthEW"
                   type="number"
+                  step="any"
                   min={0}
-                  value={fourRibType.bpWidthEW}
+                  disabled={readOnly}
+                  value={fourRibType.bpWidthEW ?? ""}
                   onChange={handleChange("bpWidthEW")}
                   onWheel={(e) => e.target.blur()}
                   title={errors.bpWidthEW || undefined}
-                  className={`${inputStyle(errors.bpWidthEW)} pr-6 sm:pr-9 xl:pr-9 w-[100px] sm:w-[120px] xl:w-[140px]`}
+                  className={`${inputStyle(errors.bpWidthEW, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-full`}
                 />
                 <FieldErrorHint message={errors.bpWidthEW} />
                 <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -133,12 +74,14 @@ export function FourRibTypeForm({
                 <input
                   id="anchorPitchEW"
                   type="number"
+                  step="any"
                   min={0}
-                  value={fourRibType.anchorPitchEW}
+                  disabled={readOnly}
+                  value={fourRibType.anchorPitchEW ?? ""}
                   onChange={handleChange("anchorPitchEW")}
                   onWheel={(e) => e.target.blur()}
                   title={errors.anchorPitchEW || undefined}
-                  className={`${inputStyle(errors.anchorPitchEW)} pr-6 sm:pr-9 xl:pr-9 w-[100px] sm:w-[120px] xl:w-[140px]`}
+                  className={`${inputStyle(errors.anchorPitchEW, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-[100px] sm:w-[120px] xl:w-[140px]`}
                 />
                 <FieldErrorHint message={errors.anchorPitchEW} />
                 <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -202,13 +145,15 @@ export function FourRibTypeForm({
                 <div className="relative w-fit">
                   <input
                     type="number"
+                    step="any"
                     min={0}
                     id="anchorDia"
-                    value={fourRibType.anchorDia}
+                    disabled={readOnly}
+                    value={fourRibType.anchorDia ?? ""}
                     onChange={handleChange("anchorDia")}
                     onWheel={(e) => e.target.blur()}
                     title={errors.anchorDia || undefined}
-                    className={`${inputStyle(errors.anchorDia)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
+                    className={`${inputStyle(errors.anchorDia, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
                   />
                   <FieldErrorHint message={errors.anchorDia} />
                   <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -284,13 +229,15 @@ export function FourRibTypeForm({
                 <div className="relative w-fit">
                   <input
                     type="number"
+                    step="any"
                     min={0}
                     id="bpThickness"
-                    value={fourRibType.bpThickness}
+                    disabled={readOnly}
+                    value={fourRibType.bpThickness ?? ""}
                     onChange={handleChange("bpThickness")}
                     onWheel={(e) => e.target.blur()}
                     title={errors.bpThickness || undefined}
-                    className={`${inputStyle(errors.bpThickness)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
+                    className={`${inputStyle(errors.bpThickness, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
                   />
                   <FieldErrorHint message={errors.bpThickness} />
                   <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -307,13 +254,15 @@ export function FourRibTypeForm({
                 <div className="relative w-fit">
                   <input
                     type="number"
+                    step="any"
                     min={0}
                     id="ribHeight"
-                    value={fourRibType.ribHeight}
+                    disabled={readOnly}
+                    value={fourRibType.ribHeight ?? ""}
                     onChange={handleChange("ribHeight")}
                     onWheel={(e) => e.target.blur()}
                     title={errors.ribHeight || undefined}
-                    className={`${inputStyle(errors.ribHeight)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
+                    className={`${inputStyle(errors.ribHeight, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
                   />
                   <FieldErrorHint message={errors.ribHeight} />
                   <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -330,13 +279,15 @@ export function FourRibTypeForm({
                 <div className="relative w-fit">
                   <input
                     type="number"
+                    step="any"
                     min={0}
                     id="weldLeg"
-                    value={fourRibType.weldLeg}
+                    disabled={readOnly}
+                    value={fourRibType.weldLeg ?? ""}
                     onChange={handleChange("weldLeg")}
                     onWheel={(e) => e.target.blur()}
                     title={errors.weldLeg || undefined}
-                    className={`${inputStyle(errors.weldLeg)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
+                    className={`${inputStyle(errors.weldLeg, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
                   />
                   <FieldErrorHint message={errors.weldLeg} />
                   <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -353,13 +304,15 @@ export function FourRibTypeForm({
                 <div className="relative w-fit">
                   <input
                     type="number"
+                    step="any"
                     min={0}
                     id="ribScallop"
-                    value={fourRibType.ribScallop}
+                    disabled={readOnly}
+                    value={fourRibType.ribScallop ?? ""}
                     onChange={handleChange("ribScallop")}
                     onWheel={(e) => e.target.blur()}
                     title={errors.ribScallop || undefined}
-                    className={`${inputStyle(errors.ribScallop)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
+                    className={`${inputStyle(errors.ribScallop, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
                   />
                   <FieldErrorHint message={errors.ribScallop} />
                   <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -368,51 +321,6 @@ export function FourRibTypeForm({
                 </div>
               </div>
 
-              {/* Rib Plate Length */}
-              <div className="hidden absolute -top-3 -right-24 -translate-x-1/2">
-                <label className="block text-xs md:text-sm text-gray-700 mb-1">
-                  Rib Plate Length
-                </label>
-                <div className="relative w-fit">
-                  <input
-                    type="number"
-                    min={0}
-                    id="ribLength"
-                    value={fourRibType.ribLength}
-                    onChange={handleChange("ribLength")}
-                    onWheel={(e) => e.target.blur()}
-                    title={errors.ribLength || undefined}
-                    className={`${inputStyle(errors.ribLength)} pr-6 sm:pr-9 xl:pr-9 w-[100px] sm:w-[120px] xl:w-[140px]`}
-                  />
-                  <FieldErrorHint message={errors.ribLength} />
-                  <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                    mm
-                  </span>
-                </div>
-              </div>
-
-              {/* Rib Plate Thickness */}
-              <div className="hidden absolute top-[28%] -right-42 -translate-x-1/2">
-                <label className="block text-xs md:text-sm text-gray-700 mb-1">
-                  Rib Plate Thickness
-                </label>
-                <div className="relative w-fit">
-                  <input
-                    type="number"
-                    min={0}
-                    id="ribThickness"
-                    value={fourRibType.ribThickness}
-                    onChange={handleChange("ribThickness")}
-                    onWheel={(e) => e.target.blur()}
-                    title={errors.ribThickness || undefined}
-                    className={`${inputStyle(errors.ribThickness)} pr-6 sm:pr-9 xl:pr-9 w-[100px] sm:w-[120px] xl:w-[140px]`}
-                  />
-                  <FieldErrorHint message={errors.ribThickness} />
-                  <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                    mm
-                  </span>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -425,20 +333,23 @@ export function FourRibTypeForm({
                 className="h-[160px] sm:h-[220px] xl:h-[250px] object-contain"
               />
 
-              {/* Rib Plate Length (Class 'hidden' dihapus) */}
+              {/* Rib Plate Length */}
               <div className="absolute -top-[45px] sm:-top-[50px] -right-[35px] sm:-right-[46px] xl:-right-[52px] -translate-x-1/2">
                 <label className="block text-xs md:text-sm text-gray-700 mb-1">
                   Rib Plate Length <span className="text-red-500 ml-1 font-semibold">*</span>
                 </label>
                 <div className="relative w-fit">
                   <input
+                    id="ribLength"
                     type="number"
+                    step="any"
                     min={0}
-                    value={fourRibType.ribLength}
+                    disabled={readOnly}
+                    value={fourRibType.ribLength ?? ""}
                     onChange={handleChange("ribLength")}
                     onWheel={(e) => e.target.blur()}
                     title={errors.ribLength || undefined}
-                    className={`${inputStyle(errors.ribLength)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
+                    className={`${inputStyle(errors.ribLength, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
                   />
                   <FieldErrorHint message={errors.ribLength} />
                   <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -447,21 +358,23 @@ export function FourRibTypeForm({
                 </div>
               </div>
 
-              {/* Rib Plate Thickness (Class 'hidden' dihapus) */}
-              {/* Catatan: -right-42 bukan ukuran bawaan Tailwind, pertimbangkan ganti ke -right-40 atau -right-[168px] */}
+              {/* Rib Plate Thickness */}
               <div className="absolute top-[10%] sm:top-[23%] xl:top-[16%] -right-[150px] sm:-right-[155px] xl:-right-[215px] -translate-x-1/2">
                 <label className="block text-xs md:text-sm text-gray-700 mb-1">
                   Rib Plate Thickness <span className="text-red-500 ml-1 font-semibold">*</span>
                 </label>
                 <div className="relative w-fit">
                   <input
+                    id="ribThickness"
                     type="number"
+                    step="any"
                     min={0}
-                    value={fourRibType.ribThickness}
+                    disabled={readOnly}
+                    value={fourRibType.ribThickness ?? ""}
                     onChange={handleChange("ribThickness")}
                     onWheel={(e) => e.target.blur()}
                     title={errors.ribThickness || undefined}
-                    className={`${inputStyle(errors.ribThickness)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
+                    className={`${inputStyle(errors.ribThickness, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
                   />
                   <FieldErrorHint message={errors.ribThickness} />
                   <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -472,109 +385,7 @@ export function FourRibTypeForm({
             </div>
           </div>
         </div>
-
-        {/* ================= FOOTER SECTION: ACTIONS ================= */}
-        <div className="flex justify-between items-center mt-6 px-4 sm:px-0 pb-4 sm:pb-0 pt-4 md:pt-6 border-t border-gray-200 hp:gap-2">
-          {/* Back => returns to the previous step */}
-          <button
-            onClick={onBack}
-            title="Back"
-            className="flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
-              rounded-lg hp:rounded-md font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] text-xs sm:text-sm
-              ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-colors"
-          >
-            <ChevronLeft className="w-4 lg:w-4.5 h-4 lg:h-4.5" />
-            <span className="hp:hidden">Back</span>
-          </button>
-
-          {/* Grouped form actions on the right: Reset, Calculate, Next */}
-          <div className="flex items-center gap-4 hp:gap-2">
-            {/* Reset button to clear all inputs (hidden in readOnly) */}
-            {!readOnly && (
-              <button
-                onClick={() => setShowResetModal(true)}
-                title="Reset"
-                className="flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
-                  rounded-lg hp:rounded-md font-medium bg-white hover:bg-red-50 text-red-500 hover:text-red-600 text-xs sm:text-sm
-                  border border-red-300 transition-colors"
-              >
-                <RotateCcw className="w-4 lg:w-4.5 h-4 lg:h-4.5" />
-                <span className="hp:hidden">Reset</span>
-              </button>
-            )}
-
-            <div className="flex items-center gap-2 hp:gap-0">
-              {/* Button to trigger calculations */}
-              {readOnly ? (
-                <button
-                  type="button"
-                  disabled
-                  title="Calculations are locked in Read-Only mode"
-                  className="flex justify-center items-center gap-2 px-5 py-2.5 sm:py-2 lg:py-2.5 hp:px-4 hp:py-2 md:px-6 rounded-lg hp:rounded-md font-medium text-sm bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
-                >
-                  <Lock className="w-4 lg:w-4.5 h-4 lg:h-4.5" />
-                  <span className="hp:text-[11px] whitespace-nowrap">
-                    {isCalculated ? "Results Locked" : "Calculation Locked"}
-                  </span>
-                </button>
-              ) : (
-                <button
-                  onClick={onCalculate}
-                  className={`flex justify-center items-center gap-2 px-5 py-2.5 sm:py-2 lg:py-2.5 hp:px-4 hp:py-2 md:px-6
-                      rounded-lg hp:rounded-md font-medium text-sm transition-all
-                      ${
-                        isCalculated
-                          ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm"
-                          : "bg-gradient-to-r from-[#0d3b66] to-[#3399cc] text-white hover:brightness-110 shadow-sm"
-                      }`}
-                >
-                  <Calculator className="w-4 lg:w-4.5 h-4 lg:h-4.5" />
-                  <span className="hp:text-[11px] whitespace-nowrap">
-                    Calculate Results
-                  </span>
-                </button>
-              )}
-
-              {/* Proceed to next step or report generation */}
-              {!hideNextButton && (readOnly ? (
-                <button
-                  onClick={onNext}
-                  title={buttonLabel}
-                  className="flex justify-center items-center gap-2 px-5 py-2.5 sm:py-2 lg:py-2.5 hp:px-3 hp:py-2 md:px-6
-                    rounded-lg hp:rounded-md font-medium transition-all text-sm bg-gradient-to-r from-[#0d3b66] to-[#3399cc] text-white hover:brightness-110 shadow-sm"
-                >
-                  <span className="hp:hidden">{buttonLabel}</span>
-                  <ChevronRight className="w-4 md:w-5 h-4 md:h-5 hp:w-4 hp:h-4" />
-                </button>
-              ) : (
-                <button
-                  onClick={onNext}
-                  aria-disabled={!isCalculated}
-                  title={!isCalculated ? 'Click "Calculate Results" first' : buttonLabel}
-                  className={`flex justify-center items-center gap-2 px-5 py-2.5 sm:py-2 lg:py-2.5 hp:px-3 hp:py-2 md:px-6
-                    rounded-lg hp:rounded-md font-medium transition-all text-sm
-                    ${
-                      !isCalculated
-                        ? "bg-gray-100 text-gray-400 ring-1 ring-inset ring-gray-200 cursor-not-allowed shadow-none"
-                        : "bg-gradient-to-r from-[#0d3b66] to-[#3399cc] text-white hover:brightness-110 shadow-sm"
-                    }`}
-                >
-                  <span className="hp:hidden">{buttonLabel}</span>
-                  <ChevronRight className="w-4 md:w-5 h-4 md:h-5 hp:w-4 hp:h-4" />
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
       </div>
-
-      <ConfirmResetAllModal
-        open={showResetModal}
-        onClose={() => setShowResetModal(false)}
-        onReset={handleReset}
-        title="Reset all inputs on this section?"
-        description="This will clear all inputs entered in this section. This action cannot be undone."
-      />
     </div>
   );
 }

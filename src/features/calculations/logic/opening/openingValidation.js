@@ -2,6 +2,7 @@ import { validateWithYup } from "../../utils";
 import { OpeningTypeSchema } from "../../schemas/opening/OpeningTypeSchema";
 import { BoxTypeSchema } from "../../schemas/opening/BoxTypeSchema";
 import { RTypeSchema } from "../../schemas/opening/RTypeSchema";
+import { SmartTypeSchema } from "../../schemas/opening/SmartTypeSchema";
 
 // Validate all opening inputs (type + specific detail)
 // `isCalculationAndDrawing` — true when this project also produces a
@@ -10,6 +11,7 @@ export async function validateOpening({
   openingType,
   boxType,
   rType,
+  smartType,
   isCalculationAndDrawing = false,
 }) {
   // Validate the main opening type first
@@ -57,6 +59,22 @@ export async function validateOpening({
         isValid: false,
         rErrors: errors,
         message: "Please correct the errors R Type Specifications fields.",
+      };
+    }
+  }
+
+  // Validate Smart Type fields when selected type is "smart"
+  if (openingType.type === "smart") {
+    const { isValid, errors } = await validateWithYup(
+      SmartTypeSchema(isCalculationAndDrawing),
+      smartType,
+    );
+
+    if (!isValid) {
+      return {
+        isValid: false,
+        smartErrors: errors,
+        message: "Please correct the errors in Smart Type Specifications fields.",
       };
     }
   }

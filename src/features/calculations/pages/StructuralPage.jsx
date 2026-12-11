@@ -78,6 +78,7 @@ import {
   adjustArmsForLowestHeight,
 } from "../utils/underGLStandardHandler";
 import { notifyCalculationProgressChanged } from "../utils/calculationProgressEvent";
+import { clearVersionedProgressKeys } from "../utils/calculationFingerprint";
 import { resolveStandardHeightId } from "../services/poleStandardService";
 
 // ─── 1. STATIC CONFIGURATION OPTIONS ──────────────────────────────────────────
@@ -1217,6 +1218,11 @@ export default function StructuralPage() {
       sessionStorage.removeItem(`${projectType}_resultsOhw`);
       sessionStorage.removeItem(`${projectType}_showResults`);
       sessionStorage.removeItem(`${projectType}_calculatedInputsFingerprint`);
+      sessionStorage.removeItem(`${projectType}_isCalculatedOp`);
+      sessionStorage.removeItem(`${projectType}_isCalculatedBp`);
+      sessionStorage.removeItem(`${projectType}_hasReport`);
+      clearVersionedProgressKeys(projectType);
+      notifyCalculationProgressChanged();
     } catch {}
   };
 

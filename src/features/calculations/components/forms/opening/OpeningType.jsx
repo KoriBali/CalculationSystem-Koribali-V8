@@ -4,6 +4,7 @@ import { CheckCircle, Circle } from "lucide-react";
 const OPENING_TYPE_OPTIONS = [
   { value: "box", label: "Box Type" },
   { value: "R", label: "R Type" },
+  { value: "smart", label: "Smart Type" },
 ];
 
 /**
@@ -23,7 +24,7 @@ export function OpeningType({
       <div
         role="radiogroup"
         aria-label="Opening Type"
-        className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-md"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 max-w-2xl"
       >
         {OPENING_TYPE_OPTIONS.map((opt) => {
           const isSelected = openingType?.type === opt.value;

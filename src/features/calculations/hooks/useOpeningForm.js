@@ -7,6 +7,7 @@ import { executeOpeningCalculation } from "../logic/opening/openingCalculation";
 import * as Utils from "../utils";
 import { scrollToFirstError, firstErrorMessage } from "../utils/scrollToError";
 import { notifyCalculationProgressChanged } from "../utils/calculationProgressEvent";
+import { computeOpeningFingerprint } from "../utils/calculationFingerprint";
 import {
   STANDARD_OPENING_TYPE,
   STANDARD_BOX_TYPE,
@@ -18,6 +19,7 @@ import {
 const TYPE_LABEL_MAP = {
   box: "Box Type",
   r: "R Type",
+  smart: "Smart Type",
 };
 
 // ─── HOOK ────────────────────────────────────────────────────────────────────
@@ -134,6 +136,21 @@ export function useOpeningForm() {
     openingDirection: "",
   });
 
+  // Smart type dimension inputs
+  const [smartType, setSmartType] = useProjectStorage(
+    projectType,
+    "smartType",
+    {
+      opWidth: "",
+      opSurfaceHeight: "",
+      opLength: "",
+      flatBarThickness: "",
+      flatBarLength: "",
+      flatBarDistance: "",
+      openingDirection: "",
+    },
+  );
+
   // Calculated result — persisted so result survives reload
   const [calculatedOp, setCalculatedOp] = useProjectStorage(
     projectType,
@@ -153,6 +170,7 @@ export function useOpeningForm() {
   const [openingTypeErrors, setOpeningTypeErrors] = useState({});
   const [boxTypeErrors, setBoxTypeErrors] = useState({});
   const [rTypeErrors, setRTypeErrors] = useState({});
+  const [smartTypeErrors, setSmartTypeErrors] = useState({});
   const [isOpeningExpanded, setIsOpeningExpanded] = useState(true);
   const [isSelectExpanded, setIsSelectExpanded] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -163,14 +181,63 @@ export function useOpeningForm() {
   );
   const [toast, setToast] = useState(null);
 
-  // If there are no calculated results yet, isCalculated must be false
+  // Reconcile isCalculated against the last calculated Opening fingerprint &
+  // Structural calculation version. Editing without calculating marks Opening
+  // stale without wiping Baseplate or Report snapshots; reverting inputs back
+  // to the exact last-calculated values restores isCalculated automatically.
   useEffect(() => {
-    if ((!calculatedOp || Object.keys(calculatedOp).length === 0) && isCalculated) {
-      setIsCalculated(false);
-      sessionStorage.removeItem(`${projectType}_isCalculatedOp`);
-      notifyCalculationProgressChanged();
+    const hasStoredResult = Boolean(
+      calculatedOp && Object.keys(calculatedOp).length > 0,
+    );
+    const savedOpFp =
+      sessionStorage.getItem(`${projectType}_calculatedOpFingerprint`) || "";
+    const savedOpStructVer =
+      sessionStorage.getItem(`${projectType}_calculatedOpStructuralVersion`) ||
+      "";
+    const currentStructVer =
+      sessionStorage.getItem(`${projectType}_structuralCalcVersion`) || "";
+    const structVersionMatches =
+      !currentStructVer || savedOpStructVer === currentStructVer;
+
+    let nextCalculated = false;
+    if (hasStoredResult && structVersionMatches) {
+      if (savedOpFp) {
+        const currentFp = computeOpeningFingerprint({
+          openingType,
+          boxType,
+          rType,
+          smartType,
+        });
+        nextCalculated = currentFp === savedOpFp;
+      } else {
+        // Legacy session fallback (calculated before fingerprint tracking existed)
+        nextCalculated =
+          sessionStorage.getItem(`${projectType}_isCalculatedOp`) === "true";
+      }
     }
-  }, [calculatedOp, isCalculated, setIsCalculated, projectType]);
+
+    if (nextCalculated) {
+      if (sessionStorage.getItem(`${projectType}_isCalculatedOp`) !== "true") {
+        sessionStorage.setItem(`${projectType}_isCalculatedOp`, "true");
+      }
+      if (!isCalculated) setIsCalculated(true);
+    } else {
+      if (sessionStorage.getItem(`${projectType}_isCalculatedOp`) !== null) {
+        sessionStorage.removeItem(`${projectType}_isCalculatedOp`);
+      }
+      if (isCalculated) setIsCalculated(false);
+    }
+    notifyCalculationProgressChanged();
+  }, [
+    openingType,
+    boxType,
+    rType,
+    smartType,
+    calculatedOp,
+    projectType,
+    isCalculated,
+    setIsCalculated,
+  ]);
 
   // ── Navigation ──
 
@@ -189,25 +256,9 @@ export function useOpeningForm() {
 
   // ── Update handlers ──
 
-  // Any edit after a calculation invalidates it — the stored result no
-  // longer matches the current inputs, so Calculate should go back to
-  // being the primary action (and Next back to disabled) until the user
-  // recalculates. Cheap to call unconditionally: setting an already-null
-  // value is a no-op re-render-wise.
-  const invalidateCalculation = () => {
-    setIsCalculated(false);
-    sessionStorage.removeItem(`${projectType}_isCalculatedOp`);
-    sessionStorage.removeItem(`${projectType}_hasReport`);
-    // Header nav reads this flag straight from sessionStorage to lock/
-    // unlock tabs, which a plain state update can't itself prompt it to
-    // re-read — this nudges it to re-render right away.
-    notifyCalculationProgressChanged();
-  };
-
-  // Updates opening type selection
+  // Updates opening type selection (reconcile effect handles staleness & revert detection)
   const updateOpeningType = (updates) => {
     Utils.updateOpeningType(openingType, updates, setOpeningType);
-    invalidateCalculation();
 
     // Hapus error spesifik saat field diupdate
     setOpeningTypeErrors((prev) => {
@@ -220,7 +271,6 @@ export function useOpeningForm() {
   // Updates box type fields
   const updateBoxType = (updates) => {
     Utils.updateBoxType(boxType, updates, setBoxType);
-    invalidateCalculation();
 
     // Hapus error spesifik saat field diupdate
     setBoxTypeErrors((prev) => {
@@ -233,10 +283,20 @@ export function useOpeningForm() {
   // Updates R type fields
   const updateRType = (updates) => {
     Utils.updateRType(rType, updates, setRType);
-    invalidateCalculation();
 
     // Hapus error spesifik saat field diupdate
     setRTypeErrors((prev) => {
+      const cleared = { ...prev };
+      Object.keys(updates).forEach((key) => delete cleared[key]);
+      return cleared;
+    });
+  };
+
+  // Updates Smart type fields
+  const updateSmartType = (updates) => {
+    Utils.updateSmartType(smartType, updates, setSmartType);
+
+    setSmartTypeErrors((prev) => {
       const cleared = { ...prev };
       Object.keys(updates).forEach((key) => delete cleared[key]);
       return cleared;
@@ -247,14 +307,49 @@ export function useOpeningForm() {
 
   // Validates inputs then calls the opening calculation API
   const calculate = async () => {
+    const currentFp = computeOpeningFingerprint({
+      openingType,
+      boxType,
+      rType,
+      smartType,
+    });
+    const savedOpFp =
+      sessionStorage.getItem(`${projectType}_calculatedOpFingerprint`) || "";
+    const savedOpStructVer =
+      sessionStorage.getItem(`${projectType}_calculatedOpStructuralVersion`) ||
+      "";
+    const currentStructVer =
+      sessionStorage.getItem(`${projectType}_structuralCalcVersion`) || "";
+    const hasStoredResult = Boolean(
+      calculatedOp && Object.keys(calculatedOp).length > 0,
+    );
+    const structVersionMatches =
+      !currentStructVer || savedOpStructVer === currentStructVer;
+
+    // Skip redundant API call when inputs & structural version already match last calculation
+    if (
+      savedOpFp &&
+      currentFp === savedOpFp &&
+      structVersionMatches &&
+      hasStoredResult
+    ) {
+      setShowResultsOp(true);
+      setIsCalculated(true);
+      sessionStorage.setItem(`${projectType}_isCalculatedOp`, "true");
+      notifyCalculationProgressChanged();
+      return true;
+    }
+
     setOpeningTypeErrors({});
     setBoxTypeErrors({});
     setRTypeErrors({});
+    setSmartTypeErrors({});
 
     const validation = await validateOpening({
       openingType,
       boxType,
       rType,
+      smartType,
       isCalculationAndDrawing,
     });
 
@@ -262,9 +357,14 @@ export function useOpeningForm() {
       setOpeningTypeErrors(validation.typeErrors || {});
       setBoxTypeErrors(validation.boxErrors || {});
       setRTypeErrors(validation.rErrors || {});
+      setSmartTypeErrors(validation.smartErrors || {});
 
       const firstErrors =
-        validation.typeErrors || validation.boxErrors || validation.rErrors || {};
+        validation.typeErrors ||
+        validation.boxErrors ||
+        validation.rErrors ||
+        validation.smartErrors ||
+        {};
       showToast(firstErrorMessage(firstErrors) || validation.message);
       scrollToFirstError(firstErrors);
       return false;
@@ -277,6 +377,7 @@ export function useOpeningForm() {
         openingType,
         boxType,
         rType,
+        smartType,
         projectType,
       });
 
@@ -289,9 +390,22 @@ export function useOpeningForm() {
       setShowResultsOp(true);
       setIsCalculated(true);
       sessionStorage.setItem(`${projectType}_isCalculatedOp`, "true");
+      sessionStorage.setItem(
+        `${projectType}_calculatedOpFingerprint`,
+        currentFp,
+      );
+      sessionStorage.setItem(
+        `${projectType}_calculatedOpStructuralVersion`,
+        currentStructVer,
+      );
+      sessionStorage.setItem(
+        `${projectType}_openingCalcVersion`,
+        String(Date.now()),
+      );
+      // Opening recalculated with new values -> Report must be regenerated,
+      // while Baseplate remains unaffected.
       sessionStorage.removeItem(`${projectType}_hasReport`);
-      // Let Header re-read sessionStorage now — otherwise the next tab
-      // stays locked-looking until the user also clicks Next and navigates.
+      sessionStorage.removeItem(`${projectType}_reportCalcVersions`);
       notifyCalculationProgressChanged();
       return true;
     } catch (err) {
@@ -332,12 +446,14 @@ export function useOpeningForm() {
     openingType,
     boxType,
     rType,
+    smartType,
     calculatedOp,
     showResultsOp,
 
     openingTypeErrors,
     boxTypeErrors,
     rTypeErrors,
+    smartTypeErrors,
     isOpeningExpanded,
     isSelectExpanded,
     isCalculated,
@@ -355,6 +471,7 @@ export function useOpeningForm() {
     updateOpeningType,
     updateBoxType,
     updateRType,
+    updateSmartType,
     calculate,
     finish,
     goBack,

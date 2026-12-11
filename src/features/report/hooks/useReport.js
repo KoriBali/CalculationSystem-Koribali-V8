@@ -127,16 +127,29 @@ export function useReport(paramProjectType) {
   // ── Merge helpers ──
   // Input FE dijadikan base, field dari BE menimpa jika ada key yang sama.
 
-  // Opening: merge openingType + detail input (boxType atau rType) + result BE
-  const mergeOpening = (openingType, boxType, rType, calculatedOp) => {
+  // Opening: merge openingType + detail input (boxType / rType / smartType) + result BE
+  const mergeOpening = (
+    openingType,
+    boxType,
+    rType,
+    smartType,
+    calculatedOp,
+  ) => {
     const type = openingType?.type;
 
     // Pilih input detail sesuai tipe yang dipilih user
-    const detailInput = type === "box" ? boxType : type === "R" ? rType : {};
+    const detailInput =
+      type === "box"
+        ? boxType
+        : type === "R"
+          ? rType
+          : type === "smart"
+            ? smartType
+            : {};
 
     return {
-      openingType, // tipe opening yang dipilih (box / r)
-      ...detailInput, // field input detail: boxWidth, opWidth, opLength, dll
+      openingType, // tipe opening yang dipilih (box / R / smart)
+      ...detailInput, // field input detail: boxWidth, opWidth, opLength, flatBar*, dll
       ...calculatedOp, // hasil kalkulasi dari BE (override jika konflik)
     };
   };
@@ -148,13 +161,13 @@ export function useReport(paramProjectType) {
     eightRibType,
     calculatedBaseplate,
   ) => {
-    const ribType = baseplateType?.ribType;
+    const type = baseplateType?.type || baseplateType?.ribType;
 
     // Pilih input detail sesuai jumlah rib yang dipilih user
     const detailInput =
-      ribType === "four"
+      type === "4rib" || type === "four"
         ? fourRibType
-        : ribType === "eight"
+        : type === "8rib" || type === "eight"
           ? eightRibType
           : {};
 
@@ -388,6 +401,7 @@ export function useReport(paramProjectType) {
           read("openingType", {}),
           read("boxType", {}),
           read("rType", {}),
+          read("smartType", {}),
           calculatedOp,
         ),
       }),
@@ -438,11 +452,13 @@ export function useReport(paramProjectType) {
         const openingTypeData = read("openingType", {});
         const boxTypeData = read("boxType", {});
         const rTypeData = read("rType", {});
+        const smartTypeData = read("smartType", {});
         if (openingTypeData?.type) {
           return buildOpeningPartsPayload({
             openingType: openingTypeData,
             boxType: boxTypeData,
             rType: rTypeData,
+            smartType: smartTypeData,
           });
         }
       } catch {}
@@ -828,8 +844,20 @@ export function useReport(paramProjectType) {
       ...(officialReport ? { officialReport } : {}),
     };
 
-    // Persist snapshot so report page can access it on reload
+    // Persist snapshot & calculation versions so Report tab stays unlocked
+    // unless a step actually recalculates with new results.
     sessionStorage.setItem(`${projectType}_hasReport`, "true");
+    sessionStorage.setItem(
+      `${projectType}_reportCalcVersions`,
+      JSON.stringify({
+        structural:
+          sessionStorage.getItem(`${projectType}_structuralCalcVersion`) || "",
+        opening:
+          sessionStorage.getItem(`${projectType}_openingCalcVersion`) || "",
+        baseplate:
+          sessionStorage.getItem(`${projectType}_baseplateCalcVersion`) || "",
+      }),
+    );
     sessionStorage.setItem(
       `${projectType}_reportSnapshot`,
       JSON.stringify(finalReportPayload),

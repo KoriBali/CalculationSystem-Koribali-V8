@@ -841,17 +841,20 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
 
 /**
  * Buat halaman dedicated untuk setiap item di `officialReport.openingParts`
- * sesuai tipe masing-masing (`r_type` / `r` -> R Type, selain itu -> Box Type).
+ * sesuai tipe masing-masing (`r_type` / `r` -> R Type, `box` -> Box Type).
+ * Tipe `smart` sementara di-skip karena template report opening Smart Type belum tersedia.
  */
 const createOpeningDedicatedBlocks = (officialReport = null) => {
   const parts = normalizeOpeningParts(officialReport);
-  return parts.map((part, idx) => {
-    const type = String(part?.openingType || "").toLowerCase();
-    if (type === "r_type" || type === "r") {
-      return createOpeningRTypeDedicatedBlock(part, idx);
-    }
-    return createOpeningBoxDedicatedBlock(part, idx);
-  });
+  return parts
+    .filter((part) => String(part?.openingType || "").toLowerCase() !== "smart")
+    .map((part, idx) => {
+      const type = String(part?.openingType || "").toLowerCase();
+      if (type === "r_type" || type === "r") {
+        return createOpeningRTypeDedicatedBlock(part, idx);
+      }
+      return createOpeningBoxDedicatedBlock(part, idx);
+    });
 };
 
 export const createBlocks = (

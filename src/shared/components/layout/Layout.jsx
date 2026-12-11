@@ -35,6 +35,7 @@ import { projectTypeLabel } from "../../../features/calculations/constants/proje
 import { ConfirmResetAllModal } from "../../../features/calculations/components/modals/ConfirmResetAllModal";
 import { CalculationRequiredModal } from "../../../features/calculations/components/modals/CalculationRequiredModal";
 import { CALCULATION_PROGRESS_EVENT } from "../../../features/calculations/utils/calculationProgressEvent";
+import { getCalculationProgress } from "../../../features/calculations/utils/calculationFingerprint";
 import { useLeaveNewRequest } from "../../../features/calculations/hooks/useLeaveNewRequest";
 import { clearNewRequestDraft } from "../../../features/calculations/utils/newRequestDraft";
 import {
@@ -131,51 +132,38 @@ export default function Layout() {
     const rawStep = location.pathname
       .replace("/project-tools/", "")
       .split("/")[0];
-    const validFlowSteps = ["structural", "opening", "result", "report"];
+    const validFlowSteps = [
+      "structural",
+      "opening",
+      "baseplate",
+      "result",
+      "report",
+    ];
     if (!validFlowSteps.includes(rawStep)) return null;
 
     const pt = sessionStorage.getItem("projectType") || "lighting-project";
-    const readJson = (key, fallback = null) => {
-      try {
-        const raw = sessionStorage.getItem(`${pt}_${key}`);
-        return raw ? JSON.parse(raw) : fallback;
-      } catch {
-        return fallback;
-      }
+    const {
+      isStandardMode,
+      hasBaseplate,
+      isStructuralCalculated,
+      isOpeningUnlocked,
+      isOpeningCalculated,
+      isBaseplateUnlocked,
+      isBaseplateCalculated,
+      isResultEnabled,
+      isReportEnabled,
+    } = getCalculationProgress(pt);
+
+    const missingResultSteps = [];
+    if (!isStructuralCalculated) missingResultSteps.push("Structural");
+    if (isStandardMode && !isOpeningCalculated) missingResultSteps.push("Opening");
+    if (hasBaseplate && !isBaseplateCalculated) missingResultSteps.push("Baseplate");
+
+    const formatStepList = (list) => {
+      if (list.length <= 1) return list[0] || "";
+      if (list.length === 2) return `${list[0]} and ${list[1]}`;
+      return `${list.slice(0, -1).join(", ")}, and ${list[list.length - 1]}`;
     };
-
-    const cond = readJson("condition", {}) || {};
-    const isStandardMode = cond?.poleType === "standard";
-    const isSavedToDb = Boolean(
-      readJson("projectToolsSelection", null)?.savedToDb,
-    );
-
-    const poleResults = readJson("results", []);
-    const hasPoleResults = Array.isArray(poleResults) && poleResults.length > 0;
-    const isCalculatedPoleFlag =
-      sessionStorage.getItem(`${pt}_isCalculatedPole`) === "true";
-    const isStructuralCalculated =
-      hasPoleResults && (isCalculatedPoleFlag || isSavedToDb);
-
-    const calculatedOp = readJson("calculatedOp", null);
-    const hasOpResults = Boolean(
-      calculatedOp && Object.keys(calculatedOp).length > 0,
-    );
-    const isCalculatedOpFlag =
-      sessionStorage.getItem(`${pt}_isCalculatedOp`) === "true";
-    const isOpeningCalculated =
-      hasOpResults && (isCalculatedOpFlag || isSavedToDb);
-
-    const hasReportFlag = sessionStorage.getItem(`${pt}_hasReport`) === "true";
-    const hasReportSnapshot = Boolean(
-      sessionStorage.getItem(`${pt}_reportSnapshot`),
-    );
-
-    const isResultEnabled = isStandardMode
-      ? isStructuralCalculated && isOpeningCalculated
-      : isStructuralCalculated;
-    const isReportEnabled =
-      isResultEnabled && (hasReportFlag || isSavedToDb) && hasReportSnapshot;
 
     const steps = [
       {
@@ -191,10 +179,23 @@ export default function Layout() {
               id: "opening",
               label: "Opening",
               path: "/project-tools/opening",
-              enabled: isStructuralCalculated,
-              tooltip: isStructuralCalculated
+              enabled: isOpeningUnlocked,
+              tooltip: isOpeningUnlocked
                 ? "Opening calculation"
                 : 'Calculate "Structural" first to unlock Opening',
+            },
+          ]
+        : []),
+      ...(hasBaseplate
+        ? [
+            {
+              id: "baseplate",
+              label: "Baseplate",
+              path: "/project-tools/baseplate",
+              enabled: isBaseplateUnlocked,
+              tooltip: isBaseplateUnlocked
+                ? "Baseplate calculation"
+                : 'Calculate "Structural" first to unlock Baseplate',
             },
           ]
         : []),
@@ -205,9 +206,7 @@ export default function Layout() {
         enabled: isResultEnabled,
         tooltip: isResultEnabled
           ? "Calculation result summary & schematic"
-          : isStandardMode
-            ? 'Calculate "Structural" and "Opening" first to unlock Result'
-            : 'Calculate "Structural" first to unlock Result',
+          : `Calculate ${formatStepList(missingResultSteps)} first to unlock Result`,
       },
       {
         id: "report",
@@ -228,18 +227,18 @@ export default function Layout() {
         if (step.id === "opening") {
           message =
             'Please click "Calculate" on the Structural tab first before proceeding to Opening.';
+        } else if (step.id === "baseplate") {
+          message =
+            'Please click "Calculate" on the Structural tab first before proceeding to Baseplate.';
         } else if (step.id === "result") {
-          message = isStandardMode
-            ? isStructuralCalculated
-              ? 'Please click "Calculate" on the Opening tab first before viewing Result.'
-              : 'Please complete and calculate both Structural and Opening first before viewing Result.'
-            : 'Please click "Calculate" on the Structural tab first before viewing Result.';
+          message =
+            missingResultSteps.length === 1
+              ? `Please click "Calculate" on the ${missingResultSteps[0]} tab first before viewing Result.`
+              : `Please complete and calculate ${formatStepList(missingResultSteps)} first before viewing Result.`;
         } else if (step.id === "report") {
           message = isResultEnabled
             ? 'Please click "Generate Report" on the Result tab first before viewing Report.'
-            : isStandardMode
-              ? 'Please calculate Structural and Opening, then click "Generate Report" on the Result tab first.'
-              : 'Please calculate Structural, then click "Generate Report" on the Result tab first.';
+            : `Please calculate ${formatStepList(missingResultSteps)}, then click "Generate Report" on the Result tab first.`;
         }
         setLockedStepNotice({
           open: true,
@@ -718,10 +717,10 @@ export default function Layout() {
         </main>
       </div>
 
-      {(/^\/project-tools\/(structural|opening|result|report)(\/|$)/.test(
+      {(/^\/project-tools\/(structural|opening|baseplate|result|report)(\/|$)/.test(
         location.pathname,
       ) ||
-        /^\/project-tools\/[^/]+\/(structural|opening|pole|result|report)(\/|$)/.test(
+        /^\/project-tools\/[^/]+\/(structural|opening|baseplate|pole|result|report)(\/|$)/.test(
           location.pathname,
         )) && <ScrollToTopButton />}
     </div>

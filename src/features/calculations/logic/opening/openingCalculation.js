@@ -53,7 +53,12 @@ export function mergeEvaluatedPositionsWithOpening(
 /**
  * Builds the `openingParts` array payload for the backend pole calculation endpoint.
  */
-export function buildOpeningPartsPayload({ openingType, boxType, rType }) {
+export function buildOpeningPartsPayload({
+  openingType,
+  boxType,
+  rType,
+  smartType,
+}) {
   const rawType = String(openingType?.type || "").trim();
   const normalizedType = rawType.toLowerCase();
 
@@ -95,6 +100,24 @@ export function buildOpeningPartsPayload({ openingType, boxType, rType }) {
         ),
         momentSource,
         openingWidthMm: Number(rType?.opWidth),
+      },
+    ];
+  }
+
+  if (normalizedType === "smart") {
+    return [
+      {
+        name: "SMART",
+        openingType: "smart",
+        evaluationHeightM: computeEvaluationHeightM(
+          smartType?.opSurfaceHeight,
+          smartType?.opLength,
+        ),
+        momentSource,
+        openingWidthMm: Number(smartType?.opWidth),
+        flatBarThicknessMm: Number(smartType?.flatBarThickness),
+        flatBarLengthMm: Number(smartType?.flatBarLength),
+        flatBarDistanceMm: Number(smartType?.flatBarDistance),
       },
     ];
   }
@@ -201,9 +224,15 @@ export async function executeOpeningCalculation({
   openingType,
   boxType,
   rType,
+  smartType,
   projectType = null,
 }) {
-  const openingParts = buildOpeningPartsPayload({ openingType, boxType, rType });
+  const openingParts = buildOpeningPartsPayload({
+    openingType,
+    boxType,
+    rType,
+    smartType,
+  });
 
   const resolvedProjectType =
     projectType || sessionStorage.getItem("projectType") || "lighting-project";

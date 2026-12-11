@@ -50,6 +50,7 @@ import {
   DEFAULT_SCHEMATIC_URL,
 } from "../hooks/useSchematicBridge";
 import { mapInputToSchematicParameters } from "../utils/standardPoleSchematicMapper";
+import { getCalculationProgress } from "../utils/calculationFingerprint";
 
 const readSessionJson = (key, fallback = null) => {
   try {
@@ -131,7 +132,8 @@ export default function CalculationResultPage() {
   const hasCalculationResults = Boolean(
     effectiveStructuralResults.length > 0 && effectiveStructuralDisplay,
   );
-  const isResultsStale = !sessionSnapshot.isCalculatedPole;
+  const calcProgress = getCalculationProgress(projectType);
+  const isResultsStale = !calcProgress.isResultEnabled;
 
   const isCalculationNG = useMemo(() => {
     const isStructuralNG = isStructuralCalculationNG(

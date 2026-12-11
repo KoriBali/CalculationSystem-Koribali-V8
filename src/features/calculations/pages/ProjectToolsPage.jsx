@@ -43,8 +43,11 @@ import { resolveStandardHeightId } from "../services/poleStandardService";
 import {
   STANDARD_OPENING_TYPE,
   STANDARD_BOX_TYPE,
+  STANDARD_BASEPLATE_TYPE,
+  STANDARD_FOUR_RIB_TYPE,
 } from "../constants/standardPoleDefaults";
 import { ToastModal } from "../components/modals/ToastModal";
+import { clearVersionedProgressKeys } from "../utils/calculationFingerprint";
 
 export default function ProjectToolsPage() {
   const navigate = useNavigate();
@@ -311,6 +314,7 @@ export default function ProjectToolsPage() {
       sessionStorage.removeItem("lighting-project_salesforceProjectInfo");
       sessionStorage.removeItem("lighting-project_salesforceProjectSaved");
       sessionStorage.removeItem("lighting-project_coverInput");
+      clearVersionedProgressKeys("lighting-project");
     } catch {}
 
     if (selectedStandard === shortCode && selectedHeight === heightKey) {
@@ -381,6 +385,7 @@ export default function ProjectToolsPage() {
       sessionStorage.removeItem("lighting-project_salesforceProjectInfo");
       sessionStorage.removeItem("lighting-project_salesforceProjectSaved");
       sessionStorage.removeItem("lighting-project_coverInput");
+      clearVersionedProgressKeys("lighting-project");
     } catch {}
 
     setSelectedStandard(shortCode);
@@ -426,17 +431,23 @@ export default function ProjectToolsPage() {
       sessionStorage.removeItem("lighting-project_openingType");
       sessionStorage.removeItem("lighting-project_boxType");
       sessionStorage.removeItem("lighting-project_rType");
+      sessionStorage.removeItem("lighting-project_smartType");
       sessionStorage.removeItem("lighting-project_calculatedOp");
       sessionStorage.removeItem("lighting-project_isCalculatedOp");
       sessionStorage.removeItem("lighting-project_showResultsOp");
       sessionStorage.removeItem("lighting-project_lastStructuralPayload");
       sessionStorage.removeItem("lighting-project_baseplateType");
+      sessionStorage.removeItem("lighting-project_fourRibType");
+      sessionStorage.removeItem("lighting-project_eightRibType");
       sessionStorage.removeItem("lighting-project_calculatedBaseplate");
+      sessionStorage.removeItem("lighting-project_isCalculatedBp");
+      sessionStorage.removeItem("lighting-project_showResultsBaseplate");
       sessionStorage.removeItem("lighting-project_foundationType");
       sessionStorage.removeItem("lighting-project_squareCaisson");
       sessionStorage.removeItem("lighting-project_roundCaisson");
       sessionStorage.removeItem("lighting-project_calculatedFoundation");
       sessionStorage.removeItem("lighting-project_schematic_data");
+      clearVersionedProgressKeys("lighting-project");
     } catch {}
   };
 
@@ -879,27 +890,29 @@ export default function ProjectToolsPage() {
           "lighting-project_boxType",
           JSON.stringify(STANDARD_BOX_TYPE),
         );
+        sessionStorage.removeItem("lighting-project_rType");
+        sessionStorage.removeItem("lighting-project_smartType");
         sessionStorage.removeItem("lighting-project_calculatedOp");
         sessionStorage.removeItem("lighting-project_isCalculatedOp");
         sessionStorage.removeItem("lighting-project_showResultsOp");
         sessionStorage.removeItem("lighting-project_lastStructuralPayload");
-        sessionStorage.setItem(
-          "lighting-project_baseplateType",
-          JSON.stringify({
-            shape: "square",
-            ribType: "four",
-            sideLength: "350",
-            thickness: "16",
-            anchorBoltDiameter: "24",
-            anchorBoltCount: "4",
-          }),
-        );
-        sessionStorage.setItem(
-          "lighting-project_calculatedBaseplate",
-          JSON.stringify({
-            isCalculated: true,
-          }),
-        );
+        sessionStorage.removeItem("lighting-project_calculatedBaseplate");
+        sessionStorage.removeItem("lighting-project_isCalculatedBp");
+        sessionStorage.removeItem("lighting-project_showResultsBaseplate");
+        sessionStorage.removeItem("lighting-project_eightRibType");
+        if (!isEmbedment) {
+          sessionStorage.setItem(
+            "lighting-project_baseplateType",
+            JSON.stringify(STANDARD_BASEPLATE_TYPE),
+          );
+          sessionStorage.setItem(
+            "lighting-project_fourRibType",
+            JSON.stringify(STANDARD_FOUR_RIB_TYPE),
+          );
+        } else {
+          sessionStorage.removeItem("lighting-project_baseplateType");
+          sessionStorage.removeItem("lighting-project_fourRibType");
+        }
 
         // Reset pole calculation state so user MUST recalculate for this selected standard pole
         sessionStorage.removeItem("lighting-project_isCalculatedPole");
@@ -916,6 +929,7 @@ export default function ProjectToolsPage() {
         sessionStorage.removeItem("lighting-project_reportSnapshot");
         sessionStorage.removeItem("lighting-project_report");
         sessionStorage.removeItem("lighting-project_schematic_data");
+        clearVersionedProgressKeys("lighting-project");
       } else {
         // ── MODE CUSTOM ──
         sessionStorage.setItem("projectType", "lighting-project");

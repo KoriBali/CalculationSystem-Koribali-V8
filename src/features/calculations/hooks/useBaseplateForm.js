@@ -6,6 +6,7 @@ import { validateBaseplate } from "../logic/baseplate/baseplateValidation";
 import { executeBaseplateCalculation } from "../logic/baseplate/baseplateCalculation";
 import { scrollToFirstError, firstErrorMessage } from "../utils/scrollToError";
 import { notifyCalculationProgressChanged } from "../utils/calculationProgressEvent";
+import { computeBaseplateFingerprint } from "../utils/calculationFingerprint";
 import {
   STANDARD_BASEPLATE_TYPE,
   STANDARD_FOUR_RIB_TYPE,
@@ -169,14 +170,61 @@ export function useBaseplateForm() {
     false
   );
 
-  // If there are no calculated results yet, isCalculated must be false
+  // Reconcile isCalculated against the last calculated Baseplate fingerprint &
+  // Structural calculation version. Editing without calculating marks Baseplate
+  // stale without wiping Opening or Report snapshots; reverting inputs back
+  // to the exact last-calculated values restores isCalculated automatically.
   useEffect(() => {
-    if ((!calculatedBaseplate || Object.keys(calculatedBaseplate).length === 0) && isCalculated) {
-      setIsCalculated(false);
-      sessionStorage.removeItem(`${projectType}_isCalculatedBp`);
-      notifyCalculationProgressChanged();
+    const hasStoredResult = Boolean(
+      calculatedBaseplate && Object.keys(calculatedBaseplate).length > 0,
+    );
+    const savedBpFp =
+      sessionStorage.getItem(`${projectType}_calculatedBpFingerprint`) || "";
+    const savedBpStructVer =
+      sessionStorage.getItem(`${projectType}_calculatedBpStructuralVersion`) ||
+      "";
+    const currentStructVer =
+      sessionStorage.getItem(`${projectType}_structuralCalcVersion`) || "";
+    const structVersionMatches =
+      !currentStructVer || savedBpStructVer === currentStructVer;
+
+    let nextCalculated = false;
+    if (hasStoredResult && structVersionMatches) {
+      if (savedBpFp) {
+        const currentFp = computeBaseplateFingerprint({
+          baseplateType,
+          fourRibType,
+          eightRibType,
+        });
+        nextCalculated = currentFp === savedBpFp;
+      } else {
+        // Legacy session fallback
+        nextCalculated =
+          sessionStorage.getItem(`${projectType}_isCalculatedBp`) === "true";
+      }
     }
-  }, [calculatedBaseplate, isCalculated, setIsCalculated, projectType]);
+
+    if (nextCalculated) {
+      if (sessionStorage.getItem(`${projectType}_isCalculatedBp`) !== "true") {
+        sessionStorage.setItem(`${projectType}_isCalculatedBp`, "true");
+      }
+      if (!isCalculated) setIsCalculated(true);
+    } else {
+      if (sessionStorage.getItem(`${projectType}_isCalculatedBp`) !== null) {
+        sessionStorage.removeItem(`${projectType}_isCalculatedBp`);
+      }
+      if (isCalculated) setIsCalculated(false);
+    }
+    notifyCalculationProgressChanged();
+  }, [
+    baseplateType,
+    fourRibType,
+    eightRibType,
+    calculatedBaseplate,
+    projectType,
+    isCalculated,
+    setIsCalculated,
+  ]);
 
   // Toast notification state
   const [toast, setToast] = useState(null);
@@ -197,22 +245,8 @@ export function useBaseplateForm() {
 
   // ── Update handlers ──
 
-  // Any edit after a calculation invalidates it — the stored result no
-  // longer matches the current inputs, so Calculate should go back to
-  // being the primary action (and Next back to disabled) until the user
-  // recalculates. Cheap to call unconditionally: setting an already-null
-  // value is a no-op re-render-wise.
-  const invalidateCalculation = () => {
-    setIsCalculated(false);
-    // Header nav reads this flag straight from sessionStorage to lock/
-    // unlock tabs, which a plain state update can't itself prompt it to
-    // re-read — this nudges it to re-render right away.
-    notifyCalculationProgressChanged();
-  };
-
   const handleBaseplateTypeUpdate = (updates) => {
     Utils.updateBaseplateType(baseplateType, updates, setBaseplateType);
-    invalidateCalculation();
     setBaseplateTypeErrors((prev) => {
       const cleared = { ...prev };
       Object.keys(updates).forEach((key) => delete cleared[key]);
@@ -222,7 +256,6 @@ export function useBaseplateForm() {
 
   const handleFourRibTypeUpdate = (updates) => {
     Utils.updateFourRibType(fourRibType, updates, setFourRibType);
-    invalidateCalculation();
     setFourRibTypeErrors((prev) => {
       const cleared = { ...prev };
       Object.keys(updates).forEach((key) => delete cleared[key]);
@@ -232,7 +265,6 @@ export function useBaseplateForm() {
 
   const handleEightRibTypeUpdate = (updates) => {
     Utils.updateEightRibType(eightRibType, updates, setEightRibType);
-    invalidateCalculation();
     setEightRibTypeErrors((prev) => {
       const cleared = { ...prev };
       Object.keys(updates).forEach((key) => delete cleared[key]);
@@ -242,8 +274,40 @@ export function useBaseplateForm() {
 
   // ── Calculation ──
 
-  // Validates inputs then calls the baseplate calculation API
+  // Validates inputs then saves local baseplate calculation state
   const handleCalculate = async () => {
+    const currentFp = computeBaseplateFingerprint({
+      baseplateType,
+      fourRibType,
+      eightRibType,
+    });
+    const savedBpFp =
+      sessionStorage.getItem(`${projectType}_calculatedBpFingerprint`) || "";
+    const savedBpStructVer =
+      sessionStorage.getItem(`${projectType}_calculatedBpStructuralVersion`) ||
+      "";
+    const currentStructVer =
+      sessionStorage.getItem(`${projectType}_structuralCalcVersion`) || "";
+    const hasStoredResult = Boolean(
+      calculatedBaseplate && Object.keys(calculatedBaseplate).length > 0,
+    );
+    const structVersionMatches =
+      !currentStructVer || savedBpStructVer === currentStructVer;
+
+    // Skip redundant calculation when inputs & structural version match last calculation
+    if (
+      savedBpFp &&
+      currentFp === savedBpFp &&
+      structVersionMatches &&
+      hasStoredResult
+    ) {
+      setShowResultsBaseplate(true);
+      setIsCalculated(true);
+      sessionStorage.setItem(`${projectType}_isCalculatedBp`, "true");
+      notifyCalculationProgressChanged();
+      return true;
+    }
+
     // Reset any previous errors
     setBaseplateTypeErrors({});
     setFourRibTypeErrors({});
@@ -264,7 +328,7 @@ export function useBaseplateForm() {
         validation.typeErrors || validation.fourRibTypeErrors || validation.eightRibTypeErrors || {};
       showToast(firstErrorMessage(firstErrors) || validation.message);
       scrollToFirstError(firstErrors);
-      return;
+      return false;
     }
 
     try {
@@ -277,16 +341,37 @@ export function useBaseplateForm() {
       });
 
       // Persist result alongside its baseplate type for the result table
-      setCalculatedBaseplate({ ...data, baseplateType });
+      setCalculatedBaseplate({
+        ...data,
+        baseplateType,
+        calculatedAt: data?.calculatedAt || Date.now(),
+      });
 
       // Update UI state after success
       setShowResultsBaseplate(true);
       setIsCalculated(true);
-      // Let Header re-read sessionStorage now — otherwise the next tab
-      // stays locked-looking until the user also clicks Next and navigates.
+      sessionStorage.setItem(`${projectType}_isCalculatedBp`, "true");
+      sessionStorage.setItem(
+        `${projectType}_calculatedBpFingerprint`,
+        currentFp,
+      );
+      sessionStorage.setItem(
+        `${projectType}_calculatedBpStructuralVersion`,
+        currentStructVer,
+      );
+      sessionStorage.setItem(
+        `${projectType}_baseplateCalcVersion`,
+        String(Date.now()),
+      );
+      // Baseplate recalculated with new values -> Report must be regenerated,
+      // while Opening remains unaffected.
+      sessionStorage.removeItem(`${projectType}_hasReport`);
+      sessionStorage.removeItem(`${projectType}_reportCalcVersions`);
       notifyCalculationProgressChanged();
+      return true;
     } catch (err) {
       showToast(err?.message || "Something went wrong");
+      return false;
     } finally {
       // Stop loading state
       setLoading(false);
@@ -321,8 +406,8 @@ export function useBaseplateForm() {
 
   // Mapping for UI labels
   const typeLabelMap = {
-    "4rib": "4 Rib Type",
-    "8rib": "8 Rib Type",
+    "4rib": "4-Rib 4-Bolt Type",
+    "8rib": "8-Rib 8-Bolt Type",
   };
 
   // ================= RETURN =================

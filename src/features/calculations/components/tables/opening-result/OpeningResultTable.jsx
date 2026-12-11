@@ -7,6 +7,7 @@ const typeLabelMap = {
   r: "R Type Opening",
   R: "R Type Opening",
   r_type: "R Type Opening",
+  smart: "Smart Type Opening",
 };
 
 function OpeningStatusBadge({ value, limit, status }) {

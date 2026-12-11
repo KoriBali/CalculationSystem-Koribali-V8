@@ -1,0 +1,304 @@
+// Shared calculation input fingerprinting & versioned dependency progress helper.
+//
+// Dependency graph:
+//   Structural
+//     ├── Opening   (depends ONLY on Structural)
+//     └── Baseplate (depends ONLY on Structural)
+//            └── Result (requires Structural + Opening [if standard] + Baseplate [if non-embedment standard])
+//                   └── Report (requires Result + report generated for the CURRENT calculation versions)
+//
+// Editing an input without clicking Calculate never destroys downstream snapshots;
+// reverting inputs back to the exact last-calculated values restores full progress
+// (including Result & Report) automatically without requiring recalculation.
+
+export const normalizeForFingerprint = (val) => {
+  if (val === null || val === undefined) return "";
+  if (Array.isArray(val)) return val.map(normalizeForFingerprint);
+  if (typeof val === "object") {
+    const sorted = {};
+    for (const key of Object.keys(val).sort()) {
+      sorted[key] = normalizeForFingerprint(val[key]);
+    }
+    return sorted;
+  }
+  if (typeof val === "number") return Number.isFinite(val) ? String(val) : "";
+  if (typeof val === "string") return val.trim();
+  return val;
+};
+
+const readSessionJson = (key, fallback = null) => {
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+export function computeOpeningFingerprint({
+  openingType,
+  boxType,
+  rType,
+  smartType,
+}) {
+  const type = String(openingType?.type || "").trim();
+  const momentSource =
+    openingType?.momentSource === "actual_opening_height"
+      ? "actual_opening_height"
+      : "lowest_evaluated_height";
+
+  let activeSpec = {};
+  if (type === "box") {
+    activeSpec = {
+      boxWidth: boxType?.boxWidth ?? "",
+      boxDehaba: boxType?.boxDehaba ?? "",
+      opWidth: boxType?.opWidth ?? "",
+      boxHeight: boxType?.boxHeight ?? "",
+      opLength: boxType?.opLength ?? "",
+      opSurfaceHeight: boxType?.opSurfaceHeight ?? "",
+      openingDirection: boxType?.openingDirection ?? "",
+    };
+  } else if (type === "R") {
+    activeSpec = {
+      opWidth: rType?.opWidth ?? "",
+      opLength: rType?.opLength ?? "",
+      opSurfaceHeight: rType?.opSurfaceHeight ?? "",
+      openingDirection: rType?.openingDirection ?? "",
+    };
+  } else if (type === "smart") {
+    activeSpec = {
+      opWidth: smartType?.opWidth ?? "",
+      opLength: smartType?.opLength ?? "",
+      opSurfaceHeight: smartType?.opSurfaceHeight ?? "",
+      flatBarThickness: smartType?.flatBarThickness ?? "",
+      flatBarLength: smartType?.flatBarLength ?? "",
+      flatBarDistance: smartType?.flatBarDistance ?? "",
+      openingDirection: smartType?.openingDirection ?? "",
+    };
+  }
+
+  try {
+    return JSON.stringify(
+      normalizeForFingerprint({ type, momentSource, spec: activeSpec }),
+    );
+  } catch {
+    return "";
+  }
+}
+
+export function computeBaseplateFingerprint({
+  baseplateType,
+  fourRibType,
+  eightRibType,
+}) {
+  const type = String(baseplateType?.type || "").trim();
+
+  let activeSpec = {};
+  if (type === "4rib") {
+    activeSpec = {
+      bpWidthEW: fourRibType?.bpWidthEW ?? "",
+      anchorPitchEW: fourRibType?.anchorPitchEW ?? "",
+      anchorDia: fourRibType?.anchorDia ?? "",
+      bpThickness: fourRibType?.bpThickness ?? "",
+      ribHeight: fourRibType?.ribHeight ?? "",
+      weldLeg: fourRibType?.weldLeg ?? "",
+      ribScallop: fourRibType?.ribScallop ?? "",
+      ribLength: fourRibType?.ribLength ?? "",
+      ribThickness: fourRibType?.ribThickness ?? "",
+    };
+  } else if (type === "8rib") {
+    activeSpec = {
+      bpWidthEW: eightRibType?.bpWidthEW ?? "",
+      anchorPitchEW: eightRibType?.anchorPitchEW ?? "",
+      anchorDia: eightRibType?.anchorDia ?? "",
+      ribAngle: eightRibType?.ribAngle ?? "",
+      bpThickness: eightRibType?.bpThickness ?? "",
+      ribHeight: eightRibType?.ribHeight ?? "",
+      weldLeg: eightRibType?.weldLeg ?? "",
+      ribScallop: eightRibType?.ribScallop ?? "",
+      ribLength: eightRibType?.ribLength ?? "",
+      ribThickness: eightRibType?.ribThickness ?? "",
+    };
+  }
+
+  try {
+    return JSON.stringify(normalizeForFingerprint({ type, spec: activeSpec }));
+  } catch {
+    return "";
+  }
+}
+
+export function clearVersionedProgressKeys(projectType) {
+  const pt = projectType || "lighting-project";
+  try {
+    sessionStorage.removeItem(`${pt}_structuralCalcVersion`);
+    sessionStorage.removeItem(`${pt}_openingCalcVersion`);
+    sessionStorage.removeItem(`${pt}_baseplateCalcVersion`);
+    sessionStorage.removeItem(`${pt}_calculatedOpFingerprint`);
+    sessionStorage.removeItem(`${pt}_calculatedOpStructuralVersion`);
+    sessionStorage.removeItem(`${pt}_calculatedBpFingerprint`);
+    sessionStorage.removeItem(`${pt}_calculatedBpStructuralVersion`);
+    sessionStorage.removeItem(`${pt}_reportCalcVersions`);
+  } catch {}
+}
+
+/**
+ * Computes live calculation & tab-unlock progress directly from sessionStorage.
+ * Used by Layout, CalculationResultPage, OpeningFormView, BaseplateFormView, and useReport.
+ */
+export function getCalculationProgress(projectType) {
+  const pt =
+    projectType || sessionStorage.getItem("projectType") || "lighting-project";
+
+  const cond = readSessionJson(`${pt}_condition`, {}) || {};
+  const taperStd = readSessionJson(`${pt}_taperPoleStandard`, null);
+  const isStandardMode = cond?.poleType === "standard";
+  const isEmbedment =
+    cond?.groundPosition === "embedment" ||
+    cond?.installationPole === "embedment" ||
+    taperStd?.groundPosition === "embedment" ||
+    taperStd?.installationPole === "embedment";
+  const hasBaseplate = isStandardMode && !isEmbedment;
+  const isSavedToDb = Boolean(
+    readSessionJson(`${pt}_projectToolsSelection`, null)?.savedToDb ||
+      sessionStorage.getItem(`${pt}_salesforceProjectSaved`) === "true",
+  );
+
+  // ── 1. Structural ──
+  const poleResults = readSessionJson(`${pt}_results`, []);
+  const hasPoleResults = Array.isArray(poleResults) && poleResults.length > 0;
+  const isCalculatedPoleFlag =
+    sessionStorage.getItem(`${pt}_isCalculatedPole`) === "true";
+  const isStructuralCalculated =
+    hasPoleResults && (isCalculatedPoleFlag || isSavedToDb);
+  const structuralCalcVersion =
+    sessionStorage.getItem(`${pt}_structuralCalcVersion`) || "";
+
+  // ── 2. Opening (depends ONLY on Structural) ──
+  const calculatedOp = readSessionJson(`${pt}_calculatedOp`, null);
+  const hasOpResults = Boolean(
+    calculatedOp && Object.keys(calculatedOp).length > 0,
+  );
+  const savedOpFp =
+    sessionStorage.getItem(`${pt}_calculatedOpFingerprint`) || "";
+  const savedOpStructVer =
+    sessionStorage.getItem(`${pt}_calculatedOpStructuralVersion`) || "";
+  const openingCalcVersion =
+    sessionStorage.getItem(`${pt}_openingCalcVersion`) || "";
+  const isCalculatedOpFlag =
+    sessionStorage.getItem(`${pt}_isCalculatedOp`) === "true";
+
+  let isOpeningUpToDate = false;
+  if (isSavedToDb && hasOpResults) {
+    isOpeningUpToDate = true;
+  } else if (isStructuralCalculated && hasOpResults) {
+    if (savedOpFp) {
+      const liveOpFp = computeOpeningFingerprint({
+        openingType: readSessionJson(`${pt}_openingType`, {}),
+        boxType: readSessionJson(`${pt}_boxType`, {}),
+        rType: readSessionJson(`${pt}_rType`, {}),
+        smartType: readSessionJson(`${pt}_smartType`, {}),
+      });
+      const structVersionMatches =
+        !structuralCalcVersion || savedOpStructVer === structuralCalcVersion;
+      isOpeningUpToDate = liveOpFp === savedOpFp && structVersionMatches;
+    } else {
+      isOpeningUpToDate = isCalculatedOpFlag;
+    }
+  }
+  const isOpeningCalculated = isOpeningUpToDate;
+
+  // ── 3. Baseplate (depends ONLY on Structural — independent of Opening) ──
+  const calculatedBp = readSessionJson(`${pt}_calculatedBaseplate`, null);
+  const hasBpResults = Boolean(
+    calculatedBp && Object.keys(calculatedBp).length > 0,
+  );
+  const savedBpFp =
+    sessionStorage.getItem(`${pt}_calculatedBpFingerprint`) || "";
+  const savedBpStructVer =
+    sessionStorage.getItem(`${pt}_calculatedBpStructuralVersion`) || "";
+  const baseplateCalcVersion =
+    sessionStorage.getItem(`${pt}_baseplateCalcVersion`) || "";
+  const isCalculatedBpFlag =
+    sessionStorage.getItem(`${pt}_isCalculatedBp`) === "true";
+
+  let isBaseplateUpToDate = false;
+  if (isSavedToDb && hasBpResults) {
+    isBaseplateUpToDate = true;
+  } else if (isStructuralCalculated && hasBpResults) {
+    if (savedBpFp) {
+      const liveBpFp = computeBaseplateFingerprint({
+        baseplateType: readSessionJson(`${pt}_baseplateType`, {}),
+        fourRibType: readSessionJson(`${pt}_fourRibType`, {}),
+        eightRibType: readSessionJson(`${pt}_eightRibType`, {}),
+      });
+      const structVersionMatches =
+        !structuralCalcVersion || savedBpStructVer === structuralCalcVersion;
+      isBaseplateUpToDate = liveBpFp === savedBpFp && structVersionMatches;
+    } else {
+      isBaseplateUpToDate = isCalculatedBpFlag;
+    }
+  }
+  const isBaseplateCalculated = isBaseplateUpToDate;
+
+  // ── 4. Tab Unlocking & Result ──
+  const isOpeningUnlocked = isStructuralCalculated;
+  const isBaseplateUnlocked = isStructuralCalculated;
+  const isResultEnabled = isStandardMode
+    ? hasBaseplate
+      ? isStructuralCalculated && isOpeningCalculated && isBaseplateCalculated
+      : isStructuralCalculated && isOpeningCalculated
+    : isStructuralCalculated;
+
+  // ── 5. Report ──
+  const hasReportFlag = sessionStorage.getItem(`${pt}_hasReport`) === "true";
+  const hasReportSnapshot = Boolean(
+    sessionStorage.getItem(`${pt}_reportSnapshot`),
+  );
+  const reportVersions = readSessionJson(`${pt}_reportCalcVersions`, null);
+
+  let isReportUpToDate = false;
+  if (isResultEnabled && hasReportSnapshot) {
+    if (isSavedToDb) {
+      isReportUpToDate = true;
+    } else if (hasReportFlag) {
+      if (reportVersions && typeof reportVersions === "object") {
+        const structOk =
+          !structuralCalcVersion ||
+          reportVersions.structural === structuralCalcVersion;
+        const opOk =
+          !isStandardMode ||
+          !openingCalcVersion ||
+          reportVersions.opening === openingCalcVersion;
+        const bpOk =
+          !hasBaseplate ||
+          !baseplateCalcVersion ||
+          reportVersions.baseplate === baseplateCalcVersion;
+        isReportUpToDate = structOk && opOk && bpOk;
+      } else {
+        isReportUpToDate = true;
+      }
+    }
+  }
+
+  return {
+    isStandardMode,
+    isEmbedment,
+    hasBaseplate,
+    isSavedToDb,
+    hasPoleResults,
+    isStructuralCalculated,
+    structuralCalcVersion,
+    hasOpResults,
+    isOpeningUnlocked,
+    isOpeningCalculated,
+    openingCalcVersion,
+    hasBpResults,
+    isBaseplateUnlocked,
+    isBaseplateCalculated,
+    baseplateCalcVersion,
+    isResultEnabled,
+    isReportEnabled: isReportUpToDate,
+  };
+}
+

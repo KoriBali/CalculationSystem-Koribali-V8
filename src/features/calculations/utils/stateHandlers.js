@@ -690,6 +690,11 @@ export const updateRType = (rType, updates, setRType) => {
   setRType({ ...rType, ...updates });
 };
 
+// FUNCTION: Update opening part smart type data
+export const updateSmartType = (smartType, updates, setSmartType) => {
+  setSmartType({ ...smartType, ...updates });
+};
+
 // ====================================================
 // Function for Baseplate Input
 // ====================================================
