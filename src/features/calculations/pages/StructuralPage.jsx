@@ -2132,9 +2132,9 @@ export default function StructuralPage() {
               </div>
 
               {/* 2-Column Body: Standard List (Left) + Framed Detail Panel (Right) */}
-              <div className="grid grid-cols-1 md:grid-cols-[260px_1fr] lg:grid-cols-[280px_1fr] xl:grid-cols-[300px_1fr] gap-4 md:gap-6 items-stretch">
+              <div className="grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)] gap-4 md:gap-5 lg:gap-6 items-stretch">
                 {/* Left: Design Standard Options */}
-                <div className="space-y-1.5 sm:space-y-2">
+                <div className="space-y-1.5 sm:space-y-2 min-w-0">
                   {DESIGN_STANDARDS.map((std) => {
                     const isSelected = selectedStandardTab === std.id;
                     return (
@@ -2161,7 +2161,7 @@ export default function StructuralPage() {
 
                 {/* Right: Framed Parameters Panel or Under Development Notice */}
                 {selectedStandardTab === "old_lighting_pole" ? (
-                  <div className="h-full border border-gray-200 rounded bg-slate-50/50 p-4 sm:p-5 flex flex-col justify-start">
+                  <div className="h-full min-w-0 border border-gray-200 rounded bg-slate-50/50 p-4 sm:p-5 flex flex-col justify-start">
                     <div className="pb-3.5 mb-4 border-b border-gray-200/80">
                       <h4 className="text-xs md:text-sm font-medium text-[#0d3b66]">
                         Old JIL Parameters
@@ -2172,9 +2172,9 @@ export default function StructuralPage() {
                       </p>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-start gap-4 sm:gap-6">
+                    <div className="flex flex-wrap items-start gap-4 lg:gap-6">
                       {/* Wind Speed */}
-                      <div className="w-full sm:w-[220px] max-w-[240px]">
+                      <div className="w-full sm:flex-1 sm:min-w-[190px] sm:max-w-[240px]">
                         <label className="block text-xs md:text-sm text-gray-700 mb-1.5">
                           Wind Speed{" "}
                           <span className="text-red-500 font-semibold">*</span>
@@ -2198,7 +2198,7 @@ export default function StructuralPage() {
                       </div>
 
                       {/* Air Density */}
-                      <div className="w-full sm:w-[220px] max-w-[240px]">
+                      <div className="w-full sm:flex-1 sm:min-w-[190px] sm:max-w-[240px]">
                         <label className="block text-xs md:text-sm text-gray-700 mb-1.5">
                           Air Density{" "}
                           <span className="text-red-500 font-semibold">*</span>
@@ -2213,7 +2213,7 @@ export default function StructuralPage() {
                                 designAirDensity: e.target.value,
                               })
                             }
-                            className="w-full h-10 pl-3 md:pl-4 pr-28 rounded border border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 text-xs md:text-sm outline-none transition-all focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+                            className="w-full h-10 pl-3 md:pl-4 pr-24 rounded border border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 text-xs md:text-sm outline-none transition-all focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
                           />
                           <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none whitespace-nowrap">
                             N · sec2/m4
@@ -2223,7 +2223,7 @@ export default function StructuralPage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="h-full min-h-[140px] flex flex-col justify-center border border-gray-200 rounded p-6 bg-slate-50/50">
+                  <div className="h-full min-w-0 min-h-[140px] flex flex-col justify-center border border-gray-200 rounded p-6 bg-slate-50/50">
                     <div className="flex items-start gap-3">
                       <AlertCircle className="w-5 h-5 text-gray-500 shrink-0 mt-0.5" />
                       <div>

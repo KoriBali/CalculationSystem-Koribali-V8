@@ -3,8 +3,8 @@ import { CheckCircle2, XCircle, HelpCircle } from "lucide-react";
 
 // Maps the internal baseplate type key to a human-readable description
 const typeLabelMap = {
-  "4rib": "4-Rib 4-Bolt Baseplate",
-  "8rib": "8-Rib 8-Bolt Baseplate",
+  "4rib": "Square 4-Rib 4-Bolt Baseplate",
+  "8rib": "Square 8-Rib 8-Bolt Baseplate",
 };
 
 function BaseplateStatusBadge({ value, limit }) {
@@ -21,16 +21,16 @@ function BaseplateStatusBadge({ value, limit }) {
     const isOk = rounded < displayLimit;
     return (
       <span
-        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm hp:text-[10px] font-semibold transition-all ${
+        className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-full px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
           isOk
             ? "bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-xs"
             : "bg-red-50 text-red-700 border border-red-200 shadow-xs"
         }`}
       >
         {isOk ? (
-          <CheckCircle2 className="w-4 h-4 hp:w-3.5 hp:h-3.5 shrink-0" />
+          <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
         ) : (
-          <XCircle className="w-4 h-4 hp:w-3.5 hp:h-3.5 shrink-0" />
+          <XCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
         )}
         <span>{isOk ? "OK" : "NG"}</span>
         <span className="opacity-40">·</span>
@@ -42,8 +42,8 @@ function BaseplateStatusBadge({ value, limit }) {
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm hp:text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">
-      <HelpCircle className="w-4 h-4 hp:w-3.5 hp:h-3.5 shrink-0" />
+    <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm font-semibold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap">
+      <HelpCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
       <span>No Data</span>
     </span>
   );
@@ -90,18 +90,18 @@ export function BaseplateResultTable({
         </div>
       </div>
 
-      <div className="p-6 hp:p-4">
-        <div className="w-fit max-w-full overflow-x-auto rounded border border-gray-300 bg-white">
-          <table className="w-auto table-auto text-sm hp:text-[10px]">
+      <div className="p-4 sm:p-6">
+        <div className="w-full sm:w-fit max-w-full overflow-x-auto rounded border border-gray-300 bg-white">
+          <table className="w-full sm:w-auto table-auto text-xs sm:text-sm">
             <thead>
               <tr className="bg-slate-100 border-b border-gray-300 divide-x divide-gray-300">
-                <th className="px-4 py-3 hp:px-3 hp:py-2 text-center font-semibold hp:font-medium text-slate-500 whitespace-nowrap">
+                <th className="px-2.5 py-2.5 sm:px-4 sm:py-3 text-center font-semibold text-slate-500 whitespace-nowrap">
                   No
                 </th>
-                <th className="min-w-[220px] sm:min-w-[260px] px-5 py-3 hp:px-3 hp:py-2 text-left font-semibold hp:font-medium text-slate-500 whitespace-nowrap">
+                <th className="w-full sm:w-auto sm:min-w-[240px] md:min-w-[260px] px-3 py-2.5 sm:px-5 sm:py-3 text-left font-semibold text-slate-500 whitespace-nowrap">
                   Description
                 </th>
-                <th className="px-5 py-3 hp:px-3 hp:py-2 text-center font-semibold hp:font-medium text-slate-500 whitespace-nowrap">
+                <th className="px-3 py-2.5 sm:px-5 sm:py-3 text-center font-semibold text-slate-500 whitespace-nowrap">
                   Result
                 </th>
               </tr>
@@ -119,13 +119,13 @@ export function BaseplateResultTable({
                   transition={{ duration: 0.45, delay: idx * 0.04 }}
                   className="border-b border-gray-300 last:border-b-0 divide-x divide-gray-200 hover:bg-slate-50/60 transition-colors"
                 >
-                  <td className="px-4 py-3 hp:px-3 hp:py-2 text-center text-slate-500 tabular-nums whitespace-nowrap">
+                  <td className="px-2.5 py-2.5 sm:px-4 sm:py-3 text-center text-slate-500 tabular-nums whitespace-nowrap">
                     {row.no}
                   </td>
-                  <td className="min-w-[220px] sm:min-w-[260px] px-5 py-3 hp:px-3 hp:py-2 text-slate-700 font-medium whitespace-nowrap">
+                  <td className="sm:min-w-[240px] md:min-w-[260px] px-3 py-2.5 sm:px-5 sm:py-3 text-slate-700 font-medium whitespace-normal sm:whitespace-nowrap break-words">
                     {row.description}
                   </td>
-                  <td className="px-5 py-3 hp:px-3 hp:py-2 text-center whitespace-nowrap">
+                  <td className="px-3 py-2.5 sm:px-5 sm:py-3 text-center whitespace-nowrap">
                     <BaseplateStatusBadge
                       value={row.safetyFactor}
                       limit={row.limit}

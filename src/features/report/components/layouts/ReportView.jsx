@@ -1177,6 +1177,46 @@ export function ReportView() {
     useState(false);
   const [showSubmitProjectModal, setShowSubmitProjectModal] = useState(false);
 
+  // Dynamic A4 preview scale so report pages always fit smoothly on tablets/mobiles/narrow screens
+  const reportPreviewContainerRef = useRef(null);
+  const [previewScale, setPreviewScale] = useState(1);
+
+  useEffect(() => {
+    const el = reportPreviewContainerRef.current;
+    if (!el) return;
+
+    const A4_WIDTH_PX = 794; // 210mm at 96dpi (~793.7px)
+    const updateScale = () => {
+      const styles = window.getComputedStyle(el);
+      const padX =
+        (parseFloat(styles.paddingLeft) || 0) +
+        (parseFloat(styles.paddingRight) || 0);
+      const availableWidth = el.clientWidth - padX;
+      if (availableWidth <= 0) return;
+      if (availableWidth < A4_WIDTH_PX) {
+        const next = Math.max(
+          0.3,
+          Math.min(1, (availableWidth - 4) / A4_WIDTH_PX),
+        );
+        setPreviewScale(Number(next.toFixed(4)));
+      } else {
+        setPreviewScale(1);
+      }
+    };
+
+    updateScale();
+    let observer;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(updateScale);
+      observer.observe(el);
+    }
+    window.addEventListener("resize", updateScale);
+    return () => {
+      if (observer) observer.disconnect();
+      window.removeEventListener("resize", updateScale);
+    };
+  }, [hasReport, reportData]);
+
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem(`${projectType}_salesforceProjectInfo`);
@@ -1211,6 +1251,47 @@ export function ReportView() {
         `${projectType}_reportSnapshot`,
         JSON.stringify(updatedSnap),
       );
+
+      // Sinkron balik ke coverInput agar tab Result ikut ter-update
+      const prevCoverInputRaw = sessionStorage.getItem(
+        `${projectType}_coverInput`,
+      );
+      if (prevCoverInputRaw) {
+        const prevCoverInput = JSON.parse(prevCoverInputRaw);
+        sessionStorage.setItem(
+          `${projectType}_coverInput`,
+          JSON.stringify({
+            ...prevCoverInput,
+            ...(normalizedCover.managementCode !== undefined
+              ? { managementCode: normalizedCover.managementCode }
+              : {}),
+            ...(normalizedCover.reportNumber !== undefined ||
+            normalizedCover.calculationNumber !== undefined
+              ? {
+                  reportNumber:
+                    normalizedCover.reportNumber ??
+                    normalizedCover.calculationNumber ??
+                    "",
+                }
+              : {}),
+            ...(normalizedCover.recipient !== undefined
+              ? { recipient: normalizedCover.recipient }
+              : {}),
+            ...(normalizedCover.title1 !== undefined
+              ? { title1: normalizedCover.title1 }
+              : {}),
+            ...(normalizedCover.title2 !== undefined
+              ? { title2: normalizedCover.title2 }
+              : {}),
+            ...(normalizedCover.title3 !== undefined
+              ? { title3: normalizedCover.title3 }
+              : {}),
+            ...(normalizedCover.date !== undefined
+              ? { date: normalizedCover.date }
+              : {}),
+          }),
+        );
+      }
     } catch (e) {
       console.error("Failed to update snapshot with cover:", e);
     }
@@ -1275,6 +1356,27 @@ export function ReportView() {
       sessionStorage.setItem(
         `${projectType}_reportSnapshot`,
         JSON.stringify(updatedSnap),
+      );
+
+      // Sinkron balik perubahan edit inline di Report ke coverInput di halaman Result
+      const prevCoverInput = JSON.parse(
+        sessionStorage.getItem(`${projectType}_coverInput`) || "{}",
+      );
+      const nextCoverInput = { ...prevCoverInput };
+      if (field === "calculationNumber") {
+        nextCoverInput.reportNumber = nextCover.reportNumber;
+      } else if (field === "title1") {
+        nextCoverInput.title1 = nextCover.title1;
+      } else if (field === "title2") {
+        nextCoverInput.title2 = nextCover.title2;
+      } else if (field === "title3") {
+        nextCoverInput.title3 = nextCover.title3;
+      } else if (field === "date") {
+        nextCoverInput.date = nextCover.date;
+      }
+      sessionStorage.setItem(
+        `${projectType}_coverInput`,
+        JSON.stringify(nextCoverInput),
       );
     } catch (e) {
       console.error("Failed to persist single cover field update:", e);
@@ -2140,7 +2242,17 @@ export function ReportView() {
       )}
 
       {/* Report content */}
-      <div className="max-w-7xl mx-auto px-6 py-8 hp:mx-0 hp:px-0 hp:flex hp:justify-center hp:max-w-[100vh] hp:overflow-hidden">
+      <div
+        ref={reportPreviewContainerRef}
+        className={`max-w-7xl mx-auto px-2 sm:px-6 py-6 sm:py-8 overflow-x-hidden print:p-0 print:max-w-none print:overflow-visible ${
+          previewScale < 1 ? "report-preview-scaled" : ""
+        }`}
+        style={
+          previewScale < 1
+            ? { "--report-preview-scale": previewScale }
+            : undefined
+        }
+      >
         {renderReport()}
       </div>
 

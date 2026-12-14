@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 
 import { useReport } from "../../report/hooks/useReport";
+import { normalizeCover } from "../../report/utils/reportFormatters";
 import { ResultsTableView } from "../components/tables/pole-result/ResultTableView";
 import { ProjectInformationCard } from "../components/forms/project-info/ProjectInformationCard";
 import { SchematicPreviewCard } from "../components/schematic/SchematicPreviewCard";
@@ -269,7 +270,7 @@ export default function CalculationResultPage() {
   const [isFetchingProject, setIsFetchingProject] = useState(false);
   const [projectFetchError, setProjectFetchError] = useState("");
 
-  // Sinkronkan state Salesforce, Cover Input, dan status Save ke sessionStorage
+  // Sinkronkan state Salesforce, Cover Input, status Save, dan Report Cover secara live ke sessionStorage
   useEffect(() => {
     try {
       if (projectInfo) {
@@ -288,8 +289,65 @@ export default function CalculationResultPage() {
         `${projectType}_salesforceProjectSaved`,
         isSavedToDb ? "true" : "false",
       );
+
+      // Auto-sync live perubahan cover & Salesforce ke reportSnapshot / cover
+      // sehingga tab Report langsung menampilkan data terbaru tanpa perlu Generate Report ulang.
+      const existingSnapRaw = sessionStorage.getItem(
+        `${projectType}_reportSnapshot`,
+      );
+      if (existingSnapRaw) {
+        const existingSnap = JSON.parse(existingSnapRaw);
+        const rawCover = buildReportCoverFromProjectInfo(projectInfo, {
+          isNG: isCalculationNG,
+          isSavedToDb,
+          coverInput,
+        });
+        const preservedBrand =
+          rawCover?.brandType || existingSnap?.cover?.brandType || "ys";
+        const syncedCover = rawCover
+          ? {
+              ...normalizeCover(rawCover),
+              recipient: rawCover.recipient ?? "",
+              date:
+                rawCover.date !== undefined
+                  ? rawCover.date
+                  : normalizeCover(rawCover).date,
+              brandType: preservedBrand === "yp" ? "yp" : "ys",
+              isSavedToDb: Boolean(rawCover.isSavedToDb),
+            }
+          : {
+              reportNumber: "",
+              calculationNumber: "",
+              managementCode: "",
+              recipient: "",
+              title1: "",
+              projectName: "",
+              title2: "",
+              coverTopText: "",
+              title3: "",
+              coverBottomText: "",
+              client: "",
+              author: "",
+              companyName: "",
+              date: "",
+              brandType: preservedBrand === "yp" ? "yp" : "ys",
+              isSavedToDb: false,
+            };
+
+        sessionStorage.setItem(
+          `${projectType}_cover`,
+          JSON.stringify(syncedCover),
+        );
+        sessionStorage.setItem(
+          `${projectType}_reportSnapshot`,
+          JSON.stringify({
+            ...existingSnap,
+            cover: syncedCover,
+          }),
+        );
+      }
     } catch {}
-  }, [projectType, projectInfo, coverInput, isSavedToDb]);
+  }, [projectType, projectInfo, coverInput, isSavedToDb, isCalculationNG]);
 
   // Sinkronkan Line 2 (OK/NG) otomatis jika hasil kalkulasi berubah dan Line 2 masih memakai nilai otomatis
   useEffect(() => {

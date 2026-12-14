@@ -406,8 +406,8 @@ export function useBaseplateForm() {
 
   // Mapping for UI labels
   const typeLabelMap = {
-    "4rib": "4-Rib 4-Bolt Type",
-    "8rib": "8-Rib 8-Bolt Type",
+    "4rib": "Square 4-Rib 4-Bolt Type",
+    "8rib": "Square 8-Rib 8-Bolt Type",
   };
 
   // ================= RETURN =================

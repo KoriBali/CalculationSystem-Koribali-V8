@@ -42,7 +42,7 @@ export function ResultsTableView({
         hasOpeningResult ? (
           <div className="divide-y divide-gray-200">
             <div>
-              <div className="px-6 pt-4 pb-1 hp:px-4 flex items-center gap-2">
+              <div className="px-4 sm:px-6 pt-4 pb-0 flex items-center gap-2">
                 <div className="w-1 h-4 bg-[#3399cc] rounded-full" />
                 <h3 className="text-[#0d3b66] text-xs md:text-sm font-semibold">
                   Structural
@@ -56,13 +56,13 @@ export function ResultsTableView({
             </div>
 
             <div>
-              <div className="px-6 pt-5 pb-0 hp:px-4 flex items-center gap-2">
+              <div className="px-4 sm:px-6 pt-5 pb-0 flex items-center gap-2">
                 <div className="w-1 h-4 bg-[#3399cc] rounded-full" />
                 <h3 className="text-[#0d3b66] text-xs md:text-sm font-semibold">
                   Opening
                 </h3>
               </div>
-              <div className="p-6 hp:p-4">
+              <div className="p-4 sm:p-6">
                 <OpeningSummaryTable
                   openingType={openingResult?.openingType}
                   calculatedOp={openingResult}

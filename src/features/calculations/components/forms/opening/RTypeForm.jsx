@@ -81,7 +81,11 @@ export function RTypeForm({
               {/* 1. Opening Cut Length Input */}
               <div className="relative">
                 <label className="block text-xs md:text-sm text-gray-700 mb-1">
-                  Opening Cut Length <span className="text-red-500 ml-1 font-semibold">*</span>
+                  Opening Cut{" "}
+                  <span className="whitespace-nowrap">
+                    Length
+                    <span className="text-red-500 ml-0.5 font-semibold">*</span>
+                  </span>
                 </label>
                 <div className="relative">
                   <input
@@ -139,7 +143,11 @@ export function RTypeForm({
             {/* 3. Opening Center Height Input */}
             <div className="relative mt-[80px] sm:mt-[150px] w-[100px] sm:w-[120px] xl:w-[140px]">
               <label className="block text-xs md:text-sm text-gray-700 mb-1">
-                Opening Center Height <span className="text-red-500 ml-1 font-semibold">*</span>
+                Opening Center{" "}
+                <span className="whitespace-nowrap">
+                  Height
+                  <span className="text-red-500 ml-0.5 font-semibold">*</span>
+                </span>
               </label>
               <div className="relative">
                 <input

@@ -437,26 +437,37 @@
   margin-top: 0 !important;
 }
 
-@media screen and (max-width: 500px) {
-  .page-preview {
-    transform: scale(0.446);
-    transform-origin: top;
-    height: calc(297mm * 0.446);
-    margin-bottom: 12px; /* jarak antar halaman */
+/* Dynamic responsive preview scaling (screen only — never affects Print PDF) */
+@media screen {
+  .report-preview-scaled .page-preview {
+    width: calc(210mm * var(--report-preview-scale, 1));
+    height: calc(297mm * var(--report-preview-scale, 1));
+    margin: 0 auto 14px !important;
+    position: relative;
+    overflow: hidden;
   }
 
-  .page-a4 {
-    transform: none;
-    margin: 0;
+  .report-preview-scaled .page-preview > .page-a4 {
+    transform: scale(var(--report-preview-scale, 1));
+    transform-origin: top left;
+    margin: 0 !important;
   }
 }
 
 /* Print mode */
 @media print {
+  .report-preview-scaled .page-preview {
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
   .page-a4 {
-    font-family: "ReportTimesNumbersPrint", "IPAex Mincho", serif;
+    font-family: "ReportTimesNumbers", "IPAex Mincho", serif;
     width: 210mm;
     height: 297mm;
+    transform: none !important;
     box-sizing: border-box;
     background: white;
     border: none; /* hilangkan border saat print */
@@ -498,21 +509,15 @@
   src: local("Times New Roman"), local("Times"), local("Liberation Serif");
   /* Hanya menargetkan angka 0-9 dan desimal . , sehingga huruf Latin (sfb, JIL, Pole, dll) tetap memakai IPAex Mincho */
   unicode-range: U+0030-0039, U+002E, U+002C;
-  /* Skala layar (ClearType 9pt) agar tinggi angka sejajar persis dengan huruf kapital IPAex Mincho */
-  size-adjust: 98%;
-}
-
-@font-face {
-  font-family: "ReportTimesNumbersPrint";
-  src: local("Times New Roman"), local("Times"), local("Liberation Serif");
-  unicode-range: U+0030-0039, U+002E, U+002C;
-  /* Skala vektor Print PDF agar tinggi cap-height angka (~68.5% * 107% = 73.3%) sejajar persis dengan IPAex Mincho (~73%) */
+  /* Skala vektor (cap-height ~68.5% * 107% = 73.3%) sejajar persis dengan IPAex Mincho (~73%)
+     di semua kondisi: preview 100%, preview scaled (tablet/HP), zoom browser, dan Print PDF */
   size-adjust: 107%;
 }
 
 /* ===== Old Lighting Pole JP Font Styling ===== */
 .old-lighting-pole-report {
   letter-spacing: -0.01em;
+  text-rendering: geometricPrecision;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -557,6 +562,7 @@
 @media print {
   .old-lighting-pole-report {
     letter-spacing: -0.01em;
+    text-rendering: geometricPrecision;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -569,7 +575,7 @@
   .old-lighting-pole-report .tables-pages *,
   .old-lighting-pole-report .latin,
   .old-lighting-pole-report .jp {
-    font-family: "ReportTimesNumbersPrint", "IPAex Mincho", serif !important;
+    font-family: "ReportTimesNumbers", "IPAex Mincho", serif !important;
   }
 
   .old-lighting-pole-report .page-header,

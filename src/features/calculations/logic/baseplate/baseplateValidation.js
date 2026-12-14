@@ -36,7 +36,7 @@ export async function validateBaseplate({
       return {
         isValid: false,
         fourRibTypeErrors: errors,
-        message: "Please correct the errors in 4-Rib 4-Bolt Type Specifications fields.",
+        message: "Please correct the errors in Square 4-Rib 4-Bolt Type Specifications fields.",
       };
     }
   }
@@ -53,7 +53,7 @@ export async function validateBaseplate({
       return {
         isValid: false,
         eightRibTypeErrors: errors,
-        message: "Please correct the errors in 8-Rib 8-Bolt Type Specifications fields.",
+        message: "Please correct the errors in Square 8-Rib 8-Bolt Type Specifications fields.",
       };
     }
   }
