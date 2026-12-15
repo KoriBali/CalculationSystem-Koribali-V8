@@ -513,6 +513,8 @@ export function ArmObjectForm({
                   <div className="relative">
                     <input
                       type="number"
+                      step="any"
+                      inputMode="decimal"
                       min={0}
                       value={armObject.hDistance}
                       onChange={(e) =>
@@ -524,7 +526,7 @@ export function ArmObjectForm({
                       className={`${inputStyle(aoError.hDistance)} pl-3 2xl:pl-4 pr-8`}
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                      mm
+                      m
                     </span>
                   </div>
                   <ErrorStyle

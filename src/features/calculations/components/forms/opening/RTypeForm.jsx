@@ -1,5 +1,7 @@
 import { FieldErrorHint } from "../../../../../shared/components/FieldErrorHint";
 import { FormSelect } from "../../../../../shared/components/FormSelect";
+import { useIsMobileDiagramViewport } from "../../../../../shared/hooks/useMediaQuery";
+import { MobileSpecFormLayout } from "../common/MobileSpecFormLayout";
 
 const OPENING_DIRECTION_OPTIONS = [
   { value: "left", label: "Left" },
@@ -8,14 +10,43 @@ const OPENING_DIRECTION_OPTIONS = [
   { value: "back", label: "Back" },
 ];
 
+const R_TYPE_DIAGRAM_VIEWS = [
+  {
+    id: "top-view",
+    label: "Top View",
+    imageSrc: "/images/RType-TopView (8).svg",
+    imageAlt: "R Type Opening Top View",
+    aspectRatio: "689 / 418",
+    maxWidthClass: "max-w-[340px]",
+    pins: [
+      { code: "A", fieldKey: "opWidth", label: "Cut Width", unit: "mm", x: 12, y: 51 },
+    ],
+  },
+  {
+    id: "side-view",
+    label: "Side View",
+    imageSrc: "/images/RType-SideView (1).svg",
+    imageAlt: "R Type Opening Side View",
+    aspectRatio: "212 / 479",
+    maxWidthClass: "max-w-[165px]",
+    pins: [
+      { code: "B", fieldKey: "opLength", label: "Opening Cut Length", unit: "mm", x: 5, y: 50 },
+      { code: "C", fieldKey: "opSurfaceHeight", label: "Opening Center Height", unit: "m", x: 95, y: 72 },
+    ],
+  },
+];
+
 /**
  * HELPER COMPONENTS & FUNCTIONS
  */
-const inputStyle = (hasError) =>
+const inputStyle = (hasError, readOnly = false) =>
   `h-10 px-2 sm:px-3 xl:px-4 rounded-md outline-none transition-all text-xs md:text-sm border
-  ${hasError
-    ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
-    : "border-gray-300 bg-white text-slate-900 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+  ${
+    readOnly
+      ? "border-gray-200 bg-gray-50 text-gray-500 cursor-not-allowed"
+      : hasError
+        ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+        : "border-gray-300 bg-white text-slate-900 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
   }`;
 
 const ErrorStyle = ({ show, text }) =>
@@ -36,6 +67,54 @@ export function RTypeForm({
   readOnly = false,
   extraContent = null,
 }) {
+  const isMobile = useIsMobileDiagramViewport();
+
+  if (isMobile) {
+    const mobileSections = [
+      {
+        id: "top-view",
+        title: "Top View Dimensions",
+        diagramViewId: "top-view",
+        fields: [
+          { id: "opWidth", code: "A", label: "Cut Width", unit: "mm" },
+        ],
+      },
+      {
+        id: "side-view",
+        title: "Side View Dimensions",
+        diagramViewId: "side-view",
+        fields: [
+          { id: "opLength", code: "B", label: "Opening Cut Length", unit: "mm" },
+          { id: "opSurfaceHeight", code: "C", label: "Opening Center Height", unit: "m" },
+          ...(isCalculationAndDrawing
+            ? [
+                {
+                  id: "openingDirection",
+                  label: "Opening Direction",
+                  type: "select",
+                  options: OPENING_DIRECTION_OPTIONS,
+                  placeholder: "Select",
+                },
+              ]
+            : []),
+        ],
+      },
+    ];
+
+    return (
+      <MobileSpecFormLayout
+        diagramTitle="R Type — Reference Diagram"
+        diagramViews={R_TYPE_DIAGRAM_VIEWS}
+        sections={mobileSections}
+        values={rType}
+        errors={errors}
+        onUpdate={onUpdate}
+        readOnly={readOnly}
+        extraContent={extraContent}
+      />
+    );
+  }
+
   return (
     <div className="bg-white rounded border border-gray-200">
       {/* Wrapper TOP + BOTTOM jadi satu row di 2xl */}
@@ -60,11 +139,14 @@ export function RTypeForm({
                   type="number"
                   step="any"
                   min={0}
-                  value={rType.opWidth}
-                  onChange={(e) => onUpdate({ opWidth: e.target.value })}
+                  disabled={readOnly}
+                  value={rType.opWidth ?? ""}
+                  onChange={(e) =>
+                    !readOnly && onUpdate({ opWidth: e.target.value })
+                  }
                   onWheel={(e) => e.target.blur()}
                   title={errors.opWidth || undefined}
-                  className={`${inputStyle(errors.opWidth)} pr-6 sm:pr-9 xl:pr-9 w-[100px] sm:w-[120px] xl:w-[140px]`}
+                  className={`${inputStyle(errors.opWidth, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-[100px] sm:w-[120px] xl:w-[140px]`}
                 />
                 <FieldErrorHint message={errors.opWidth} />
                 <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -93,11 +175,14 @@ export function RTypeForm({
                     type="number"
                     step="any"
                     min={0}
-                    value={rType.opLength}
-                    onChange={(e) => onUpdate({ opLength: e.target.value })}
+                    disabled={readOnly}
+                    value={rType.opLength ?? ""}
+                    onChange={(e) =>
+                      !readOnly && onUpdate({ opLength: e.target.value })
+                    }
                     onWheel={(e) => e.target.blur()}
                     title={errors.opLength || undefined}
-                    className={`${inputStyle(errors.opLength)} pr-6 sm:pr-9 xl:pr-9 w-full`}
+                    className={`${inputStyle(errors.opLength, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-full`}
                   />
                   <FieldErrorHint message={errors.opLength} />
                   <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -154,18 +239,20 @@ export function RTypeForm({
                   id="opSurfaceHeight"
                   type="number"
                   step="any"
+                  inputMode="decimal"
                   min={0}
-                  value={rType.opSurfaceHeight}
+                  disabled={readOnly}
+                  value={rType.opSurfaceHeight ?? ""}
                   onChange={(e) =>
-                    onUpdate({ opSurfaceHeight: e.target.value })
+                    !readOnly && onUpdate({ opSurfaceHeight: e.target.value })
                   }
                   onWheel={(e) => e.target.blur()}
                   title={errors.opSurfaceHeight || undefined}
-                  className={`${inputStyle(errors.opSurfaceHeight)} pr-6 sm:pr-9 xl:pr-9 w-[100px] sm:w-[120px] xl:w-[140px]`}
+                  className={`${inputStyle(errors.opSurfaceHeight, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-[100px] sm:w-[120px] xl:w-[140px]`}
                 />
                 <FieldErrorHint message={errors.opSurfaceHeight} />
                 <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                  mm
+                  m
                 </span>
               </div>
             </div>

@@ -691,12 +691,47 @@ export function buildRequestUpdatePayload({
   };
 }
 
+const hasNumericValue = (val) =>
+  val !== null &&
+  val !== undefined &&
+  String(val).trim() !== "" &&
+  !Number.isNaN(Number(val));
+
+/**
+ * Konversi eksplisit mm -> m (selalu dibagi 1000, berapa pun angkanya).
+ */
+export const mmToM = (val, fallback = 0) => {
+  if (!hasNumericValue(val)) return fallback;
+  return Number((Number(val) / 1000).toFixed(6));
+};
+
+/**
+ * Konversi eksplisit m -> mm (selalu dikali 1000, rapi tanpa floating-point noise).
+ */
+export const mToMm = (val, fallback = 0) => {
+  if (!hasNumericValue(val)) return fallback;
+  return Number((Number(val) * 1000).toFixed(3));
+};
+
+/**
+ * Ambil nilai yang sudah dalam satuan meter (m) apa adanya (tanpa bagi 1000).
+ * Dipakai untuk seluruh field elevasi, panjang/span, dan jarak yang diinput dalam meter:
+ * Pole Height, Lowest Height, Direct Object Height, Overhead Wire Height & Span,
+ * Arm Height, Arm Length, Arm Exp.Length, dan Arm Object H-Distance.
+ */
+const resolveDirectMeters = (meterValues = [], fallback = 0) => {
+  for (const v of meterValues) {
+    if (hasNumericValue(v)) return Number(Number(v).toFixed(6));
+  }
+  return fallback;
+};
+
 /**
  * Maps step poles from frontend state to backend StepPoleInput schema:
  * - name: string [1, 255]
  * - materialId: string (UUID resolved from master data)
  * - poleType: "straight" | "taper"
- * - topElevationM: number (converted from mm if > 10)
+ * - topElevationM: number (direct meter value from zHeight/height/topElevationM)
  * - diameterLowerMm: number
  * - diameterUpperMm: number | null
  * - thicknessLowerMm: number
@@ -705,11 +740,25 @@ export function buildRequestUpdatePayload({
 export const mapCalculationStepPoles = (rawList, materialsList = null) => {
   if (!Array.isArray(rawList) || rawList.length === 0) return [];
   return rawList
-    .filter((p) => p && (p.name || p.lowerDiameter != null || p.zHeight != null || p.height != null))
+    .filter(
+      (p) =>
+        p &&
+        (p.name ||
+          p.lowerDiameter != null ||
+          p.diameterLowerMm != null ||
+          p.zHeight != null ||
+          p.height != null ||
+          p.topElevationM != null),
+    )
     .map((p, idx) => {
-      const rawH = Number(p.zHeight ?? p.height ?? p.topElevationM ?? 0);
-      const topElevationM = rawH > 10 ? rawH / 1000 : rawH;
-      const resolvedMatId = resolveMaterialId(p.materialId || p.material, materialsList);
+      const topElevationM = resolveDirectMeters(
+        [p.zHeight, p.height, p.topElevationM],
+        0,
+      );
+      const resolvedMatId = resolveMaterialId(
+        p.materialId || (typeof p.material === "object" ? p.material?.id || p.material?.name : p.material),
+        materialsList,
+      );
       const poleTypeStr = String(p.poleType || p.type || "straight").toLowerCase();
       const isStraight = poleTypeStr === "straight";
 
@@ -721,25 +770,37 @@ export const mapCalculationStepPoles = (rawList, materialsList = null) => {
         diameterLowerMm: Number(p.lowerDiameter ?? p.diameterLowerMm ?? 0),
         diameterUpperMm: isStraight
           ? null
-          : Number(p.upperDiameter ?? p.diameterUpperMm ?? p.lowerDiameter ?? 0),
+          : Number(
+              p.upperDiameter ??
+                p.diameterUpperMm ??
+                p.lowerDiameter ??
+                p.diameterLowerMm ??
+                0,
+            ),
         thicknessLowerMm: Number(p.lowerThickness ?? p.thicknessLowerMm ?? 4),
         thicknessUpperMm: isStraight
           ? null
-          : Number(p.upperThickness ?? p.thicknessUpperMm ?? p.lowerThickness ?? 4),
+          : Number(
+              p.upperThickness ??
+                p.thicknessUpperMm ??
+                p.lowerThickness ??
+                p.thicknessLowerMm ??
+                4,
+            ),
       };
     });
 };
 
 /**
- * Helper konversi nilai jarak/tinggi (mm atau meter) ke meter (M).
- * Jika nilai absolut > 10 (misal 5000, 3405, -300), dikonversi dari mm ke m (dibagi 1000).
+ * Alias eksplisit konversi mm -> m (tanpa heuristik > 10).
  */
-export const toMeters = (val) => {
-  if (val === null || val === undefined || val === "") return 0;
-  const num = Number(val);
-  if (isNaN(num)) return 0;
-  return Math.abs(num) > 10 ? num / 1000 : num;
-};
+export const toMeters = (val) => mmToM(val, 0);
+
+const resolvePoleElevationM = (pole) =>
+  resolveDirectMeters(
+    [pole?.zHeight, pole?.height, pole?.topElevationM],
+    0,
+  );
 
 /**
  * Menghitung evaluatedPositionM untuk payload kalkulasi backend:
@@ -773,7 +834,7 @@ export const calculateEvaluatedPositionsM = ({
   groundPosition = "on_gl",
   isEmbedment = false,
 }) => {
-  const lowestHeightM = toMeters(lowestHeight);
+  const lowestHeightM = resolveDirectMeters([lowestHeight], 0);
 
   if (isStandard) {
     const typeCode = String(poleStandardType || "").toUpperCase().trim();
@@ -796,11 +857,11 @@ export const calculateEvaluatedPositionsM = ({
       }
       if (isMultiStep) {
         const pole2HeightM =
-          poles.length > 1 ? toMeters(poles[1]?.zHeight ?? poles[1]?.height) : 0;
+          poles.length > 1 ? resolvePoleElevationM(poles[1]) : 0;
         return [pole2HeightM, lowestHeightM];
       }
       if (poles.length > 1) {
-        const pole2HeightM = toMeters(poles[1]?.zHeight ?? poles[1]?.height);
+        const pole2HeightM = resolvePoleElevationM(poles[1]);
         return [pole2HeightM, lowestHeightM];
       }
       return [lowestHeightM];
@@ -815,13 +876,13 @@ export const calculateEvaluatedPositionsM = ({
     // - Standard Type IA, LA, TA: tinggi pole ke-2 dan nilai 0
     if (isMultiStep) {
       const pole2HeightM =
-        poles.length > 1 ? toMeters(poles[1]?.zHeight ?? poles[1]?.height) : 0;
+        poles.length > 1 ? resolvePoleElevationM(poles[1]) : 0;
       return [pole2HeightM, 0];
     }
 
     // Fallback standard umum: jika multi-pole sertakan [pole2, 0], jika single pole [0]
     if (poles.length > 1) {
-      const pole2HeightM = toMeters(poles[1]?.zHeight ?? poles[1]?.height);
+      const pole2HeightM = resolvePoleElevationM(poles[1]);
       return [pole2HeightM, 0];
     }
     return [0];
@@ -838,7 +899,7 @@ export const calculateEvaluatedPositionsM = ({
   }
 
   // Jika tiang lebih dari 1 pole: ambil tiap nilai height di bawah pole 1 (pole 2, pole 3, ...) dan posisi evaluasi bawah
-  const positions = poles.slice(1).map((p) => toMeters(p?.zHeight ?? p?.height));
+  const positions = poles.slice(1).map((p) => resolvePoleElevationM(p));
   positions.push(customBaseEvalM);
   return positions;
 };
@@ -871,8 +932,7 @@ export const mapCalculationDirectObjects = (rawList, isOldJil = false) => {
           d.elevationM != null),
     )
     .map((d, idx) => {
-      const rawH = Number(d.zHeight ?? d.elevationM ?? 0);
-      const elevationM = rawH > 10 ? rawH / 1000 : rawH;
+      const elevationM = resolveDirectMeters([d.zHeight, d.elevationM], 0);
 
       const kind = isOldJil
         ? "omni"
@@ -954,11 +1014,8 @@ export const mapCalculationOverheadWires = (rawList) => {
   return rawList
     .filter(isOhwPopulated)
     .map((w, idx) => {
-      const rawH = Number(w.zHeight ?? w.elevationM ?? 0);
-      const elevationM = rawH > 10 ? rawH / 1000 : rawH;
-
-      const rawSpan = Number(w.span ?? w.spanLengthM ?? 0);
-      const spanLengthM = rawSpan > 10 ? rawSpan / 1000 : rawSpan;
+      const elevationM = resolveDirectMeters([w.zHeight, w.elevationM], 0);
+      const spanLengthM = resolveDirectMeters([w.span, w.spanLengthM], 0);
 
       return {
         name: String(w.name || `Overhead Wire ${idx + 1}`).trim(),
@@ -1030,25 +1087,25 @@ export const resolveMaterialId = (val, materialsList = null) => {
 export const mapCalculationArms = (rawList, materialsList = null, isOldJil = false) => {
   if (!Array.isArray(rawList) || rawList.length === 0) return [];
   return rawList
-    .filter((a) => a && (a.name || a.diameter != null || a.length != null))
+    .filter(
+      (a) =>
+        a &&
+        (a.name ||
+          a.diameter != null ||
+          a.diameterMm != null ||
+          a.length != null ||
+          a.totalLengthM != null),
+    )
     .map((a, idx) => {
-      const rawTotalL = Number(a.length ?? a.totalLengthM ?? 0);
-      const totalLengthM = rawTotalL > 10 ? rawTotalL / 1000 : rawTotalL;
-
-      const rawExpL = Number(a.expLength ?? a.exposedLengthM ?? 0);
-      const exposedLengthM = rawExpL > 10 ? rawExpL / 1000 : rawExpL;
-
-      const rawInstM =
-        a.installationHeightM != null && a.installationHeightM !== ""
-          ? Number(a.installationHeightM)
-          : null;
-      const rawH = Number(a.height ?? a.zHeight ?? 0);
-      const installationHeightM =
-        rawInstM !== null && !isNaN(rawInstM)
-          ? rawInstM
-          : rawH > 10
-            ? rawH / 1000
-            : rawH;
+      const totalLengthM = resolveDirectMeters([a.length, a.totalLengthM], 0);
+      const exposedLengthM = resolveDirectMeters(
+        [a.expLength, a.exposedLengthM],
+        0,
+      );
+      const installationHeightM = resolveDirectMeters(
+        [a.height, a.zHeight, a.installationHeightM],
+        0,
+      );
 
       const rawObjects = Array.isArray(a.objects)
         ? a.objects
@@ -1057,33 +1114,39 @@ export const mapCalculationArms = (rawList, materialsList = null, isOldJil = fal
           : [];
 
       const mappedObjects = rawObjects
-        .filter((ao) => ao && (ao.name || ao.frontArea != null || ao.weight != null))
+        .filter(
+          (ao) =>
+            ao &&
+            (ao.name ||
+              ao.frontArea != null ||
+              ao.frontAreaM2 != null ||
+              ao.weight != null ||
+              ao.massPerUnitKg != null),
+        )
         .map((ao, aoIdx) => {
           const rawKind =
             (ao.objectKind || ao.type) === "directional" ? "directional" : "omni";
           const kind = isOldJil ? "omni" : rawKind;
-          let rawHD =
-            ao.hDistance != null && ao.hDistance !== ""
-              ? Number(ao.hDistance)
-              : ao.horizontalLoadDistanceM != null && ao.horizontalLoadDistanceM !== ""
-                ? Number(ao.horizontalLoadDistanceM)
-                : null;
 
-          if (rawHD == null) {
-            const aoZ = Number(ao.zHeight || 0);
-            const armZ = Number(a.zHeight || 0);
-            // In standard pole specs (e.g. specStandardPole.json), the arm object's 180 mm
-            // is stored under zHeight but represents the hDistance (load distance along the arm),
-            // because the true vertical zHeight of the object is the arm's installation height.
+          let horizontalLoadDistanceM = resolveDirectMeters(
+            [ao.hDistance, ao.horizontalLoadDistanceM],
+            null,
+          );
+
+          if (horizontalLoadDistanceM === null) {
+            const aoZ = hasNumericValue(ao.zHeight) ? Number(ao.zHeight) : 0;
+            const armZ = hasNumericValue(a.zHeight) ? Number(a.zHeight) : 0;
+            // In raw local catalog specs (specStandardPole.json), the arm object's 180 mm
+            // may be stored under zHeight instead of hDistance.
             if (aoZ > 0 && Math.abs(aoZ - armZ) > 10) {
-              rawHD = aoZ;
+              horizontalLoadDistanceM = mmToM(aoZ);
             } else {
-              rawHD = Number(a.expLength ?? a.length ?? 0);
+              horizontalLoadDistanceM = resolveDirectMeters(
+                [a.expLength, a.length, a.exposedLengthM, a.totalLengthM],
+                totalLengthM || 0.1,
+              );
             }
           }
-
-          const horizontalLoadDistanceM =
-            rawHD > 10 ? rawHD / 1000 : rawHD > 0 ? rawHD : totalLengthM || 0.1;
 
           return {
             name: String(ao.name || `Arm Object ${aoIdx + 1}`).trim(),
@@ -1103,7 +1166,7 @@ export const mapCalculationArms = (rawList, materialsList = null, isOldJil = fal
         });
 
       const resolvedMatId = resolveMaterialId(
-        a.materialId || a.material,
+        a.materialId || (typeof a.material === "object" ? a.material?.id || a.material?.name : a.material),
         materialsList,
       );
 

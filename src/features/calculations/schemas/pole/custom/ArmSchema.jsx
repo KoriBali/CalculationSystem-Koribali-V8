@@ -44,15 +44,6 @@ export const ArmSchema = yup.object({
     .required("Required field")
     .min(0, "Must be positive"),
 
-  // Temporarily optional while H-Distance input is hidden in Arm form
-  hDistance: yup
-    .number()
-    .transform(toNumber)
-    .typeError("Must be a number")
-    .nullable()
-    .notRequired()
-    .min(0, "Must be positive"),
-
   fixAngle: yup
     .number()
     .transform(toNumber)

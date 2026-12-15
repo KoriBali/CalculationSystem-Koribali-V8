@@ -437,6 +437,8 @@ export function OverheadWireForm({
                     <input
                       id={`ohw-${overheadWire.idOhw}-zHeight`}
                       type="number"
+                      step="any"
+                      inputMode="decimal"
                       min={0}
                       value={overheadWire.zHeight}
                       onChange={(e) =>
@@ -448,7 +450,7 @@ export function OverheadWireForm({
                       className={`${inputStyle(ohwError.zHeight)} pl-3 2xl:pl-4 pr-8`}
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                      mm
+                      m
                     </span>
                   </div>
                   <ErrorStyle show={ohwError.zHeight} text={ohwError.zHeight} />
@@ -464,6 +466,8 @@ export function OverheadWireForm({
                     <input
                       id={`ohw-${overheadWire.idOhw}-span`}
                       type="number"
+                      step="any"
+                      inputMode="decimal"
                       min={0}
                       value={overheadWire.span}
                       onChange={(e) =>
@@ -475,7 +479,7 @@ export function OverheadWireForm({
                       className={`${inputStyle(ohwError.span)} pl-3 2xl:pl-4 pr-8`}
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                      mm
+                      m
                     </span>
                   </div>
                   <ErrorStyle show={ohwError.span} text={ohwError.span} />

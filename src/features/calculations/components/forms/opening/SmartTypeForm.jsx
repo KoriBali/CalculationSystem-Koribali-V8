@@ -20,7 +20,7 @@ const inputStyle = (hasError, readOnly = false) =>
 
 const SMART_FIELDS = [
   { id: "opLength", label: "Opening Cut Length", unit: "mm" },
-  { id: "opSurfaceHeight", label: "Opening Center Height", unit: "mm" },
+  { id: "opSurfaceHeight", label: "Opening Center Height", unit: "m" },
   { id: "opWidth", label: "Cut Width", unit: "mm" },
   { id: "flatBarThickness", label: "Flat Bar Thickness", unit: "mm" },
   { id: "flatBarLength", label: "Flat Bar Length", unit: "mm" },
@@ -57,6 +57,7 @@ export function SmartTypeForm({
                   id={field.id}
                   type="number"
                   step="any"
+                  inputMode="decimal"
                   min={0}
                   disabled={readOnly}
                   value={smartType?.[field.id] ?? ""}

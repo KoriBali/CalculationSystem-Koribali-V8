@@ -61,9 +61,12 @@ export default function BaseplateFormView() {
   const [showDbModal, setShowDbModal] = useState(false);
   const [showCoverModal, setShowCoverModal] = useState(false);
   const [showFinishBlockedModal, setShowFinishBlockedModal] = useState(false);
-  const [finishBlockedMessage, setFinishBlockedMessage] = useState(
-    'Please click "Calculate" on this Baseplate page first before proceeding to the Result page.',
-  );
+  const [finishBlockedConfig, setFinishBlockedConfig] = useState({
+    message:
+      'Please click "Calculate" on this Baseplate page first before proceeding to the Result page.',
+    actionLabel: null,
+    targetPath: null,
+  });
   const [showResetModal, setShowResetModal] = useState(false);
 
   // Read condition & taperPoleStandard to check Standard + non-Embedment eligibility
@@ -159,16 +162,22 @@ export default function BaseplateFormView() {
   const handleNextStep = () => {
     if (isProjectTools) {
       if (!isReadOnly && !isCalculated) {
-        setFinishBlockedMessage(
-          'Please click "Calculate" on this Baseplate page first before proceeding to the Result page.',
-        );
+        setFinishBlockedConfig({
+          message:
+            'Please click "Calculate" on this Baseplate page first before proceeding to the Result page.',
+          actionLabel: null,
+          targetPath: null,
+        });
         setShowFinishBlockedModal(true);
         return;
       }
       if (!isReadOnly && isStandard && !isOpeningCalculated) {
-        setFinishBlockedMessage(
-          'Please complete and calculate Opening first before proceeding to the Result page.',
-        );
+        setFinishBlockedConfig({
+          message:
+            "Please complete and calculate Opening first before proceeding to the Result page.",
+          actionLabel: "Go to Opening",
+          targetPath: "/project-tools/opening",
+        });
         setShowFinishBlockedModal(true);
         return;
       }
@@ -588,7 +597,13 @@ export default function BaseplateFormView() {
         open={showFinishBlockedModal}
         onClose={() => setShowFinishBlockedModal(false)}
         title="Calculation Notice"
-        message={finishBlockedMessage}
+        message={finishBlockedConfig.message}
+        actionLabel={finishBlockedConfig.actionLabel}
+        onAction={
+          finishBlockedConfig.targetPath
+            ? () => navigate(finishBlockedConfig.targetPath)
+            : null
+        }
       />
 
       {/* ── Reset Confirmation Modal ── */}

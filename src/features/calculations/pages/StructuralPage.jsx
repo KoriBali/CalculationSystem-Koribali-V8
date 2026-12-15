@@ -73,7 +73,7 @@ import { ConfirmReduceModal } from "../components/modals/ConfirmReduceModal";
 import { CalculationRequiredModal } from "../components/modals/CalculationRequiredModal";
 import { isOhwPopulated } from "../utils/requestPayloadMapper";
 import {
-  getUnderGLDepthDeltaMm,
+  getUnderGLDepthDeltaM,
   adjustDirectObjectsForLowestHeight,
   adjustArmsForLowestHeight,
 } from "../utils/underGLStandardHandler";
@@ -559,13 +559,28 @@ export default function StructuralPage() {
             ? arm.material?.name || "STK400"
             : arm.material || arm.materialName || "STK400";
 
-        const heightMm =
+        const heightM =
           arm.installationHeightM != null && arm.installationHeightM !== ""
-            ? Math.round(Number(arm.installationHeightM) * 1000)
-            : arm.height || arm.zHeight
-              ? Math.round(Number(arm.height || arm.zHeight))
-              : 4800;
-        const instHeightM = Number((heightMm / 1000).toFixed(3));
+            ? Number(arm.installationHeightM)
+            : arm.height != null && arm.height !== ""
+              ? Number(arm.height)
+              : arm.zHeight != null && arm.zHeight !== ""
+                ? Number(arm.zHeight)
+                : 4.8;
+        const instHeightM = Number(heightM.toFixed(6));
+
+        const totalLengthM =
+          arm.totalLengthM != null && arm.totalLengthM !== ""
+            ? Number(Number(arm.totalLengthM).toFixed(6))
+            : arm.length != null && arm.length !== ""
+              ? Number(Number(arm.length).toFixed(6))
+              : 0.18;
+        const expLengthM =
+          arm.exposedLengthM != null && arm.exposedLengthM !== ""
+            ? Number(Number(arm.exposedLengthM).toFixed(6))
+            : arm.expLength != null && arm.expLength !== ""
+              ? Number(Number(arm.expLength).toFixed(6))
+              : totalLengthM;
 
         const mappedArmObjects = rawObjects.map((ao, aoIdx) => ({
           idAo: String(ao.idAo || aoIdx + 1),
@@ -577,37 +592,21 @@ export default function StructuralPage() {
           frontArea: String(ao.frontAreaM2 ?? ao.frontArea ?? "0.1"),
           sideArea: String(ao.sideAreaM2 ?? ao.sideArea ?? ""),
           weight: String(ao.massPerUnitKg ?? ao.weight ?? "14"),
-          height: String(heightMm),
-          zHeight: String(heightMm),
+          height: String(instHeightM),
+          zHeight: String(instHeightM),
           installationHeightM: instHeightM,
           hDistance: String(
-            ao.horizontalLoadDistanceM != null
-              ? Math.round(Number(ao.horizontalLoadDistanceM) * 1000)
-              : (ao.hDistance ??
-                  (arm.exposedLengthM != null
-                    ? Math.round(Number(arm.exposedLengthM) * 1000)
-                    : "180")),
+            ao.horizontalLoadDistanceM != null &&
+              ao.horizontalLoadDistanceM !== ""
+              ? Number(Number(ao.horizontalLoadDistanceM).toFixed(6))
+              : ao.hDistance != null && ao.hDistance !== ""
+                ? Number(Number(ao.hDistance).toFixed(6))
+                : expLengthM,
           ),
           nnC: String(ao.baseWindCoefficient ?? ao.nnC ?? "1"),
           quantity: String(ao.quantity ?? "1"),
           fixAngle: String(ao.fixedAngleDeg ?? ao.fixAngle ?? "0"),
         }));
-
-        const totalLengthMm =
-          arm.totalLengthM != null
-            ? Math.round(Number(arm.totalLengthM) * 1000)
-            : arm.length
-              ? Math.round(Number(arm.length))
-              : 180;
-        const expLengthMm =
-          arm.exposedLengthM != null
-            ? Math.round(Number(arm.exposedLengthM) * 1000)
-            : arm.expLength
-              ? Math.round(Number(arm.expLength))
-              : totalLengthMm;
-        const hDistanceMm =
-          mappedArmObjects[0]?.hDistance ||
-          (arm.hDistance ? String(arm.hDistance) : String(expLengthMm));
 
         // Create clean normalized arm without leaving raw BE fields
         const cleanArm = { ...arm };
@@ -617,6 +616,7 @@ export default function StructuralPage() {
         delete cleanArm.exposedLengthM;
         delete cleanArm.fixedAngleDeg;
         delete cleanArm.objects;
+        delete cleanArm.hDistance;
 
         return {
           ...cleanArm,
@@ -628,12 +628,11 @@ export default function StructuralPage() {
           type: arm.type || arm.armType || "Straight",
           diameter: String(arm.diameterMm ?? arm.diameter ?? "60.5"),
           thickness: String(arm.thicknessMm ?? arm.thickness ?? "3.8"),
-          length: String(totalLengthMm),
-          expLength: String(expLengthMm),
-          height: String(heightMm),
-          zHeight: String(heightMm),
+          length: String(totalLengthM),
+          expLength: String(expLengthM),
+          height: String(instHeightM),
+          zHeight: String(instHeightM),
           installationHeightM: instHeightM,
-          hDistance: String(hDistanceMm),
           fixAngle: String(arm.fixedAngleDeg ?? arm.fixAngle ?? "0"),
           nnC: String(arm.baseWindCoefficient ?? arm.nnC ?? "0.7"),
           quantity: String(arm.quantity ?? "1"),
@@ -819,7 +818,7 @@ export default function StructuralPage() {
   // Per-field / per-item modification helpers against standard preset
   const isLowestHeightModified = useMemo(() => {
     if (!isStandard || !standardPreset) return false;
-    const defaultVal = isUnderGL ? "-300" : "0";
+    const defaultVal = isUnderGL ? "-0.3" : "0";
     const presetLowest = String(
       standardPreset.poleConfig?.lowestHeight ?? defaultVal,
     );
@@ -922,7 +921,6 @@ export default function StructuralPage() {
           String(a2.expLength ?? a2.expansionLengthMm ?? "") ||
         String(a1.height ?? a1.zHeight ?? "") !==
           String(a2.height ?? a2.zHeight ?? "") ||
-        String(a1.hDistance ?? "") !== String(a2.hDistance ?? "") ||
         String(a1.fixAngle ?? "0") !== String(a2.fixAngle ?? "0") ||
         String(a1.nnC ?? "0.7") !== String(a2.nnC ?? "0.7") ||
         String(a1.quantity ?? "1") !== String(a2.quantity ?? "1") ||
@@ -962,14 +960,14 @@ export default function StructuralPage() {
   const applyUnderGLHeightAdjustment = useCallback(
     (nextLowestHeightVal) => {
       if (!isStandard || !isUnderGL) return;
-      const delta = getUnderGLDepthDeltaMm(nextLowestHeightVal);
-      if (delta === null) return;
+      const deltaM = getUnderGLDepthDeltaM(nextLowestHeightVal);
+      if (deltaM === null) return;
 
       const basePoles = standardPreset?.poles || [];
       const baseDos = standardPreset?.directObjects || [];
       const baseArms = standardPreset?.arms || [];
 
-      // 1. Poles: sesuaikan height pole paling atas (idx === 0) dan paling bawah (idx === lastIdx);
+      // 1. Poles: sesuaikan height (m) pole paling atas (idx === 0) dan paling bawah (idx === lastIdx);
       //    pole tengah (misal Pole-2 pada tipe multi IA/LA/TA) tetap sama.
       poleForm.setPoles((prev) => {
         if (!Array.isArray(prev) || prev.length === 0) return prev;
@@ -984,7 +982,7 @@ export default function StructuralPage() {
           if (Number.isNaN(baseH)) return pole;
           return {
             ...pole,
-            zHeight: String(Math.max(0, Math.round(baseH + delta))),
+            zHeight: String(Number(Math.max(0, baseH + deltaM).toFixed(3))),
           };
         });
       });
@@ -1004,7 +1002,7 @@ export default function StructuralPage() {
 
   const handleResetLowestHeight = () => {
     const defaultVal =
-      standardPreset?.poleConfig?.lowestHeight ?? (isUnderGL ? "-300" : "0");
+      standardPreset?.poleConfig?.lowestHeight ?? (isUnderGL ? "-0.3" : "0");
     poleConfigForm.updatePoleConfig({
       lowestHeight: defaultVal,
     });
@@ -1118,7 +1116,6 @@ export default function StructuralPage() {
           String(a2.expLength ?? a2.expansionLengthMm ?? "") ||
         String(a1.height ?? a1.zHeight ?? "") !==
           String(a2.height ?? a2.zHeight ?? "") ||
-        String(a1.hDistance ?? "") !== String(a2.hDistance ?? "") ||
         String(a1.fixAngle ?? "0") !== String(a2.fixAngle ?? "0") ||
         String(a1.nnC ?? "0.7") !== String(a2.nnC ?? "0.7") ||
         String(a1.quantity ?? "1") !== String(a2.quantity ?? "1") ||
@@ -1201,12 +1198,19 @@ export default function StructuralPage() {
     armForm.setAoErrors?.({});
     ohwForm.setOhwErrors?.({});
 
-    // Reset ground mode tracking and Under GL baseline
-    currentGroundModeRef.current = "onGL";
-    baseUnderPolesRef.current = null;
-    lastProcessedLowestHeightRef.current = 0;
-    poleStandardForm.updateTaperPoleStandard?.({ groundPosition: "onGL" });
-    updateCondition({ groundPosition: "on_gl" });
+    // Reset ground position back to the active standard preset
+    const presetGroundPos = standardPreset.groundPosition || "onGL";
+    const presetConditionGroundPos =
+      presetGroundPos === "embedment"
+        ? "embedment"
+        : presetGroundPos === "underGL" || presetGroundPos === "under_gl"
+          ? "under_gl"
+          : "on_gl";
+    lastSyncGroundRef.current = presetGroundPos;
+    poleStandardForm.updateTaperPoleStandard?.({
+      groundPosition: presetGroundPos,
+    });
+    updateCondition({ groundPosition: presetConditionGroundPos });
 
     // Reset calculation state so user must calculate with standard values
     try {
@@ -1254,7 +1258,7 @@ export default function StructuralPage() {
       // Hanya inisialisasi default jika nilai lowestHeight belum pernah di-set (null atau undefined)
       const currentVal = poleConfigForm.poleConfig?.lowestHeight;
       if (currentVal === undefined || currentVal === null) {
-        const defaultVal = isUnderGL ? "-300" : "0";
+        const defaultVal = isUnderGL ? "-0.3" : "0";
         poleConfigForm.updatePoleConfig({ lowestHeight: defaultVal });
       }
     }
@@ -1688,7 +1692,6 @@ export default function StructuralPage() {
             length: "",
             expLength: "",
             height: "",
-            hDistance: "",
             fixAngle: "0",
             nnC: "0.7",
             quantity: "1",
@@ -1731,7 +1734,6 @@ export default function StructuralPage() {
           length: "",
           expLength: "",
           height: "",
-          hDistance: "",
           fixAngle: "0",
           nnC: "0.7",
           quantity: "1",
@@ -1767,7 +1769,6 @@ export default function StructuralPage() {
         length: "",
         expLength: "",
         height: "",
-        hDistance: "",
         fixAngle: "0",
         nnC: "0.7",
         quantity: "1",
@@ -1925,8 +1926,8 @@ export default function StructuralPage() {
       if (field === "height" || field === "zHeight") {
         updated.height = value;
         updated.zHeight = value;
-        const numM = Number(value) / 1000;
-        const instM = !isNaN(numM) ? Number(numM.toFixed(3)) : 0;
+        const numM = Number(value);
+        const instM = value !== "" && !isNaN(numM) ? Number(numM.toFixed(6)) : 0;
         updated.installationHeightM = instM;
         // Otomatis sinkronkan height dari seluruh object yang ngikut di arm tersebut
         if (Array.isArray(updated.armObjects)) {
@@ -2395,11 +2396,13 @@ export default function StructuralPage() {
                       <input
                         id="lowestHeight"
                         type="number"
+                        step="any"
+                        inputMode="decimal"
                         disabled={isOnGL}
                         readOnly={isOnGL}
-                        min={isUnderGL ? -300 : undefined}
-                        max={isUnderGL ? -1 : undefined}
-                        placeholder={isUnderGL ? "-300" : "0"}
+                        min={isUnderGL ? -0.3 : undefined}
+                        max={isUnderGL ? -0.001 : undefined}
+                        placeholder={isUnderGL ? "-0.3" : "0"}
                         value={
                           isOnGL
                             ? "0"
@@ -2416,12 +2419,12 @@ export default function StructuralPage() {
                               const num = Number(val);
                               if (
                                 !Number.isNaN(num) &&
-                                (num > -1 || num < -300)
+                                (num > -0.001 || num < -0.3)
                               ) {
                                 poleConfigForm.setPoleConfigErrors((prev) => ({
                                   ...prev,
                                   lowestHeight:
-                                    "Must be between -1 and -300 mm",
+                                    "Must be between -0.001 and -0.3 m",
                                 }));
                                 return;
                               }
@@ -2446,7 +2449,7 @@ export default function StructuralPage() {
                         }`}
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                        mm
+                        m
                       </span>
                     </div>
 
@@ -2819,7 +2822,7 @@ export default function StructuralPage() {
                                   <input
                                     id={`pole-${pole.id || idx + 1}-lowerDiameter`}
                                     type="number"
-                                    value={pole.lowerDiameter || ""}
+                                    value={pole.lowerDiameter ?? ""}
                                     onChange={(e) => {
                                       const val = e.target.value;
                                       poleForm.updatePole(
@@ -2873,7 +2876,7 @@ export default function StructuralPage() {
                                     <input
                                       id={`pole-${pole.id || idx + 1}-upperDiameter`}
                                       type="number"
-                                      value={pole.upperDiameter || ""}
+                                      value={pole.upperDiameter ?? ""}
                                       onChange={(e) =>
                                         poleForm.updatePole(
                                           pole.id || String(idx + 1),
@@ -2919,7 +2922,7 @@ export default function StructuralPage() {
                                     id={`pole-${pole.id || idx + 1}-lowerThickness`}
                                     type="number"
                                     step="any"
-                                    value={pole.lowerThickness || ""}
+                                    value={pole.lowerThickness ?? ""}
                                     onChange={(e) => {
                                       const val = e.target.value;
                                       poleForm.updatePole(
@@ -2974,7 +2977,7 @@ export default function StructuralPage() {
                                       id={`pole-${pole.id || idx + 1}-upperThickness`}
                                       type="number"
                                       step="any"
-                                      value={pole.upperThickness || ""}
+                                      value={pole.upperThickness ?? ""}
                                       onChange={(e) =>
                                         poleForm.updatePole(
                                           pole.id || String(idx + 1),
@@ -3021,7 +3024,9 @@ export default function StructuralPage() {
                                   <input
                                     id={`pole-${pole.id || idx + 1}-zHeight`}
                                     type="number"
-                                    value={pole.zHeight || ""}
+                                    step="any"
+                                    inputMode="decimal"
+                                    value={pole.zHeight ?? ""}
                                     onChange={(e) =>
                                       poleForm.updatePole(
                                         pole.id || String(idx + 1),
@@ -3037,7 +3042,7 @@ export default function StructuralPage() {
                                     }`}
                                   />
                                   <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                                    mm
+                                    m
                                   </span>
                                 </div>
                                 {formatInlineError(poleErr.zHeight) && (
@@ -3339,7 +3344,7 @@ export default function StructuralPage() {
                                   id={`do-${obj.idDo || obj.id || idx + 1}-frontArea`}
                                   type="number"
                                   step="any"
-                                  value={obj.frontArea || ""}
+                                  value={obj.frontArea ?? ""}
                                   onChange={(e) =>
                                     doForm.updateDo(
                                       obj.idDo || String(idx + 1),
@@ -3382,7 +3387,7 @@ export default function StructuralPage() {
                                     id={`do-${obj.idDo || obj.id || idx + 1}-sideArea`}
                                     type="number"
                                     step="any"
-                                    value={obj.sideArea || ""}
+                                    value={obj.sideArea ?? ""}
                                     onChange={(e) =>
                                       doForm.updateDo(
                                         obj.idDo || String(idx + 1),
@@ -3425,7 +3430,7 @@ export default function StructuralPage() {
                                   id={`do-${obj.idDo || obj.id || idx + 1}-weight`}
                                   type="number"
                                   step="any"
-                                  value={obj.weight || ""}
+                                  value={obj.weight ?? ""}
                                   onChange={(e) =>
                                     doForm.updateDo(
                                       obj.idDo || String(idx + 1),
@@ -3466,7 +3471,9 @@ export default function StructuralPage() {
                                 <input
                                   id={`do-${obj.idDo || obj.id || idx + 1}-zHeight`}
                                   type="number"
-                                  value={obj.zHeight || ""}
+                                  step="any"
+                                  inputMode="decimal"
+                                  value={obj.zHeight ?? ""}
                                   onChange={(e) =>
                                     doForm.updateDo(
                                       obj.idDo || String(idx + 1),
@@ -3482,7 +3489,7 @@ export default function StructuralPage() {
                                   }`}
                                 />
                                 <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                                  mm
+                                  m
                                 </span>
                               </div>
                               {doErr.zHeight && (
@@ -3584,7 +3591,7 @@ export default function StructuralPage() {
                                   <input
                                     id={`do-${obj.idDo || obj.id || idx + 1}-fixAngle`}
                                     type="number"
-                                    value={obj.fixAngle || "0"}
+                                    value={obj.fixAngle ?? ""}
                                     onChange={(e) =>
                                       doForm.updateDo(
                                         obj.idDo || String(idx + 1),
@@ -3826,7 +3833,7 @@ export default function StructuralPage() {
                                   id={`ohw-${wire.idOhw || wire.id || idx + 1}-weight`}
                                   type="number"
                                   step="any"
-                                  value={wire.weight || ""}
+                                  value={wire.weight ?? ""}
                                   onChange={(e) =>
                                     ohwForm.updateOhw(
                                       wire.idOhw || String(idx + 1),
@@ -3873,7 +3880,7 @@ export default function StructuralPage() {
                                   id={`ohw-${wire.idOhw || wire.id || idx + 1}-diameter`}
                                   type="number"
                                   step="any"
-                                  value={wire.diameter || ""}
+                                  value={wire.diameter ?? ""}
                                   onChange={(e) =>
                                     ohwForm.updateOhw(
                                       wire.idOhw || String(idx + 1),
@@ -3920,7 +3927,8 @@ export default function StructuralPage() {
                                   id={`ohw-${wire.idOhw || wire.id || idx + 1}-zHeight`}
                                   type="number"
                                   step="any"
-                                  value={wire.zHeight || ""}
+                                  inputMode="decimal"
+                                  value={wire.zHeight ?? ""}
                                   onChange={(e) =>
                                     ohwForm.updateOhw(
                                       wire.idOhw || String(idx + 1),
@@ -3936,7 +3944,7 @@ export default function StructuralPage() {
                                   }`}
                                 />
                                 <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                                  mm
+                                  m
                                 </span>
                               </div>
                               {ohwErr.zHeight && (
@@ -3967,7 +3975,8 @@ export default function StructuralPage() {
                                   id={`ohw-${wire.idOhw || wire.id || idx + 1}-span`}
                                   type="number"
                                   step="any"
-                                  value={wire.span || ""}
+                                  inputMode="decimal"
+                                  value={wire.span ?? ""}
                                   onChange={(e) =>
                                     ohwForm.updateOhw(
                                       wire.idOhw || String(idx + 1),
@@ -3983,7 +3992,7 @@ export default function StructuralPage() {
                                   }`}
                                 />
                                 <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                                  mm
+                                  m
                                 </span>
                               </div>
                               {ohwErr.span && (
@@ -4014,7 +4023,7 @@ export default function StructuralPage() {
                                   id={`ohw-${wire.idOhw || wire.id || idx + 1}-saggingRatio`}
                                   type="number"
                                   step="any"
-                                  value={wire.saggingRatio || ""}
+                                  value={wire.saggingRatio ?? ""}
                                   onChange={(e) =>
                                     ohwForm.updateOhw(
                                       wire.idOhw || String(idx + 1),
@@ -4416,7 +4425,7 @@ export default function StructuralPage() {
                                   id={`arm-${arm.idArm || arm.id || armIdx + 1}-diameter`}
                                   type="number"
                                   step="any"
-                                  value={arm.diameter || ""}
+                                  value={arm.diameter ?? ""}
                                   onChange={(e) =>
                                     handleUpdateArmField(
                                       armIdx,
@@ -4456,7 +4465,7 @@ export default function StructuralPage() {
                                   id={`arm-${arm.idArm || arm.id || armIdx + 1}-thickness`}
                                   type="number"
                                   step="any"
-                                  value={arm.thickness || ""}
+                                  value={arm.thickness ?? ""}
                                   onChange={(e) =>
                                     handleUpdateArmField(
                                       armIdx,
@@ -4495,7 +4504,9 @@ export default function StructuralPage() {
                                 <input
                                   id={`arm-${arm.idArm || arm.id || armIdx + 1}-length`}
                                   type="number"
-                                  value={arm.length || ""}
+                                  step="any"
+                                  inputMode="decimal"
+                                  value={arm.length ?? ""}
                                   onChange={(e) =>
                                     handleUpdateArmField(
                                       armIdx,
@@ -4510,7 +4521,7 @@ export default function StructuralPage() {
                                   }`}
                                 />
                                 <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                                  mm
+                                  m
                                 </span>
                               </div>
                               {armErr.length && (
@@ -4534,7 +4545,9 @@ export default function StructuralPage() {
                                 <input
                                   id={`arm-${arm.idArm || arm.id || armIdx + 1}-expLength`}
                                   type="number"
-                                  value={arm.expLength || ""}
+                                  step="any"
+                                  inputMode="decimal"
+                                  value={arm.expLength ?? ""}
                                   onChange={(e) =>
                                     handleUpdateArmField(
                                       armIdx,
@@ -4549,7 +4562,7 @@ export default function StructuralPage() {
                                   }`}
                                 />
                                 <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                                  mm
+                                  m
                                 </span>
                               </div>
                               {armErr.expLength && (
@@ -4573,6 +4586,8 @@ export default function StructuralPage() {
                                 <input
                                   id={`arm-${arm.idArm || arm.id || armIdx + 1}-zHeight`}
                                   type="number"
+                                  step="any"
+                                  inputMode="decimal"
                                   value={arm.height ?? arm.zHeight ?? ""}
                                   onChange={(e) =>
                                     handleUpdateArmField(
@@ -4588,7 +4603,7 @@ export default function StructuralPage() {
                                   }`}
                                 />
                                 <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                                  mm
+                                  m
                                 </span>
                               </div>
                               {(armErr.zHeight || armErr.height) && (
@@ -4597,47 +4612,6 @@ export default function StructuralPage() {
                                 </p>
                               )}
                             </div>
-
-                            {/* Temporarily hidden: H-Distance (Arm)
-                            <div>
-                              <label
-                                className="block text-xs md:text-sm text-gray-700 mb-1.5 truncate"
-                                title="H-Distance"
-                              >
-                                H-Distance{" "}
-                                <span className="text-red-500 font-semibold">
-                                  *
-                                </span>
-                              </label>
-                              <div className="relative">
-                                <input
-                                  id={`arm-${arm.idArm || arm.id || armIdx + 1}-hDistance`}
-                                  type="number"
-                                  value={arm.hDistance || ""}
-                                  onChange={(e) =>
-                                    handleUpdateArmField(
-                                      armIdx,
-                                      "hDistance",
-                                      e.target.value,
-                                    )
-                                  }
-                                  className={`w-full h-10 pl-3 md:pl-4 pr-11 rounded-md border text-xs md:text-sm outline-none transition-all ${
-                                    armErr.hDistance
-                                      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
-                                      : "border-gray-300 bg-white text-slate-900 placeholder:text-gray-400 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
-                                  }`}
-                                />
-                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                                  mm
-                                </span>
-                              </div>
-                              {armErr.hDistance && (
-                                <p className="text-[10px] text-red-500 mt-1 truncate">
-                                  *{armErr.hDistance}
-                                </p>
-                              )}
-                            </div>
-                            */}
 
                             <div>
                               <label
@@ -4653,7 +4627,7 @@ export default function StructuralPage() {
                                 <input
                                   id={`arm-${arm.idArm || arm.id || armIdx + 1}-fixAngle`}
                                   type="number"
-                                  value={arm.fixAngle || "0"}
+                                  value={arm.fixAngle ?? ""}
                                   onChange={(e) =>
                                     handleUpdateArmField(
                                       armIdx,
@@ -4976,7 +4950,7 @@ export default function StructuralPage() {
                                               id={`arm-${aoCompoundId}-frontArea`}
                                               type="number"
                                               step="any"
-                                              value={ao.frontArea || ""}
+                                              value={ao.frontArea ?? ""}
                                               onChange={(e) =>
                                                 handleUpdateArmObjectField(
                                                   armIdx,
@@ -5019,7 +4993,7 @@ export default function StructuralPage() {
                                                 id={`arm-${aoCompoundId}-sideArea`}
                                                 type="number"
                                                 step="any"
-                                                value={ao.sideArea || ""}
+                                                value={ao.sideArea ?? ""}
                                                 onChange={(e) =>
                                                   handleUpdateArmObjectField(
                                                     armIdx,
@@ -5061,7 +5035,7 @@ export default function StructuralPage() {
                                               id={`arm-${aoCompoundId}-weight`}
                                               type="number"
                                               step="any"
-                                              value={ao.weight || ""}
+                                              value={ao.weight ?? ""}
                                               onChange={(e) =>
                                                 handleUpdateArmObjectField(
                                                   armIdx,
@@ -5101,7 +5075,9 @@ export default function StructuralPage() {
                                             <input
                                               id={`arm-${aoCompoundId}-hDistance`}
                                               type="number"
-                                              value={ao.hDistance || ""}
+                                              step="any"
+                                              inputMode="decimal"
+                                              value={ao.hDistance ?? ""}
                                               onChange={(e) =>
                                                 handleUpdateArmObjectField(
                                                   armIdx,
@@ -5117,7 +5093,7 @@ export default function StructuralPage() {
                                               }`}
                                             />
                                             <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                                              mm
+                                              m
                                             </span>
                                           </div>
                                           {aoErr.hDistance && (

@@ -70,6 +70,123 @@ const formatAllowableStress = (val, fallback = "") => {
 };
 
 /**
+ * Simbol perkalian × ukuran proporsional & tepat di tengah vertikal terhadap angka (φ 175 × t 4.5),
+ * konsisten di dalam flex (.page1-title / items-baseline), inline text, semua OS, dan Print PDF.
+ */
+const ReportTimesSign = ({ className = "mx-[4px]" }) => (
+  <span
+    className={`inline-block align-baseline shrink-0 ${className}`}
+    role="img"
+    aria-label="×"
+  >
+    <svg
+      viewBox="0 0 12 12"
+      className="inline-block align-baseline"
+      style={{ width: "0.74em", height: "0.74em" }}
+      aria-hidden="true"
+    >
+      <line
+        x1="1.3"
+        y1="1.3"
+        x2="10.7"
+        y2="10.7"
+        stroke="currentColor"
+        strokeWidth="0.85"
+        strokeLinecap="butt"
+      />
+      <line
+        x1="10.7"
+        y1="1.3"
+        x2="1.3"
+        y2="10.7"
+        stroke="currentColor"
+        strokeWidth="0.85"
+        strokeLinecap="butt"
+      />
+    </svg>
+  </span>
+);
+
+const estimateSvgTextEm = (str = "") =>
+  Array.from(String(str)).reduce((acc, ch) => {
+    if (ch === "φ") return acc + 0.92;
+    if (ch === " ") return acc + 0.26;
+    if (ch === ".") return acc + 0.28;
+    if (ch === "t") return acc + 0.36;
+    if (/[0-9]/.test(ch)) return acc + 0.54;
+    return acc + 0.55;
+  }, 0);
+
+/**
+ * Callout spesifikasi pipa (`φ{dia} × t {thk}`) di dalam diagram SVG Opening
+ * menggunakan simbol × vektor identik dengan `ReportTimesSign`.
+ */
+const SvgPipeSpecCallout = ({
+  x,
+  y,
+  fontSize,
+  poleDia,
+  poleThk,
+  anchor = "start",
+  spaceAfterPhi = false,
+}) => {
+  const leftText = `${spaceAfterPhi ? "φ " : "φ"}${poleDia}`;
+  const rightText = `t ${poleThk}`;
+  const halfCross = fontSize * 0.29;
+  const sideGap = fontSize * 0.25;
+  const crossHalfSpan = halfCross + sideGap;
+  const strokeWidth = Number((fontSize * 0.0524).toFixed(2));
+
+  const leftW = estimateSvgTextEm(leftText) * fontSize;
+  const rightW = estimateSvgTextEm(rightText) * fontSize;
+  const totalW = leftW + crossHalfSpan * 2 + rightW;
+
+  const crossX =
+    anchor === "middle"
+      ? x - totalW / 2 + leftW + crossHalfSpan
+      : x + leftW + crossHalfSpan;
+
+  return (
+    <g>
+      <text
+        x={crossX - crossHalfSpan}
+        y={y}
+        textAnchor="end"
+        dominantBaseline="central"
+      >
+        {leftText}
+      </text>
+      <line
+        x1={crossX - halfCross}
+        y1={y - halfCross}
+        x2={crossX + halfCross}
+        y2={y + halfCross}
+        stroke="#000"
+        strokeWidth={strokeWidth}
+        strokeLinecap="butt"
+      />
+      <line
+        x1={crossX + halfCross}
+        y1={y - halfCross}
+        x2={crossX - halfCross}
+        y2={y + halfCross}
+        stroke="#000"
+        strokeWidth={strokeWidth}
+        strokeLinecap="butt"
+      />
+      <text
+        x={crossX + crossHalfSpan}
+        y={y}
+        textAnchor="start"
+        dominantBaseline="central"
+      >
+        {rightText}
+      </text>
+    </g>
+  );
+};
+
+/**
  * Normalisasi `officialReport.openingParts` (array atau single object) menjadi array opening parts.
  */
 const normalizeOpeningParts = (officialReport = null) => {
@@ -182,7 +299,10 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
         <div className="page-a4">
           <div className="page-header">
             <span>No. {formatReportDash(cover?.calculationNumber ?? "")}</span>
-            <span className="ml-[16px]">P{"\u2212"}{pageNumber}</span>
+            <span className="ml-[16px]">
+              P{"\u2212"}
+              {pageNumber}
+            </span>
           </div>
           <div className="page1-content">
             <section className="pt-[8px]">
@@ -214,8 +334,8 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
                   />
                   <g
                     fill="#000"
-                    fontSize="23"
-                    fontFamily='"Times New Roman", "IPAex Mincho", serif'
+                    fontSize="20.8"
+                    fontFamily='"ReportTimesNumbers", "IPAex Mincho", serif'
                   >
                     {/* Dimensi atas: c, d, e */}
                     <text x="317" y="-2" textAnchor="middle">
@@ -229,15 +349,15 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
                     </text>
 
                     {/* Spesifikasi pipa kanan atas */}
-                    <text
-                      x="834"
-                      y="122"
-                      textAnchor="start"
-                      dominantBaseline="central"
-                    >
-                      φ {diagValues.poleDia} <tspan fontSize="26">×</tspan> t{" "}
-                      {diagValues.poleThk}
-                    </text>
+                    <SvgPipeSpecCallout
+                      x={834}
+                      y={122}
+                      fontSize={20.8}
+                      poleDia={diagValues.poleDia}
+                      poleThk={diagValues.poleThk}
+                      anchor="start"
+                      spaceAfterPhi={true}
+                    />
 
                     {/* Sumbu Y (atas & bawah) */}
                     <text
@@ -454,8 +574,7 @@ const createOpeningBoxDedicatedBlock = (opening = {}, index = 0) => {
                 <div className="ml-[38px] mt-[12px]">
                   <span className="jp tracking-[0.08em]">・曲げモーメント</span>
                   <span className="ml-[12px]">
-                    M =
-                    <span className="ml-[4px] mr-[4px]">{mDisplay}</span>
+                    M =<span className="ml-[4px] mr-[4px]">{mDisplay}</span>
                     N・m
                   </span>
                 </div>
@@ -544,7 +663,10 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
         <div className="page-a4">
           <div className="page-header">
             <span>No. {formatReportDash(cover?.calculationNumber ?? "")}</span>
-            <span className="ml-[16px]">P{"\u2212"}{pageNumber}</span>
+            <span className="ml-[16px]">
+              P{"\u2212"}
+              {pageNumber}
+            </span>
           </div>
           <div className="page1-content">
             <section className="pt-[8px]">
@@ -576,19 +698,18 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
                   />
                   <g
                     fill="#000"
-                    fontSize="23"
-                    fontFamily='"Times New Roman", "IPAex Mincho", serif'
+                    fontSize="19.85"
+                    fontFamily='"ReportTimesNumbers", "IPAex Mincho", serif'
                   >
                     {/* Spesifikasi pipa kanan atas */}
-                    <text
-                      x="604"
-                      y="3"
-                      textAnchor="start"
-                      dominantBaseline="central"
-                    >
-                      φ{diagValues.poleDia} <tspan fontSize="23">×</tspan> t{" "}
-                      {diagValues.poleThk}
-                    </text>
+                    <SvgPipeSpecCallout
+                      x={604}
+                      y={3}
+                      fontSize={19.85}
+                      poleDia={diagValues.poleDia}
+                      poleThk={diagValues.poleThk}
+                      anchor="start"
+                    />
 
                     {/* Sumbu Y (atas & bawah) */}
                     <text
@@ -805,8 +926,375 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
                 <div className="ml-[38px] mt-[12px]">
                   <span className="jp tracking-[0.08em]">・曲げモーメント</span>
                   <span className="ml-[12px]">
-                    M =
-                    <span className="ml-[4px] mr-[4px]">{mDisplay}</span>
+                    M =<span className="ml-[4px] mr-[4px]">{mDisplay}</span>
+                    N・m
+                  </span>
+                </div>
+
+                <div className="ml-[38px] mt-[10px]">
+                  <div className="jp tracking-[0.08em]">・強度判定</div>
+                  <div className="ml-[28px] mt-[2px] inline-block border-b border-black pb-[3px] pr-[24px]">
+                    <span className="tracking-[0.08em]">cσb&apos; =</span>
+                    <span className="ml-[4px]">M/{governingModulusName} =</span>
+                    <span className="ml-[4px] mr-[4px]">{opStressDisplay}</span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="mx-[8px]">{comparisonOp}</span>
+                    <span className="mr-[4px]">{opAllowDisplay}</span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="ml-[2px]">
+                      {opStatusText ? `・・・${opStatusText}` : "・・・"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    ),
+  };
+};
+
+/**
+ * Dedicated 1-page block: ○開口部断面での検討 (Smart Type Opening — selalu 1 halaman A4 tersendiri)
+ */
+const createOpeningSmartDedicatedBlock = (opening = {}, index = 0) => {
+  const {
+    sp,
+    geom,
+    pickNum,
+    governingModulusName,
+    mDisplay,
+    opStressDisplay,
+    opAllowDisplay,
+    opStatusText,
+    comparisonOp,
+    engineeringNote,
+  } = extractCommonOpeningFields(opening, "Zy1");
+
+  const ixDisplay = pickNum(
+    sp.momentOfInertiaXCm4 ?? sp.combinedIxCm4,
+    toFixed2,
+  );
+  const iyDisplay = pickNum(
+    sp.momentOfInertiaYCm4 ?? sp.combinedIyCm4,
+    toFixed2,
+  );
+  const zxDisplay = pickNum(
+    sp.sectionModulusZxCm3 ?? sp.sectionModulusXCm3,
+    toFixed2,
+  );
+  const zy1Display = pickNum(
+    sp.sectionModulusZy1Cm3 ?? sp.sectionModulusY1Cm3,
+    toFixed2,
+  );
+  const zy2Display = pickNum(
+    sp.sectionModulusZy2Cm3 ?? sp.sectionModulusY2Cm3,
+    toFixed2,
+  );
+
+  const rawY1 =
+    sp.outerDistanceY1Mm ??
+    (geom.distanceToFlatBarEdgeMm != null
+      ? Math.abs(Number(geom.distanceToFlatBarEdgeMm))
+      : null);
+  const rawY2 =
+    sp.outerDistanceY2Mm ??
+    (geom.distanceToPoleEdgeMm != null
+      ? Math.abs(Number(geom.distanceToPoleEdgeMm))
+      : null);
+  const rawXRadius = sp.outerDistanceXMm ?? geom.outerRadiusMm;
+
+  const diagValues = {
+    y1: formatRawVal(rawY1),
+    y2: formatRawVal(rawY2),
+    xRadius: formatRawVal(rawXRadius),
+    flatBarLength: formatRawVal(opening?.flatBarLengthMm),
+    flatBarThickness: formatRawVal(opening?.flatBarThicknessMm),
+    flatBarDistance: formatRawVal(opening?.flatBarDistanceMm),
+    openingWidth: formatRawVal(opening?.openingWidthMm),
+    poleDia: formatRawVal(opening?.poleDiameterMm),
+    poleThk: formatRawVal(opening?.poleThicknessMm),
+    material: opening?.materialName || "",
+  };
+
+  return {
+    id: `opening-smart-page-${index}`,
+    dedicatedPage: true,
+    renderPage: ({ pageNumber, cover }) => (
+      <div className="page-preview">
+        <div className="page-a4">
+          <div className="page-header">
+            <span>No. {formatReportDash(cover?.calculationNumber ?? "")}</span>
+            <span className="ml-[16px]">
+              P{"\u2212"}
+              {pageNumber}
+            </span>
+          </div>
+          <div className="page1-content">
+            <section className="pt-[8px]">
+              <h2 className="page1-title">
+                <span className="jp tracking-[0.08em]">
+                  ○開口部断面での検討
+                </span>
+              </h2>
+
+              {/* 1). 仕様図 */}
+              <div className="flex justify-start ml-[22px] mt-[8px]">
+                <span className="page1-number">1).</span>
+                <span className="page1-text tracking-[0.1em] jp">仕様図</span>
+              </div>
+
+              <div className="mt-[18px] flex justify-center">
+                <svg
+                  viewBox="-50 -45 1090 725"
+                  className="w-[164mm] max-w-full h-auto block"
+                  role="img"
+                  aria-label="SMART開口部仕様図"
+                >
+                  <image
+                    href="/images/opening-smart-report.png"
+                    x="0"
+                    y="0"
+                    width="1000"
+                    height="664"
+                  />
+                  <g
+                    fill="#000"
+                    fontSize="21.1"
+                    fontFamily='"ReportTimesNumbers", "IPAex Mincho", serif'
+                  >
+                    {/* Dimensi atas kiri (Y1: centroid ke ujung kiri flat bar) */}
+                    <text
+                      x="391"
+                      y="-9"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {diagValues.y1}
+                    </text>
+
+                    {/* Dimensi atas kanan (Y2: centroid ke tepi kanan pipa) */}
+                    <text
+                      x="683"
+                      y="-9"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {diagValues.y2}
+                    </text>
+
+                    {/* Panjang flat bar (atas kiri bagian dalam) */}
+                    <text
+                      x="307"
+                      y="53"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {diagValues.flatBarLength}
+                    </text>
+
+                    {/* Spesifikasi pipa & material (callout kanan atas) */}
+                    <SvgPipeSpecCallout
+                      x={915}
+                      y={22}
+                      fontSize={21.1}
+                      poleDia={diagValues.poleDia}
+                      poleThk={diagValues.poleThk}
+                      anchor="middle"
+                    />
+                    {diagValues.material && (
+                      <text
+                        x="915"
+                        y="54"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        {diagValues.material}
+                      </text>
+                    )}
+
+                    {/* Sumbu Y & X */}
+                    <text
+                      x="540"
+                      y="108"
+                      textAnchor="end"
+                      dominantBaseline="central"
+                    >
+                      Y
+                    </text>
+                    <text
+                      x="844"
+                      y="354"
+                      textAnchor="start"
+                      dominantBaseline="central"
+                    >
+                      X
+                    </text>
+
+                    {/* Dimensi vertikal kiri paling luar: jarak antar flat bar */}
+                    <text
+                      x="-14"
+                      y="383"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      transform="rotate(-90 -14 378)"
+                    >
+                      {diagValues.flatBarDistance}
+                    </text>
+
+                    {/* Dimensi vertikal kiri dalam: lebar bukaan */}
+                    <text
+                      x="98"
+                      y="383"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      transform="rotate(-90 98 378)"
+                    >
+                      {diagValues.openingWidth}
+                    </text>
+
+                    {/* Tebal flat bar atas & bawah */}
+                    <text
+                      x="98"
+                      y="173"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      transform="rotate(-90 98 168)"
+                    >
+                      {diagValues.flatBarThickness}
+                    </text>
+                    <text
+                      x="98"
+                      y="593"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      transform="rotate(-90 98 588)"
+                    >
+                      {diagValues.flatBarThickness}
+                    </text>
+
+                    {/* Dimensi vertikal kanan atas & bawah: radius luar pipa */}
+                    <text
+                      x="958"
+                      y="264"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      transform="rotate(-90 958 259)"
+                    >
+                      {diagValues.xRadius}
+                    </text>
+                    <text
+                      x="958"
+                      y="505"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      transform="rotate(-90 958 500)"
+                    >
+                      {diagValues.xRadius}
+                    </text>
+                  </g>
+                </svg>
+              </div>
+
+              {/* 断面性能一覧 */}
+              <div className="w-fit mx-auto mt-[32px] flex flex-col gap-[10px]">
+                <div>
+                  <div className="jp tracking-[0.08em]">
+                    ・ X軸に関する断面二次モーメント
+                  </div>
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Ix
+                    </span>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span className="mr-[4px]">{ixDisplay}</span>
+                    <span>
+                      cm<sup>4</sup>
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="jp tracking-[0.08em]">
+                    ・ Y軸に関する断面二次モーメント
+                  </div>
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Iy
+                    </span>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span className="mr-[4px]">{iyDisplay}</span>
+                    <span>
+                      cm<sup>4</sup>
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="jp tracking-[0.08em]">
+                    ・ X軸に関する断面係数
+                  </div>
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Zx
+                    </span>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span className="mr-[4px]">{zxDisplay}</span>
+                    <span>
+                      cm<sup>3</sup>
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="jp tracking-[0.08em]">
+                    ・ Y軸に関する断面係数
+                  </div>
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Zy1
+                    </span>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span className="mr-[4px]">{zy1Display}</span>
+                    <span>
+                      cm<sup>3</sup>
+                    </span>
+                  </div>
+                  <div className="ml-[36px] flex items-baseline">
+                    <span className="inline-block w-[26px] text-right shrink-0">
+                      Zy2
+                    </span>
+                    <span className="shrink-0 ml-[4px] mr-[4px]">=</span>
+                    <span className="mr-[4px]">{zy2Display}</span>
+                    <span>
+                      cm<sup>3</sup>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2). 断面算定 */}
+              <div className="mt-[22px] flex flex-col">
+                <div className="flex justify-start ml-[22px]">
+                  <span className="page1-number">2).</span>
+                  <span className="page1-text tracking-[0.1em] jp">
+                    断面算定
+                  </span>
+                </div>
+
+                <div className="ml-[48px] mt-[2px] jp tracking-[0.05em]">
+                  {engineeringNote}
+                </div>
+
+                <div className="ml-[38px] mt-[12px]">
+                  <span className="jp tracking-[0.08em]">・曲げモーメント</span>
+                  <span className="ml-[12px]">
+                    M =<span className="ml-[4px] mr-[4px]">{mDisplay}</span>
                     N・m
                   </span>
                 </div>
@@ -841,20 +1329,20 @@ const createOpeningRTypeDedicatedBlock = (opening = {}, index = 0) => {
 
 /**
  * Buat halaman dedicated untuk setiap item di `officialReport.openingParts`
- * sesuai tipe masing-masing (`r_type` / `r` -> R Type, `box` -> Box Type).
- * Tipe `smart` sementara di-skip karena template report opening Smart Type belum tersedia.
+ * sesuai tipe masing-masing (`r_type` / `r` -> R Type, `smart` -> Smart Type, `box` -> Box Type).
  */
 const createOpeningDedicatedBlocks = (officialReport = null) => {
   const parts = normalizeOpeningParts(officialReport);
-  return parts
-    .filter((part) => String(part?.openingType || "").toLowerCase() !== "smart")
-    .map((part, idx) => {
-      const type = String(part?.openingType || "").toLowerCase();
-      if (type === "r_type" || type === "r") {
-        return createOpeningRTypeDedicatedBlock(part, idx);
-      }
-      return createOpeningBoxDedicatedBlock(part, idx);
-    });
+  return parts.map((part, idx) => {
+    const type = String(part?.openingType || "").toLowerCase();
+    if (type === "r_type" || type === "r") {
+      return createOpeningRTypeDedicatedBlock(part, idx);
+    }
+    if (type === "smart") {
+      return createOpeningSmartDedicatedBlock(part, idx);
+    }
+    return createOpeningBoxDedicatedBlock(part, idx);
+  });
 };
 
 export const createBlocks = (
@@ -870,13 +1358,11 @@ export const createBlocks = (
   let sectionCounter = 0;
 
   // Deteksi lebih awal keberadaan OHW, Direct Object, dan Arm Object untuk dipakai di Page 1 (C: 風力係数) & section selanjutnya
+  // Ambil murni dari response officialReport BE (tanpa fallback input form FE)
   const rawOhwSource =
     (Array.isArray(officialReport?.geometry?.overheadWires) &&
     officialReport.geometry.overheadWires.length > 0
       ? officialReport.geometry.overheadWires
-      : null) ||
-    (Array.isArray(overheadWires) && overheadWires.length > 0
-      ? overheadWires
       : null) ||
     (Array.isArray(officialReport?.overheadWires) &&
     officialReport.overheadWires.length > 0
@@ -1139,15 +1625,10 @@ export const createBlocks = (
 
     const rawSpanM =
       w?.spanLengthM ?? w?.span_length_m ?? w?.spanM ?? w?.span_m;
-    let spanDisplay = "";
-    if (rawSpanM !== undefined && rawSpanM !== null && rawSpanM !== "") {
-      spanDisplay = toFixed1(rawSpanM);
-    } else if (w?.span !== undefined && w?.span !== null && w?.span !== "") {
-      const n = Number(w.span);
-      spanDisplay = Number.isNaN(n)
-        ? String(w.span)
-        : toFixed1(n > 10 ? n / 1000 : n);
-    }
+    const spanDisplay =
+      rawSpanM !== undefined && rawSpanM !== null && rawSpanM !== ""
+        ? toFixed1(rawSpanM)
+        : "";
 
     const rawDia = w?.diameterMm ?? w?.diameter_mm ?? w?.diameter;
     const diaDisplay =
@@ -1268,8 +1749,7 @@ export const createBlocks = (
           (sec) =>
             sec?.poleName &&
             sec.poleName === (r?.name || r?.poleName) &&
-            (diaVal <= 0 ||
-              Math.abs(Number(sec?.diameterMm) - diaVal) < 0.5),
+            (diaVal <= 0 || Math.abs(Number(sec?.diameterMm) - diaVal) < 0.5),
         )
       : null;
     const rawZ =
@@ -1307,10 +1787,8 @@ export const createBlocks = (
     })();
     const isTaperPole = !isArmSpec && resolvedPoleType === "taper";
 
-    const diaDisplay =
-      rawDia != null && rawDia !== "" ? toFixed1(rawDia) : "";
-    const thkDisplay =
-      rawThk != null && rawThk !== "" ? toFixed1(rawThk) : "";
+    const diaDisplay = rawDia != null && rawDia !== "" ? toFixed1(rawDia) : "";
+    const thkDisplay = rawThk != null && rawThk !== "" ? toFixed1(rawThk) : "";
 
     return (
       <div className="ml-[44px] flex flex-col">
@@ -1319,9 +1797,7 @@ export const createBlocks = (
           <span className="jp tracking-[0.1em]">{displayName}:</span>
           {isTaperPole && (
             <>
-              <span className="ml-[10px] tracking-[0.05em]">
-                t{thkDisplay}
-              </span>
+              <span className="ml-[10px] tracking-[0.05em]">t{thkDisplay}</span>
               <span className="ml-[8px] tracking-[0.05em]">
                 1/100
                 <span className="jp tracking-[0.08em]">テーパー柱</span>
@@ -1335,7 +1811,7 @@ export const createBlocks = (
           <span className="jp tracking-[0.08em]">検討部:</span>
           <span className="ml-[10px] jp">φ</span>
           <span className="tracking-[0.05em]">{diaDisplay}</span>
-          <span className="text-[10.5pt] px-[4px]">×</span>
+          <ReportTimesSign className="mx-[4px]" />
           <span className="tracking-[0.05em]">t{thkDisplay}</span>
           {materialDisplay && (
             <span className="ml-[10px] tracking-[0.05em]">
@@ -1431,9 +1907,7 @@ export const createBlocks = (
       blocks.push({
         id: `p1-4-arm-${idx}`,
         node: (
-          <section className="pt-[14px]">
-            {renderSpecRow(r, idx, true)}
-          </section>
+          <section className="pt-[14px]">{renderSpecRow(r, idx, true)}</section>
         ),
       });
     });
@@ -1558,16 +2032,9 @@ export const createBlocks = (
     const getOhwSpanDisplay = (w) => {
       const rawSpanM =
         w?.spanLengthM ?? w?.span_length_m ?? w?.spanM ?? w?.span_m;
-      if (rawSpanM !== undefined && rawSpanM !== null && rawSpanM !== "") {
-        return toFixed1(rawSpanM);
-      }
-      if (w?.span !== undefined && w?.span !== null && w?.span !== "") {
-        const n = Number(w.span);
-        return Number.isNaN(n)
-          ? String(w.span)
-          : toFixed1(n > 10 ? n / 1000 : n);
-      }
-      return "";
+      return rawSpanM !== undefined && rawSpanM !== null && rawSpanM !== ""
+        ? toFixed1(rawSpanM)
+        : "";
     };
 
     const getOhwSagDisplay = (w) => {
@@ -1806,7 +2273,7 @@ export const createBlocks = (
               </span>
               <span className="page1-text ml-[14px] jp">φ</span>
               <span className="page1-text">{armDia}</span>
-              <span className="page1-text px-[2px] text-[10.5pt]">×</span>
+              <ReportTimesSign className="mx-[4px]" />
               <span className="page1-text">t{armThk}</span>
               <span className="page1-text ml-[20px]">{armMaterial}</span>
               <span className="page1-text ml-[20px]">
@@ -2210,7 +2677,7 @@ export const createBlocks = (
                   <span className="page1-text">
                     {formatRawVal(s.diameterMm)}
                   </span>
-                  <span className="page1-text px-[2px] text-[10.5pt]">×</span>
+                  <ReportTimesSign className="mx-[4px]" />
                   <span className="page1-text">
                     t{formatRawVal(s.thicknessMm)}
                   </span>
@@ -2230,7 +2697,7 @@ export const createBlocks = (
                   <span className="page1-text">
                     {formatRawVal(s.diameterMm)}
                   </span>
-                  <span className="page1-text px-[2px] text-[10.5pt]">×</span>
+                  <ReportTimesSign className="mx-[4px]" />
                   <span className="page1-text">
                     t{formatRawVal(s.thicknessMm)}
                   </span>
@@ -2573,7 +3040,9 @@ export const createBlocks = (
                 <div className="flex justify-start ml-[44px]">
                   <span className="mr-[4px] tracking-[0.1em]">cσb =</span>
                   <span className="mr-[4px]">
-                    {hasCombinedMoment ? `Mmax${suffix}/Z =` : `Mp${suffix}/Z =`}
+                    {hasCombinedMoment
+                      ? `Mmax${suffix}/Z =`
+                      : `Mp${suffix}/Z =`}
                   </span>
                   <span>
                     {calcStress} N/mm<sup>2</sup>
@@ -2691,15 +3160,13 @@ export const createBlocks = (
         <section className="pt-[40px]">
           <h2 className="page1-title">
             <span className="page1-number">{3 + sectionCounter++}.</span>
-            <span className="page1-text tracking-[0.1em] jp">
-              支持柱の検討
-            </span>
+            <span className="page1-text tracking-[0.1em] jp">支持柱の検討</span>
             <span className="page1-text ml-[18px] tracking-[0.08em] jp">
               検討部:
             </span>
             <span className="page1-text ml-[14px] jp">φ</span>
             <span className="page1-text">{formatRawVal(r?.lowerDiameter)}</span>
-            <span className="page1-text px-[2px] text-[10.5pt]">×</span>
+            <ReportTimesSign className="mx-[4px]" />
             <span className="page1-text">
               t{formatRawVal(r?.lowerThickness)}
             </span>

@@ -376,7 +376,7 @@ export function ReportView() {
                   storedTaper?.height ||
                   storedCond?.height ||
                   (rawPolesList?.[0]?.zHeight
-                    ? Number(rawPolesList[0].zHeight) / 1000
+                    ? Number(rawPolesList[0].zHeight)
                     : null);
                 const dynamicId = await resolveStandardHeightId({
                   poleType: poleStandardType,

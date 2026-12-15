@@ -1,4 +1,81 @@
 import { FieldErrorHint } from "../../../../../shared/components/FieldErrorHint";
+import { useIsMobileDiagramViewport } from "../../../../../shared/hooks/useMediaQuery";
+import { MobileSpecFormLayout } from "../common/MobileSpecFormLayout";
+
+const FOUR_RIB_DIAGRAM_VIEWS = [
+  {
+    id: "top-view",
+    label: "Top View",
+    imageSrc: "/images/4Rib-TopView (22).svg",
+    imageAlt: "4 Rib Baseplate Top View",
+    aspectRatio: "1027 / 882",
+    maxWidthClass: "max-w-[340px]",
+    pins: [
+      { code: "A", fieldKey: "bpWidthEW", label: "Baseplate Width", unit: "mm", x: 50, y: 11.5 },
+      { code: "B", fieldKey: "anchorPitchEW", label: "Anchor Pitch", unit: "mm", x: 49, y: 34.5 },
+      { code: "C", fieldKey: "anchorDia", label: "Anchor Bolt Diameter", unit: "mm", x: 17, y: 77 },
+    ],
+  },
+  {
+    id: "side-view",
+    label: "Side View",
+    imageSrc: "/images/4Rib-SideView (3).svg",
+    imageAlt: "4 Rib Baseplate Side View",
+    aspectRatio: "1227 / 534",
+    maxWidthClass: "max-w-[400px]",
+    pins: [
+      { code: "D", fieldKey: "bpThickness", label: "Baseplate Thickness", unit: "mm", x: 13, y: 90 },
+      { code: "E", fieldKey: "ribHeight", label: "Rib Plate Height", unit: "mm", x: 20, y: 58 },
+      { code: "F", fieldKey: "weldLeg", label: "Welding Length", unit: "mm", x: 87, y: 16 },
+      { code: "G", fieldKey: "ribScallop", label: "Rib Plate Scallop", unit: "mm", x: 91, y: 42 },
+    ],
+  },
+  {
+    id: "rib-detail",
+    label: "Rib Details",
+    imageSrc: "/images/4Rib-SideView (6).svg",
+    imageAlt: "4 Rib Baseplate Rib Plate Details",
+    aspectRatio: "264 / 534",
+    maxWidthClass: "max-w-[180px]",
+    pins: [
+      { code: "H", fieldKey: "ribLength", label: "Rib Plate Length", unit: "mm", x: 29, y: 11 },
+      { code: "I", fieldKey: "ribThickness", label: "Rib Plate Thickness", unit: "mm", x: 92, y: 34 },
+    ],
+  },
+];
+
+const FOUR_RIB_MOBILE_SECTIONS = [
+  {
+    id: "top-view",
+    title: "Top View Dimensions",
+    diagramViewId: "top-view",
+    fields: [
+      { id: "bpWidthEW", code: "A", label: "Baseplate Width", unit: "mm" },
+      { id: "anchorPitchEW", code: "B", label: "Anchor Pitch", unit: "mm" },
+      { id: "anchorDia", code: "C", label: "Anchor Bolt Diameter", unit: "mm" },
+    ],
+  },
+  {
+    id: "side-view",
+    title: "Side View Dimensions",
+    diagramViewId: "side-view",
+    fields: [
+      { id: "bpThickness", code: "D", label: "Baseplate Thickness", unit: "mm" },
+      { id: "ribHeight", code: "E", label: "Rib Plate Height", unit: "mm" },
+      { id: "weldLeg", code: "F", label: "Welding Length", unit: "mm" },
+      { id: "ribScallop", code: "G", label: "Rib Plate Scallop", unit: "mm" },
+    ],
+  },
+  {
+    id: "rib-detail",
+    title: "Rib Plate Details",
+    diagramViewId: "rib-detail",
+    fields: [
+      { id: "ribLength", code: "H", label: "Rib Plate Length", unit: "mm" },
+      { id: "ribThickness", code: "I", label: "Rib Plate Thickness", unit: "mm" },
+    ],
+  },
+];
 
 /**
  * HELPER FUNCTIONS
@@ -22,6 +99,22 @@ export function FourRibTypeForm({
   errors,
   readOnly = false,
 }) {
+  const isMobile = useIsMobileDiagramViewport();
+
+  if (isMobile) {
+    return (
+      <MobileSpecFormLayout
+        diagramTitle="4 Rib Baseplate — Reference Diagram"
+        diagramViews={FOUR_RIB_DIAGRAM_VIEWS}
+        sections={FOUR_RIB_MOBILE_SECTIONS}
+        values={fourRibType}
+        errors={errors}
+        onUpdate={onUpdate}
+        readOnly={readOnly}
+      />
+    );
+  }
+
   // Helper to bind input change
   const handleChange = (field) => (e) => {
     if (readOnly) return;

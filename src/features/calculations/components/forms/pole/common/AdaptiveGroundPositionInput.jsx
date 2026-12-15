@@ -85,7 +85,7 @@ export function AdaptiveGroundPositionInput({
     if (!isUpperGL) return 0;
     return Math.min(
       32,
-      Math.max(14, Math.round(12 + Math.min(20, absVal / 25))),
+      Math.max(14, Math.round(12 + Math.min(20, absVal * 40))),
     );
   }, [isUpperGL, absVal]);
 
@@ -94,7 +94,7 @@ export function AdaptiveGroundPositionInput({
     if (!isUnderGL) return 0;
     return Math.min(
       26,
-      Math.max(14, Math.round(12 + Math.min(14, absVal / 25))),
+      Math.max(14, Math.round(12 + Math.min(14, absVal * 40))),
     );
   }, [isUnderGL, absVal]);
 
@@ -145,6 +145,8 @@ export function AdaptiveGroundPositionInput({
           <div className="relative">
             <input
               type="number"
+              step="any"
+              inputMode="decimal"
               placeholder="0"
               value={localInput}
               onChange={handleInputChange}
@@ -161,7 +163,7 @@ export function AdaptiveGroundPositionInput({
               }`}
             />
             <span className="absolute right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-              mm
+              m
             </span>
           </div>
           {error && <p className="text-[10px] text-red-500 mt-1">*{error}</p>}
@@ -177,19 +179,19 @@ export function AdaptiveGroundPositionInput({
             {numValue === 0 && (
               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                On GL (0 mm)
+                On GL (0 m)
               </span>
             )}
             {numValue > 0 && (
               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-full shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-                Upper GL (+{numValue} mm)
+                Upper GL (+{numValue} m)
               </span>
             )}
             {numValue < 0 && (
               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-full shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
-                Under GL ({numValue} mm)
+                Under GL ({numValue} m)
               </span>
             )}
           </div>

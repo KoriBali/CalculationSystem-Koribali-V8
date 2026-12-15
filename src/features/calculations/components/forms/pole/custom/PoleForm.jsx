@@ -270,7 +270,9 @@ export function PoleForm({ pole, onUpdate, errors }) {
             id={`pole-${pole.id}-zHeight`}
             value={pole.zHeight}
             onChange={(e) => onUpdate({ zHeight: e.target.value })}
-            unit="mm"
+            unit="m"
+            step="any"
+            inputMode="decimal"
             hasError={errors.zHeight}
             className={`${inputStyle(errors.zHeight)} pl-3 2xl:pl-4 pr-7`}
           />

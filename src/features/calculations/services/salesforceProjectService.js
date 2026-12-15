@@ -600,7 +600,7 @@ export async function saveProjectCalculationToDb({
     const nominalH =
       taperPoleStandard?.height ||
       condition?.height ||
-      (poles?.[0]?.zHeight ? Number(poles[0].zHeight) / 1000 : null);
+      (poles?.[0]?.zHeight ? Number(poles[0].zHeight) : null);
 
     const dynamicallyResolvedId = await resolveStandardHeightId({
       poleType: poleStandardType,

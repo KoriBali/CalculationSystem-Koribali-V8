@@ -651,13 +651,7 @@ export const deserializeWorkingSession = (projectType, draftData) => {
           fixAngle: d.fixedAngleDeg != null ? String(d.fixedAngleDeg) : "",
           weight: d.massPerUnitKg != null ? String(d.massPerUnitKg) : "",
           zHeight:
-            d.elevationM != null
-              ? String(
-                  Number(d.elevationM) > 100
-                    ? d.elevationM
-                    : Number(d.elevationM) * 1000
-                )
-              : "",
+            d.elevationM != null ? String(Number(d.elevationM)) : "",
           nnC:
             d.baseWindCoefficient != null
               ? String(d.baseWindCoefficient)

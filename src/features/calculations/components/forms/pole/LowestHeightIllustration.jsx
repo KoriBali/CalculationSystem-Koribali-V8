@@ -76,17 +76,17 @@ export function LowestHeightIllustration({ installationType, lowestHeight, embed
         {numVal === 0 ? (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-xs">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            On GL (0 mm)
+            On GL (0 m)
           </span>
         ) : isUpperGL ? (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200 shadow-xs">
             <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-            Upper GL (+{absVal} mm)
+            Upper GL (+{absVal} m)
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 shadow-xs">
             <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
-            Under GL ({numVal} mm)
+            Under GL ({numVal} m)
           </span>
         )}
       </div>

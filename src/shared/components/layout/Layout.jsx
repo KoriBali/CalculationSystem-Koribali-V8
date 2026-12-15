@@ -83,6 +83,8 @@ export default function Layout() {
     open: false,
     title: "Calculation Notice",
     message: "",
+    actionLabel: null,
+    targetPath: null,
   });
 
   useEffect(() => {
@@ -219,31 +221,66 @@ export default function Layout() {
       },
     ];
 
+    const STEP_TARGETS = {
+      Structural: {
+        id: "structural",
+        label: "Go to Structural",
+        path: "/project-tools/structural",
+      },
+      Opening: {
+        id: "opening",
+        label: "Go to Opening",
+        path: "/project-tools/opening",
+      },
+      Baseplate: {
+        id: "baseplate",
+        label: "Go to Baseplate",
+        path: "/project-tools/baseplate",
+      },
+      Result: {
+        id: "result",
+        label: "Go to Result",
+        path: "/project-tools/result",
+      },
+    };
+
     const handleSelectStep = (step) => {
       if (step.id === rawStep) return;
       if (!step.enabled) {
         let message =
           'Please click "Calculate" first before proceeding to this tab.';
+        let targetKey = null;
         if (step.id === "opening") {
           message =
             'Please click "Calculate" on the Structural tab first before proceeding to Opening.';
+          targetKey = "Structural";
         } else if (step.id === "baseplate") {
           message =
             'Please click "Calculate" on the Structural tab first before proceeding to Baseplate.';
+          targetKey = "Structural";
         } else if (step.id === "result") {
           message =
             missingResultSteps.length === 1
               ? `Please click "Calculate" on the ${missingResultSteps[0]} tab first before viewing Result.`
               : `Please complete and calculate ${formatStepList(missingResultSteps)} first before viewing Result.`;
+          targetKey = missingResultSteps[0] || null;
         } else if (step.id === "report") {
           message = isResultEnabled
             ? 'Please click "Generate Report" on the Result tab first before viewing Report.'
             : `Please calculate ${formatStepList(missingResultSteps)}, then click "Generate Report" on the Result tab first.`;
+          targetKey = isResultEnabled ? "Result" : missingResultSteps[0] || null;
         }
+
+        const target = targetKey ? STEP_TARGETS[targetKey] : null;
+        // Only show "Go to <Step>" CTA when the incomplete step is a different page
+        const shouldOfferRedirect = Boolean(target && target.id !== rawStep);
+
         setLockedStepNotice({
           open: true,
           title: "Calculation Notice",
           message,
+          actionLabel: shouldOfferRedirect ? target.label : null,
+          targetPath: shouldOfferRedirect ? target.path : null,
         });
         return;
       }
@@ -652,6 +689,12 @@ export default function Layout() {
         }
         title={lockedStepNotice.title}
         message={lockedStepNotice.message}
+        actionLabel={lockedStepNotice.actionLabel}
+        onAction={
+          lockedStepNotice.targetPath
+            ? () => navigate(lockedStepNotice.targetPath)
+            : null
+        }
       />
 
       {/* Mobile sidebar — slide-in overlay */}

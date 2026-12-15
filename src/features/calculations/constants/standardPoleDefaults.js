@@ -8,9 +8,9 @@ export const STANDARD_BOX_TYPE = {
   boxHeight: "4.5", // Box Thickness = 4.5
   boxWidth: "150", // Box Width = 150
   boxDehaba: "15", // Box Dehaba = 15
-  opWidth: "130", // Cut Width = 130
-  opSurfaceHeight: "750", // Opening Center Height = 750
-  opLength: "600", // Opening Cut Length = 600
+  opWidth: "130", // Cut Width = 130 (mm)
+  opSurfaceHeight: "0.75", // Opening Center Height = 0.75 (m)
+  opLength: "600", // Opening Cut Length = 600 (mm)
   openingDirection: "",
 };
 

@@ -152,6 +152,8 @@ export function ArmForm({ arm, onUpdate, armError }) {
             <input
               id={`arm-${arm.idArm}-length`}
               type="number"
+              step="any"
+              inputMode="decimal"
               min={0}
               value={arm.length}
               onChange={(e) =>
@@ -163,7 +165,7 @@ export function ArmForm({ arm, onUpdate, armError }) {
               className={`${inputStyle(armError.length)} pl-3 2xl:pl-4 pr-7`}
             />
             <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-              mm
+              m
             </span>
           </div>
           <ErrorStyle show={armError.length} text={armError.length} />
@@ -178,6 +180,8 @@ export function ArmForm({ arm, onUpdate, armError }) {
             <input
               id={`arm-${arm.idArm}-expLength`}
               type="number"
+              step="any"
+              inputMode="decimal"
               min={0}
               value={arm.expLength}
               onChange={(e) =>
@@ -189,7 +193,7 @@ export function ArmForm({ arm, onUpdate, armError }) {
               className={`${inputStyle(armError.expLength)} pl-3 2xl:pl-4 pr-7`}
             />
             <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-              mm
+              m
             </span>
           </div>
           <ErrorStyle show={armError.expLength} text={armError.expLength} />
@@ -204,6 +208,8 @@ export function ArmForm({ arm, onUpdate, armError }) {
             <input
               id={`arm-${arm.idArm}-zHeight`}
               type="number"
+              step="any"
+              inputMode="decimal"
               min={0}
               value={arm.zHeight}
               onChange={(e) =>
@@ -215,36 +221,10 @@ export function ArmForm({ arm, onUpdate, armError }) {
               className={`${inputStyle(armError.zHeight)} pl-3 2xl:pl-4 pr-7`}
             />
             <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-              mm
+              m
             </span>
           </div>
           <ErrorStyle show={armError.zHeight} text={armError.zHeight} />
-        </div>
-
-        {/* H-Distance Arm Input */}
-        <div className="relative 2xl:flex-1 min-w-0 hp:w-full">
-          <label className="block text-sm text-gray-700 mb-2 hp:text-xs hp:mb-1">
-            H-Distance <span className="text-red-500 ml-1 font-semibold">*</span>
-          </label>
-          <div className="relative">
-            <input
-              id={`arm-${arm.idArm}-hDistance`}
-              type="number"
-              min={0}
-              value={arm.hDistance}
-              onChange={(e) =>
-                onUpdate({
-                  hDistance: e.target.value,
-                })
-              }
-              onWheel={(e) => e.target.blur()}
-              className={`${inputStyle(armError.hDistance)} pl-3 2xl:pl-4 pr-7`}
-            />
-            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-              mm
-            </span>
-          </div>
-          <ErrorStyle show={armError.hDistance} text={armError.hDistance} />
         </div>
 
         {/* Fix Angle Arm Input */}

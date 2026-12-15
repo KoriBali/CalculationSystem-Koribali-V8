@@ -117,11 +117,11 @@ export default function OpeningFormView() {
     ) {
       return null;
     }
-    const centerMm = Number(rawCenter);
+    const centerM = Number(rawCenter);
     const cutLenMm = Number(rawCutLen);
-    if (Number.isNaN(centerMm) || Number.isNaN(cutLenMm)) return null;
-    const evalMm = Number((centerMm - cutLenMm / 2).toFixed(2));
-    const evalM = Number((evalMm / 1000).toFixed(4));
+    if (Number.isNaN(centerM) || Number.isNaN(cutLenMm)) return null;
+    const evalM = Number((centerM - cutLenMm / 2000).toFixed(4));
+    const evalMm = Number((evalM * 1000).toFixed(2));
     return { mm: evalMm, m: evalM };
   })();
 
@@ -137,24 +137,25 @@ export default function OpeningFormView() {
           .map(Number)
           .filter((n) => !Number.isNaN(n));
         if (numericPos.length > 0) {
-          const minM = Math.min(...numericPos);
+          const minM = Number(Math.min(...numericPos).toFixed(4));
           const minMm = Number((minM * 1000).toFixed(2));
-          return { mm: minMm, m: Number(minM.toFixed(4)) };
+          return { mm: minMm, m: minM };
         }
       }
       const poleConfig = JSON.parse(
         sessionStorage.getItem(`${projectType}_poleConfig`) || "{}",
       );
-      const lowestMm =
+      const lowestM =
         poleConfig?.lowestHeight !== undefined &&
         poleConfig?.lowestHeight !== ""
           ? Number(poleConfig.lowestHeight)
           : 0;
-      if (!Number.isNaN(lowestMm)) {
-        return { mm: lowestMm, m: Number((lowestMm / 1000).toFixed(4)) };
+      if (!Number.isNaN(lowestM)) {
+        const roundedM = Number(lowestM.toFixed(4));
+        return { mm: Number((roundedM * 1000).toFixed(2)), m: roundedM };
       }
     } catch {
-      // Fallback to 0 mm when sessionStorage is unavailable
+      // Fallback to 0 m when sessionStorage is unavailable
     }
     return { mm: 0, m: 0 };
   })();
@@ -166,13 +167,13 @@ export default function OpeningFormView() {
     {
       value: "lowest_evaluated_height",
       label: "Lowest Height of Pole",
-      heightBadge: `${lowestEvaluatedHeightInfo.mm} mm`,
+      heightBadge: `${lowestEvaluatedHeightInfo.m} m`,
     },
     {
       value: "actual_opening_height",
       label: "Lowest Height of Opening",
       heightBadge: actualOpeningHeightInfo
-        ? `${actualOpeningHeightInfo.mm} mm`
+        ? `${actualOpeningHeightInfo.m} m`
         : "—",
     },
   ];
@@ -276,12 +277,14 @@ export default function OpeningFormView() {
   // Opens cover modal if this is the last step, otherwise navigates to next.
   const handleNextStep = () => {
     if (isProjectTools) {
-      if (!isReadOnly && !opening.isCalculated) {
-        setShowFinishBlockedModal(true);
-        return;
-      }
+      // Baseplate depends only on Structural (parallel to Opening), so allow
+      // moving to Baseplate freely — matching the unlocked Baseplate tab.
       if (hasBaseplate) {
         navigate("/project-tools/baseplate");
+        return;
+      }
+      if (!isReadOnly && !opening.isCalculated) {
+        setShowFinishBlockedModal(true);
         return;
       }
       navigate("/project-tools/result", {
@@ -606,8 +609,12 @@ export default function OpeningFormView() {
                         type="button"
                         onClick={handleNextStep}
                         disabled={opening.loading}
-                        aria-disabled={!opening.isCalculated}
+                        aria-disabled={
+                          !(isProjectTools && hasBaseplate) &&
+                          !opening.isCalculated
+                        }
                         title={
+                          !(isProjectTools && hasBaseplate) &&
                           !opening.isCalculated
                             ? 'Click "Calculate" first'
                             : actionButtonLabel
@@ -615,9 +622,13 @@ export default function OpeningFormView() {
                         className={`flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
                           rounded font-medium transition-colors text-xs md:text-sm
                           ${
-                            !opening.isCalculated || opening.loading
+                            opening.loading
                               ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
-                              : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
+                              : isProjectTools && hasBaseplate && !opening.isCalculated
+                                ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm cursor-pointer"
+                                : !opening.isCalculated
+                                  ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
+                                  : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
                           }`}
                       >
                         <span className="hp:hidden">{actionButtonLabel}</span>

@@ -1,18 +1,22 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import { AlertCircle } from "lucide-react";
+import { motion as Motion, AnimatePresence } from "framer-motion";
+import { AlertCircle, ArrowRight } from "lucide-react";
 
 /**
  * Notice modal shown when a user tries to navigate to the next calculation step
- * before completing the current page's calculation.
- * Matches ToastModal's Calculation Notice layout with a single OK button.
+ * before completing a required calculation.
+ * - Single "OK" button when the incomplete step is the current page.
+ * - "Cancel" + "Go to <Step> →" when `actionLabel` and `onAction` are provided
+ *   to take the user directly to the incomplete page.
  */
 export function CalculationRequiredModal({
   open,
   onClose,
   title = "Calculation Notice",
   message = 'Please click "Calculate Results" on this page first before proceeding to the next step.',
+  actionLabel = null,
+  onAction = null,
 }) {
   useEffect(() => {
     if (!open) return;
@@ -29,7 +33,7 @@ export function CalculationRequiredModal({
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[1000] flex items-center justify-center px-4">
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -37,7 +41,7 @@ export function CalculationRequiredModal({
             className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm cursor-pointer"
           />
 
-          <motion.div
+          <Motion.div
             role="dialog"
             aria-modal="true"
             initial={{ opacity: 0, scale: 0.9, y: 16 }}
@@ -62,17 +66,40 @@ export function CalculationRequiredModal({
               </div>
             </div>
 
-            {/* Footer Action — single OK button */}
-            <div className="mt-6 pt-3 border-t border-slate-100 flex items-center justify-end">
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-full sm:w-auto min-w-[96px] px-6 py-2.5 rounded text-xs sm:text-sm font-semibold transition-all shadow-xs active:scale-98 bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
-              >
-                OK
-              </button>
+            {/* Footer Action */}
+            <div className="mt-6 pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+              {actionLabel && onAction ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-4 py-2.5 rounded text-xs sm:text-sm font-medium transition-colors bg-[#eef2f6] hover:bg-[#e2e8f0] text-slate-700 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose?.();
+                      onAction();
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded text-xs sm:text-sm font-semibold transition-all shadow-xs active:scale-98 bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
+                  >
+                    <span>{actionLabel}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-full sm:w-auto min-w-[96px] px-6 py-2.5 rounded text-xs sm:text-sm font-semibold transition-all shadow-xs active:scale-98 bg-[#0d3b66] text-white hover:bg-[#0a2e50] cursor-pointer"
+                >
+                  OK
+                </button>
+              )}
             </div>
-          </motion.div>
+          </Motion.div>
         </div>
       )}
     </AnimatePresence>,

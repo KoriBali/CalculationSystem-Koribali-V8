@@ -1,4 +1,5 @@
 import { AdaptiveGroundPositionInput } from "../common/AdaptiveGroundPositionInput";
+import { mmToM } from "../../../../utils/requestPayloadMapper";
 
 const inputStyle = (hasError, disabled) =>
   `w-full pl-3 md:pl-4 pr-9 py-2 lg:py-2.5 rounded-lg hp:rounded-md text-xs md:text-sm outline-none transition-all border
@@ -61,7 +62,7 @@ export function PoleConfigForm({ poleConfig, onUpdate, errors, condition }) {
                       const val = e.target.value;
                       onUpdate({
                         embedmentLength: val,
-                        lowestHeight: val ? `-${val}` : "0",
+                        lowestHeight: val ? String(-mmToM(val)) : "0",
                         groundPosition: "embedment",
                       });
                     }}

@@ -14,13 +14,12 @@ const readSessionJson = (key, fallback = null) => {
   }
 };
 
-const computeEvaluationHeightM = (centerHeightMm, cutLengthMm) => {
-  const center = Number(centerHeightMm);
+const computeEvaluationHeightM = (centerHeightM, cutLengthMm) => {
+  const center = Number(centerHeightM);
   const cutLength = Number(cutLengthMm);
   if (Number.isNaN(center)) return 0;
   const effectiveCutLength = Number.isNaN(cutLength) ? 0 : cutLength;
-  const evalHeightMm = center - effectiveCutLength / 2;
-  return Number((evalHeightMm / 1000).toFixed(6));
+  return Number((center - effectiveCutLength / 2000).toFixed(6));
 };
 
 /**

@@ -1,5 +1,7 @@
 import { FieldErrorHint } from "../../../../../shared/components/FieldErrorHint";
 import { FormSelect } from "../../../../../shared/components/FormSelect";
+import { useIsMobileDiagramViewport } from "../../../../../shared/hooks/useMediaQuery";
+import { MobileSpecFormLayout } from "../common/MobileSpecFormLayout";
 
 const OPENING_DIRECTION_OPTIONS = [
   { value: "left", label: "Left" },
@@ -8,14 +10,46 @@ const OPENING_DIRECTION_OPTIONS = [
   { value: "back", label: "Back" },
 ];
 
+const BOX_DIAGRAM_VIEWS = [
+  {
+    id: "top-view",
+    label: "Top View",
+    imageSrc: "/images/box-op-top-view-v2 (13).svg",
+    imageAlt: "Box Type Opening Top View",
+    aspectRatio: "920 / 655",
+    maxWidthClass: "max-w-[360px]",
+    pins: [
+      { code: "A", fieldKey: "boxWidth", label: "Box Width", unit: "mm", x: 2, y: 54 },
+      { code: "B", fieldKey: "opWidth", label: "Cut Width", unit: "mm", x: 30, y: 55 },
+      { code: "C", fieldKey: "boxHeight", label: "Box Thickness", unit: "mm", x: 58, y: 15 },
+      { code: "D", fieldKey: "boxDehaba", label: "Box Dehaba", unit: "mm", x: 38, y: 94 },
+    ],
+  },
+  {
+    id: "side-view",
+    label: "Side View",
+    imageSrc: "/images/op-side-view-v2.svg",
+    imageAlt: "Box Type Opening Side View",
+    aspectRatio: "217 / 508",
+    maxWidthClass: "max-w-[165px]",
+    pins: [
+      { code: "E", fieldKey: "opLength", label: "Opening Cut Length", unit: "mm", x: 5, y: 52 },
+      { code: "F", fieldKey: "opSurfaceHeight", label: "Opening Center Height", unit: "m", x: 95, y: 74 },
+    ],
+  },
+];
+
 /**
  * HELPER COMPONENTS & FUNCTIONS
  */
-const inputStyle = (hasError) =>
+const inputStyle = (hasError, readOnly = false) =>
   `h-10 px-2 sm:px-3 xl:px-4 rounded-md outline-none transition-all text-xs md:text-sm border
-  ${hasError
-    ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
-    : "border-gray-300 bg-white text-slate-900 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+  ${
+    readOnly
+      ? "border-gray-200 bg-gray-50 text-gray-500 cursor-not-allowed"
+      : hasError
+        ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+        : "border-gray-300 bg-white text-slate-900 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
   }`;
 
 // Renders a red error message below an invalid field
@@ -37,6 +71,57 @@ export function BoxTypeForm({
   readOnly = false,
   extraContent = null,
 }) {
+  const isMobile = useIsMobileDiagramViewport();
+
+  if (isMobile) {
+    const mobileSections = [
+      {
+        id: "top-view",
+        title: "Top View Dimensions",
+        diagramViewId: "top-view",
+        fields: [
+          { id: "boxWidth", code: "A", label: "Box Width", unit: "mm" },
+          { id: "opWidth", code: "B", label: "Cut Width", unit: "mm" },
+          { id: "boxHeight", code: "C", label: "Box Thickness", unit: "mm" },
+          { id: "boxDehaba", code: "D", label: "Box Dehaba", unit: "mm" },
+        ],
+      },
+      {
+        id: "side-view",
+        title: "Side View Dimensions",
+        diagramViewId: "side-view",
+        fields: [
+          { id: "opLength", code: "E", label: "Opening Cut Length", unit: "mm" },
+          { id: "opSurfaceHeight", code: "F", label: "Opening Center Height", unit: "m" },
+          ...(isCalculationAndDrawing
+            ? [
+                {
+                  id: "openingDirection",
+                  label: "Opening Direction",
+                  type: "select",
+                  options: OPENING_DIRECTION_OPTIONS,
+                  placeholder: "Select",
+                },
+              ]
+            : []),
+        ],
+      },
+    ];
+
+    return (
+      <MobileSpecFormLayout
+        diagramTitle="Box Type — Reference Diagram"
+        diagramViews={BOX_DIAGRAM_VIEWS}
+        sections={mobileSections}
+        values={boxType}
+        errors={errors}
+        onUpdate={onUpdate}
+        readOnly={readOnly}
+        extraContent={extraContent}
+      />
+    );
+  }
+
   return (
     <div className="bg-white rounded border border-gray-200">
       {/* Wrapper TOP + BOTTOM jadi satu row di 2xl */}
@@ -69,11 +154,14 @@ export function BoxTypeForm({
                     type="number"
                     step="any"
                     min={0}
+                    disabled={readOnly}
                     value={boxType.boxHeight ?? ""}
-                    onChange={(e) => onUpdate({ boxHeight: e.target.value })}
+                    onChange={(e) =>
+                      !readOnly && onUpdate({ boxHeight: e.target.value })
+                    }
                     onWheel={(e) => e.target.blur()}
                     title={errors.boxHeight || undefined}
-                    className={`${inputStyle(errors.boxHeight)} pr-7 sm:pr-8 xl:pr-9 w-[96px] sm:w-[104px] md:w-[116px] xl:w-[128px] 2xl:w-[136px]`}
+                    className={`${inputStyle(errors.boxHeight, readOnly)} pr-7 sm:pr-8 xl:pr-9 w-[96px] sm:w-[104px] md:w-[116px] xl:w-[128px] 2xl:w-[136px]`}
                   />
                   <FieldErrorHint message={errors.boxHeight} />
                   <span className="absolute right-2 sm:right-2.5 xl:right-3 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -94,11 +182,14 @@ export function BoxTypeForm({
                     type="number"
                     step="any"
                     min={0}
+                    disabled={readOnly}
                     value={boxType.boxWidth ?? ""}
-                    onChange={(e) => onUpdate({ boxWidth: e.target.value })}
+                    onChange={(e) =>
+                      !readOnly && onUpdate({ boxWidth: e.target.value })
+                    }
                     onWheel={(e) => e.target.blur()}
                     title={errors.boxWidth || undefined}
-                    className={`${inputStyle(errors.boxWidth)} pr-7 sm:pr-8 xl:pr-9 w-[96px] sm:w-[104px] md:w-[116px] xl:w-[128px] 2xl:w-[136px]`}
+                    className={`${inputStyle(errors.boxWidth, readOnly)} pr-7 sm:pr-8 xl:pr-9 w-[96px] sm:w-[104px] md:w-[116px] xl:w-[128px] 2xl:w-[136px]`}
                   />
                   <FieldErrorHint message={errors.boxWidth} />
                   <span className="absolute right-2 sm:right-2.5 xl:right-3 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -119,11 +210,14 @@ export function BoxTypeForm({
                     type="number"
                     step="any"
                     min={0}
+                    disabled={readOnly}
                     value={boxType.opWidth ?? ""}
-                    onChange={(e) => onUpdate({ opWidth: e.target.value })}
+                    onChange={(e) =>
+                      !readOnly && onUpdate({ opWidth: e.target.value })
+                    }
                     onWheel={(e) => e.target.blur()}
                     title={errors.opWidth || undefined}
-                    className={`${inputStyle(errors.opWidth)} pr-7 sm:pr-8 xl:pr-9 w-[96px] sm:w-[104px] md:w-[116px] xl:w-[128px] 2xl:w-[136px]`}
+                    className={`${inputStyle(errors.opWidth, readOnly)} pr-7 sm:pr-8 xl:pr-9 w-[96px] sm:w-[104px] md:w-[116px] xl:w-[128px] 2xl:w-[136px]`}
                   />
                   <FieldErrorHint message={errors.opWidth} />
                   <span className="absolute right-2 sm:right-2.5 xl:right-3 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -144,11 +238,14 @@ export function BoxTypeForm({
                     type="number"
                     step="any"
                     min={0}
+                    disabled={readOnly}
                     value={boxType.boxDehaba ?? ""}
-                    onChange={(e) => onUpdate({ boxDehaba: e.target.value })}
+                    onChange={(e) =>
+                      !readOnly && onUpdate({ boxDehaba: e.target.value })
+                    }
                     onWheel={(e) => e.target.blur()}
                     title={errors.boxDehaba || undefined}
-                    className={`${inputStyle(errors.boxDehaba)} pr-7 sm:pr-8 xl:pr-9 w-[96px] sm:w-[104px] md:w-[116px] xl:w-[128px] 2xl:w-[136px]`}
+                    className={`${inputStyle(errors.boxDehaba, readOnly)} pr-7 sm:pr-8 xl:pr-9 w-[96px] sm:w-[104px] md:w-[116px] xl:w-[128px] 2xl:w-[136px]`}
                   />
                   <FieldErrorHint message={errors.boxDehaba} />
                   <span className="absolute right-2 sm:right-2.5 xl:right-3 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -178,11 +275,14 @@ export function BoxTypeForm({
                     type="number"
                     step="any"
                     min={0}
-                    value={boxType.opLength}
-                    onChange={(e) => onUpdate({ opLength: e.target.value })}
+                    disabled={readOnly}
+                    value={boxType.opLength ?? ""}
+                    onChange={(e) =>
+                      !readOnly && onUpdate({ opLength: e.target.value })
+                    }
                     onWheel={(e) => e.target.blur()}
                     title={errors.opLength || undefined}
-                    className={`${inputStyle(errors.opLength)} pr-6 sm:pr-9 xl:pr-9 w-full`}
+                    className={`${inputStyle(errors.opLength, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-full`}
                   />
                   <FieldErrorHint message={errors.opLength} />
                   <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -240,18 +340,20 @@ export function BoxTypeForm({
                   id="opSurfaceHeight"
                   type="number"
                   step="any"
+                  inputMode="decimal"
                   min={0}
-                  value={boxType.opSurfaceHeight}
+                  disabled={readOnly}
+                  value={boxType.opSurfaceHeight ?? ""}
                   onChange={(e) =>
-                    onUpdate({ opSurfaceHeight: e.target.value })
+                    !readOnly && onUpdate({ opSurfaceHeight: e.target.value })
                   }
                   onWheel={(e) => e.target.blur()}
                   title={errors.opSurfaceHeight || undefined}
-                  className={`${inputStyle(errors.opSurfaceHeight)} pr-6 sm:pr-9 xl:pr-9 w-[100px] sm:w-[120px] xl:w-[140px]`}
+                  className={`${inputStyle(errors.opSurfaceHeight, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-[100px] sm:w-[120px] xl:w-[140px]`}
                 />
                 <FieldErrorHint message={errors.opSurfaceHeight} />
                 <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                  mm
+                  m
                 </span>
               </div>
             </div>

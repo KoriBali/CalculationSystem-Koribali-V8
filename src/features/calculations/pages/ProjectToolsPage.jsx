@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { usePoleStandardData } from "../hooks/usePoleStandardData";
 import { getMasterPoleStandardHeightGeometry } from "../services/requestService";
+import { mmToM } from "../utils/requestPayloadMapper";
 import STANDARD_POLE_DATA from "../data/specStandardPole.json";
 import {
   DIAGRAM_IMAGE_MAP,
@@ -513,9 +514,53 @@ export default function ProjectToolsPage() {
           ...p,
           id: String(p.id || idx + 1),
           name: p.name ? String(p.name).replace(/−/g, "-") : `Pole-${idx + 1}`,
+          zHeight:
+            p.zHeight != null && p.zHeight !== ""
+              ? String(mmToM(p.zHeight))
+              : "",
         }));
-        let rawDirectObjects = entry.directObjects || [];
-        let arms = entry.arms || [];
+        let rawDirectObjects = (entry.directObjects || []).map((d) => ({
+          ...d,
+          zHeight:
+            d.zHeight != null && d.zHeight !== ""
+              ? String(mmToM(d.zHeight))
+              : "",
+        }));
+        let arms = (entry.arms || []).map((a) => {
+          const hM =
+            a.zHeight != null && a.zHeight !== ""
+              ? String(mmToM(a.zHeight))
+              : a.height != null && a.height !== ""
+                ? String(mmToM(a.height))
+                : "4.8";
+          const lenM =
+            a.length != null && a.length !== ""
+              ? String(mmToM(a.length))
+              : "0.18";
+          const expLenM =
+            a.expLength != null && a.expLength !== ""
+              ? String(mmToM(a.expLength))
+              : lenM;
+          return {
+            ...a,
+            length: lenM,
+            expLength: expLenM,
+            height: hM,
+            zHeight: hM,
+            installationHeightM: Number(hM),
+            armObjects: Array.isArray(a.armObjects)
+              ? a.armObjects.map((ao) => ({
+                  ...ao,
+                  hDistance:
+                    ao.hDistance != null && ao.hDistance !== ""
+                      ? String(mmToM(ao.hDistance))
+                      : ao.zHeight != null && ao.zHeight !== ""
+                        ? String(mmToM(ao.zHeight))
+                        : expLenM,
+                }))
+              : [],
+          };
+        });
         let beData = null;
 
         if (isUnderGL) {
@@ -586,7 +631,6 @@ export default function ProjectToolsPage() {
 
               poles = sortedStepPoles.map((sp, idx) => {
                 const elevM = Number(sp.topElevationM ?? sp.elevationM ?? 0);
-                const heightMm = Math.round(elevM * 1000);
 
                 const poleTypeStr = sp.poleType
                   ? sp.poleType.toLowerCase() === "straight"
@@ -639,7 +683,7 @@ export default function ProjectToolsPage() {
                   upperDiameter: upperDia,
                   lowerThickness: lowerThk,
                   upperThickness: upperThk,
-                  zHeight: String(heightMm),
+                  zHeight: String(elevM),
                   quantity: String(sp.quantity || "1"),
                 };
               });
@@ -656,8 +700,8 @@ export default function ProjectToolsPage() {
                 weight: String(d.massPerUnitKg ?? d.weight ?? "14"),
                 zHeight: String(
                   d.elevationM != null
-                    ? Math.round(Number(d.elevationM) * 1000)
-                    : (d.zHeight ?? Number(selectedHeight) * 1000),
+                    ? Number(d.elevationM)
+                    : (d.zHeight ?? Number(selectedHeight)),
                 ),
                 nnC: String(d.baseWindCoefficient ?? d.nnC ?? "1"),
                 quantity: String(d.quantity ?? "1"),
@@ -709,25 +753,27 @@ export default function ProjectToolsPage() {
               ? arm.material?.name || "STK400"
               : arm.material || arm.materialName || "STK400";
 
-          const totalLengthMm =
-            arm.totalLengthM != null
-              ? Math.round(Number(arm.totalLengthM) * 1000)
-              : arm.length
-                ? Math.round(Number(arm.length))
-                : 180;
-          const expLengthMm =
-            arm.exposedLengthM != null
-              ? Math.round(Number(arm.exposedLengthM) * 1000)
-              : arm.expLength
-                ? Math.round(Number(arm.expLength))
-                : totalLengthMm;
-          const heightMm =
+          const totalLengthM =
+            arm.totalLengthM != null && arm.totalLengthM !== ""
+              ? Number(Number(arm.totalLengthM).toFixed(6))
+              : arm.length != null && arm.length !== ""
+                ? Number(Number(arm.length).toFixed(6))
+                : 0.18;
+          const expLengthM =
+            arm.exposedLengthM != null && arm.exposedLengthM !== ""
+              ? Number(Number(arm.exposedLengthM).toFixed(6))
+              : arm.expLength != null && arm.expLength !== ""
+                ? Number(Number(arm.expLength).toFixed(6))
+                : totalLengthM;
+          const heightM =
             arm.installationHeightM != null && arm.installationHeightM !== ""
-              ? Math.round(Number(arm.installationHeightM) * 1000)
-              : arm.height || arm.zHeight
-                ? Math.round(Number(arm.height || arm.zHeight))
-                : 4800;
-          const instHeightM = Number((heightMm / 1000).toFixed(3));
+              ? Number(arm.installationHeightM)
+              : arm.height != null && arm.height !== ""
+                ? Number(arm.height)
+                : arm.zHeight != null && arm.zHeight !== ""
+                  ? Number(arm.zHeight)
+                  : 4.8;
+          const instHeightM = Number(heightM.toFixed(6));
 
           const rawObjects = arm.objects || arm.armObjects || [];
           const armObjects = rawObjects.map((ao, aoIdx) => ({
@@ -740,25 +786,21 @@ export default function ProjectToolsPage() {
             frontArea: String(ao.frontAreaM2 ?? ao.frontArea ?? "0.1"),
             sideArea: String(ao.sideAreaM2 ?? ao.sideArea ?? ""),
             weight: String(ao.massPerUnitKg ?? ao.weight ?? "14"),
-            height: String(heightMm),
-            zHeight: String(heightMm),
+            height: String(instHeightM),
+            zHeight: String(instHeightM),
             installationHeightM: instHeightM,
             hDistance: String(
-              ao.horizontalLoadDistanceM != null
-                ? Math.round(Number(ao.horizontalLoadDistanceM) * 1000)
-                : (ao.hDistance ??
-                    (arm.exposedLengthM != null
-                      ? Math.round(Number(arm.exposedLengthM) * 1000)
-                      : "180")),
+              ao.horizontalLoadDistanceM != null &&
+                ao.horizontalLoadDistanceM !== ""
+                ? Number(Number(ao.horizontalLoadDistanceM).toFixed(6))
+                : ao.hDistance != null && ao.hDistance !== ""
+                  ? Number(Number(ao.hDistance).toFixed(6))
+                  : expLengthM,
             ),
             nnC: String(ao.baseWindCoefficient ?? ao.nnC ?? "1"),
             quantity: String(ao.quantity ?? "1"),
             fixAngle: String(ao.fixedAngleDeg ?? ao.fixAngle ?? "0"),
           }));
-
-          const hDistanceMm =
-            armObjects[0]?.hDistance ||
-            (arm.hDistance ? String(arm.hDistance) : String(expLengthMm));
 
           return {
             idArm: String(arm.idArm || armIdx + 1),
@@ -769,12 +811,11 @@ export default function ProjectToolsPage() {
             type: arm.type || arm.armType || "Straight",
             diameter: String(arm.diameterMm ?? arm.diameter ?? "60.5"),
             thickness: String(arm.thicknessMm ?? arm.thickness ?? "3.8"),
-            length: String(totalLengthMm),
-            expLength: String(expLengthMm),
-            height: String(heightMm),
-            zHeight: String(heightMm),
+            length: String(totalLengthM),
+            expLength: String(expLengthM),
+            height: String(instHeightM),
+            zHeight: String(instHeightM),
             installationHeightM: instHeightM,
-            hDistance: String(hDistanceMm),
             fixAngle: String(arm.fixedAngleDeg ?? arm.fixAngle ?? "0"),
             nnC: String(arm.baseWindCoefficient ?? arm.nnC ?? "0.7"),
             quantity: String(arm.quantity ?? "1"),
@@ -782,8 +823,8 @@ export default function ProjectToolsPage() {
           };
         });
 
-        // Lowest Height & Installation setup
-        const lowestHeightVal = isUnderGL ? "-300" : "0";
+        // Lowest Height & Installation setup (meter)
+        const lowestHeightVal = isUnderGL ? "-0.3" : "0";
         const installationPole = isEmbedment ? "embedment" : "baseplate";
         const groundPositionCondition = isEmbedment
           ? "embedment"

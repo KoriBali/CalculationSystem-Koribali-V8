@@ -261,7 +261,7 @@ export async function buildProjectToolsCalculationPayload({
     const nominalH =
       taperPoleStandard?.height ||
       condition?.height ||
-      (poles?.[0]?.zHeight ? Number(poles[0].zHeight) / 1000 : null);
+      (poles?.[0]?.zHeight ? Number(poles[0].zHeight) : null);
 
     const dynamicallyResolvedId = await resolveStandardHeightId({
       poleType: poleStandardType,
@@ -436,7 +436,7 @@ export async function executePoleCalculation({
     const nominalH =
       taperPoleStandard?.height ||
       condition?.height ||
-      (poles?.[0]?.zHeight ? Number(poles[0].zHeight) / 1000 : null);
+      (poles?.[0]?.zHeight ? Number(poles[0].zHeight) : null);
 
     const dynamicallyResolvedId = await resolveStandardHeightId({
       poleType: poleStandardType,
@@ -628,7 +628,7 @@ export async function executePoleCalculation({
       };
       break;
 
-    case "standard":
+    case "standard": {
       // Pastikan type ada
       const type = poleTypeStandard?.type;
       if (!type) {
@@ -651,7 +651,9 @@ export async function executePoleCalculation({
             ? String(poleConfig.lowestHeight)
             : taperPoleStandard?.groundPosition === "onGL"
               ? "0"
-              : String(taperPoleStandard?.embedmentLength || "-300");
+              : taperPoleStandard?.embedmentLength
+                ? String(-toMeters(taperPoleStandard.embedmentLength))
+                : "-0.3";
 
         payload = {
           ...payload,
@@ -682,6 +684,7 @@ export async function executePoleCalculation({
         };
       }
       break;
+    }
 
     default:
       throw new Error("Invalid calculation poleType");

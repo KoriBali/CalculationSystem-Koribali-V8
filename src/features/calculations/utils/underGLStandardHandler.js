@@ -31,6 +31,7 @@
 
 import STANDARD_POLE_DATA from "../data/specStandardPole.json";
 import { getMasterPoleStandardHeightGeometry } from "../services/requestService.js";
+import { mmToM } from "./requestPayloadMapper.js";
 
 /**
  * Mengonversi key nominal ketinggian On GL ke key Under GL (+0.3m).
@@ -92,7 +93,7 @@ export async function fetchStandardUnderGLPoles({
         upperDiameter: String(p.upperDiameter || p.lowerDiameter),
         lowerThickness: String(p.lowerThickness || "4"),
         upperThickness: String(p.upperThickness || p.lowerThickness || "4"),
-        zHeight: String(p.zHeight),
+        zHeight: String(mmToM(p.zHeight)),
         quantity: String(p.quantity || "1"),
       }));
     }
@@ -112,7 +113,6 @@ export async function fetchStandardUnderGLPoles({
 
   return sorted.map((sp, idx) => {
     const elevM = Number(sp.topElevationM ?? sp.elevationM ?? 0);
-    const heightMm = Math.round(elevM * 1000);
     const poleTypeStr = sp.poleType
       ? sp.poleType.toLowerCase() === "straight"
         ? "Straight"
@@ -154,7 +154,7 @@ export async function fetchStandardUnderGLPoles({
       upperDiameter: upperDia,
       lowerThickness: lowerThk,
       upperThickness: upperThk,
-      zHeight: String(heightMm),
+      zHeight: String(elevM),
       quantity: String(sp.quantity || "1"),
     };
   });
@@ -177,7 +177,7 @@ export function getStandardOnGLPoles(shortCode, nominalHeight) {
       upperDiameter: String(p.upperDiameter || p.lowerDiameter),
       lowerThickness: String(p.lowerThickness || "4"),
       upperThickness: String(p.upperThickness || p.lowerThickness || "4"),
-      zHeight: String(p.zHeight),
+      zHeight: String(mmToM(p.zHeight)),
       quantity: String(p.quantity || "1"),
     }));
   }
@@ -206,12 +206,12 @@ export function adjustPolesForLowestHeight(baseUnderPoles, lowestHeight) {
     return baseUnderPoles;
   }
 
-  const currentDepth = Math.abs(numLowest);
-  const STANDARD_DEPTH = 300;
-  const delta = currentDepth - STANDARD_DEPTH;
+  const currentDepthM = Math.abs(numLowest);
+  const STANDARD_DEPTH_M = 0.3;
+  const deltaM = Number((currentDepthM - STANDARD_DEPTH_M).toFixed(6));
 
-  // Jika tepat -300 mm, gunakan persis dari master data
-  if (delta === 0) {
+  // Jika tepat -0.3 m, gunakan persis dari master data
+  if (deltaM === 0) {
     return baseUnderPoles.map((p) => ({ ...p }));
   }
 
@@ -220,19 +220,19 @@ export function adjustPolesForLowestHeight(baseUnderPoles, lowestHeight) {
   return baseUnderPoles.map((p, idx) => {
     const baseH = Number(p.zHeight || 0);
 
-    // 1. Pole-1 (segmen teratas): disesuaikan dengan delta
+    // 1. Pole-1 (segmen teratas): disesuaikan dengan delta (m)
     if (idx === 0) {
       return {
         ...p,
-        zHeight: String(Math.max(0, baseH + delta)),
+        zHeight: String(Number(Math.max(0, baseH + deltaM).toFixed(3))),
       };
     }
 
-    // 2. Pole terbawah (segmen tanah): disesuaikan dengan delta
+    // 2. Pole terbawah (segmen tanah): disesuaikan dengan delta (m)
     if (idx === lastIdx) {
       return {
         ...p,
-        zHeight: String(Math.max(0, baseH + delta)),
+        zHeight: String(Number(Math.max(0, baseH + deltaM).toFixed(3))),
       };
     }
 
@@ -244,20 +244,28 @@ export function adjustPolesForLowestHeight(baseUnderPoles, lowestHeight) {
 }
 
 /**
- * Menghitung selisih kedalaman tanam (mm) dari basis Under GL standar (-300 mm).
- * Contoh: -300 -> 0, -250 -> -50, -200 -> -100.
- * Mengembalikan null jika nilai berada di luar rentang Under GL valid (-300 s/d -1).
+ * Menghitung selisih kedalaman tanam (m) dari basis Under GL standar (-0.3 m).
+ * Contoh: -0.3 -> 0, -0.25 -> -0.05, -0.2 -> -0.1.
+ * Mengembalikan null jika nilai berada di luar rentang Under GL valid (-0.3 s/d -0.001 m).
  */
-export function getUnderGLDepthDeltaMm(lowestHeight) {
+export function getUnderGLDepthDeltaM(lowestHeight) {
   if (lowestHeight === "" || lowestHeight === "-" || lowestHeight == null) {
     return null;
   }
   const numLowest = Number(lowestHeight);
-  if (Number.isNaN(numLowest) || numLowest > -1 || numLowest < -300) {
+  if (Number.isNaN(numLowest) || numLowest > -0.001 || numLowest < -0.3) {
     return null;
   }
-  const STANDARD_DEPTH = 300;
-  return Math.abs(numLowest) - STANDARD_DEPTH;
+  const STANDARD_DEPTH_M = 0.3;
+  return Number((Math.abs(numLowest) - STANDARD_DEPTH_M).toFixed(6));
+}
+
+/**
+ * Alias kompatibilitas dalam satuan mm.
+ */
+export function getUnderGLDepthDeltaMm(lowestHeight) {
+  const deltaM = getUnderGLDepthDeltaM(lowestHeight);
+  return deltaM === null ? null : Number((deltaM * 1000).toFixed(3));
 }
 
 /**
@@ -272,8 +280,8 @@ export function adjustDirectObjectsForLowestHeight(
   if (!Array.isArray(currentDirectObjects) || currentDirectObjects.length === 0) {
     return currentDirectObjects;
   }
-  const delta = getUnderGLDepthDeltaMm(lowestHeight);
-  if (delta === null) return currentDirectObjects;
+  const deltaM = getUnderGLDepthDeltaM(lowestHeight);
+  if (deltaM === null) return currentDirectObjects;
 
   return currentDirectObjects.map((item, idx) => {
     const baseItem = Array.isArray(baseDirectObjects)
@@ -285,7 +293,7 @@ export function adjustDirectObjectsForLowestHeight(
     if (Number.isNaN(baseH)) return item;
     return {
       ...item,
-      zHeight: String(Math.max(0, Math.round(baseH + delta))),
+      zHeight: String(Number(Math.max(0, baseH + deltaM).toFixed(3))),
     };
   });
 }
@@ -298,8 +306,8 @@ export function adjustArmsForLowestHeight(currentArms, baseArms, lowestHeight) {
   if (!Array.isArray(currentArms) || currentArms.length === 0) {
     return currentArms;
   }
-  const delta = getUnderGLDepthDeltaMm(lowestHeight);
-  if (delta === null) return currentArms;
+  const deltaM = getUnderGLDepthDeltaM(lowestHeight);
+  if (deltaM === null) return currentArms;
 
   return currentArms.map((arm, idx) => {
     const baseArm = Array.isArray(baseArms) ? baseArms[idx] : null;
@@ -307,7 +315,7 @@ export function adjustArmsForLowestHeight(currentArms, baseArms, lowestHeight) {
       baseArm?.zHeight ??
       baseArm?.height ??
       (baseArm?.installationHeightM != null && baseArm.installationHeightM !== ""
-        ? Math.round(Number(baseArm.installationHeightM) * 1000)
+        ? Number(baseArm.installationHeightM)
         : null) ??
       arm?.zHeight ??
       arm?.height;
@@ -315,22 +323,21 @@ export function adjustArmsForLowestHeight(currentArms, baseArms, lowestHeight) {
     const baseH = Number(rawBase);
     if (Number.isNaN(baseH)) return arm;
 
-    const nextHeightMm = Math.max(0, Math.round(baseH + delta));
-    const nextHeightStr = String(nextHeightMm);
-    const nextInstM = Number((nextHeightMm / 1000).toFixed(3));
+    const nextHeightM = Number(Math.max(0, baseH + deltaM).toFixed(3));
+    const nextHeightStr = String(nextHeightM);
 
     return {
       ...arm,
       height: nextHeightStr,
       zHeight: nextHeightStr,
-      installationHeightM: nextInstM,
+      installationHeightM: nextHeightM,
       ...(Array.isArray(arm.armObjects)
         ? {
             armObjects: arm.armObjects.map((ao) => ({
               ...ao,
               height: nextHeightStr,
               zHeight: nextHeightStr,
-              installationHeightM: nextInstM,
+              installationHeightM: nextHeightM,
             })),
           }
         : {}),

@@ -11,7 +11,10 @@ import { TaperTypeSchema } from "../../schemas/pole/standard/TaperTypeSchema";
 import { StandardDirectObjectSchema } from "../../schemas/pole/standard/StandardDirectObjectSchema";
 
 import STANDARD_POLE_DATA from "../../data/specStandardPole.json";
-import { isOhwPopulated } from "../../utils/requestPayloadMapper";
+import {
+  isOhwPopulated,
+  mmToM,
+} from "../../utils/requestPayloadMapper";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 const findDuplicateNameIndices = (items = []) => {
@@ -49,6 +52,7 @@ const resolveData = ({
   poleTypeStandard,
   taperPoleStandard,
   straightPoleStandard,
+  poleConfig,
   poles,
   directObjects,
   arms,
@@ -121,15 +125,77 @@ const resolveData = ({
     }
 
     let resolvedDirectObjects = [];
+    const normalizeCatalogArm = (arm) => {
+      const hM =
+        arm?.installationHeightM != null && arm.installationHeightM !== ""
+          ? String(arm.installationHeightM)
+          : arm?.zHeight != null && arm.zHeight !== ""
+            ? String(mmToM(arm.zHeight))
+            : arm?.height != null && arm.height !== ""
+              ? String(mmToM(arm.height))
+              : "4.8";
+      const lenM =
+        arm?.totalLengthM != null && arm.totalLengthM !== ""
+          ? String(arm.totalLengthM)
+          : arm?.length != null && arm.length !== ""
+            ? String(mmToM(arm.length))
+            : "0.18";
+      const expLenM =
+        arm?.exposedLengthM != null && arm.exposedLengthM !== ""
+          ? String(arm.exposedLengthM)
+          : arm?.expLength != null && arm.expLength !== ""
+            ? String(mmToM(arm.expLength))
+            : lenM;
+      return {
+        ...arm,
+        length: lenM,
+        expLength: expLenM,
+        zHeight: hM,
+        height: hM,
+        installationHeightM: Number(hM),
+        armObjects: Array.isArray(arm?.armObjects)
+          ? arm.armObjects.map((ao) => ({
+              ...ao,
+              height: hM,
+              zHeight: hM,
+              installationHeightM: Number(hM),
+              hDistance:
+                ao?.horizontalLoadDistanceM != null &&
+                ao.horizontalLoadDistanceM !== ""
+                  ? String(ao.horizontalLoadDistanceM)
+                  : ao?.hDistance != null && ao.hDistance !== ""
+                    ? String(mmToM(ao.hDistance))
+                    : ao?.zHeight != null && ao.zHeight !== ""
+                      ? String(mmToM(ao.zHeight))
+                      : expLenM,
+            }))
+          : [],
+      };
+    };
     let resolvedArms = selectedPole.arms
-      ? JSON.parse(JSON.stringify(selectedPole.arms))
+      ? JSON.parse(JSON.stringify(selectedPole.arms)).map(normalizeCatalogArm)
       : [];
 
     // Merge user-edited arms specification when in standard mode with arms
     if (arms && arms.length > 0) {
       if (selectedPole.arms && selectedPole.arms.length > 0) {
         resolvedArms = arms.map((userArm, idx) => {
-          const defArm = selectedPole.arms[idx] || selectedPole.arms[0] || {};
+          const defArm =
+            (selectedPole.arms[idx] || selectedPole.arms[0]
+              ? normalizeCatalogArm(selectedPole.arms[idx] || selectedPole.arms[0])
+              : {});
+          const resolvedArmHeightM =
+            userArm.zHeight != null && userArm.zHeight !== ""
+              ? String(userArm.zHeight)
+              : userArm.height != null && userArm.height !== ""
+                ? String(userArm.height)
+                : userArm.installationHeightM != null && userArm.installationHeightM !== ""
+                  ? String(userArm.installationHeightM)
+                  : defArm.zHeight != null && defArm.zHeight !== ""
+                    ? String(defArm.zHeight)
+                    : "4.8";
+          const resolvedArmInstM = Number(resolvedArmHeightM) || 0;
+
           const mergedArm = {
             ...defArm,
             ...userArm,
@@ -138,34 +204,17 @@ const resolveData = ({
             material: userArm.material || defArm.material || "STK400",
             diameter: userArm.diameter ?? defArm.diameter ?? "60.5",
             thickness: userArm.thickness ?? defArm.thickness ?? "3.8",
-            length: userArm.length ?? defArm.length ?? "180",
-            expLength: userArm.expLength ?? defArm.expLength ?? userArm.length ?? "180",
-            zHeight:
-              userArm.installationHeightM != null && userArm.installationHeightM !== ""
-                ? String(Math.round(Number(userArm.installationHeightM) * 1000))
-                : (userArm.zHeight ?? userArm.height ?? defArm.zHeight ?? "4800"),
-            height:
-              userArm.installationHeightM != null && userArm.installationHeightM !== ""
-                ? String(Math.round(Number(userArm.installationHeightM) * 1000))
-                : (userArm.height ?? userArm.zHeight ?? defArm.height ?? "4800"),
-            installationHeightM:
-              userArm.installationHeightM != null && userArm.installationHeightM !== ""
-                ? Number(userArm.installationHeightM)
-                : defArm.installationHeightM != null
-                  ? Number(defArm.installationHeightM)
-                  : Number(userArm.zHeight ?? userArm.height ?? defArm.zHeight ?? 4800) / 1000,
-            hDistance: userArm.hDistance ?? defArm.hDistance ?? "180",
+            length: userArm.length ?? defArm.length ?? "0.18",
+            expLength: userArm.expLength ?? defArm.expLength ?? userArm.length ?? "0.18",
+            zHeight: resolvedArmHeightM,
+            height: resolvedArmHeightM,
+            installationHeightM: resolvedArmInstM,
             fixAngle: userArm.fixAngle ?? defArm.fixAngle ?? "0",
             nnC: userArm.nnC ?? defArm.nnC ?? "0.7",
             quantity: userArm.quantity ?? defArm.quantity ?? "1",
             armObjects:
               Array.isArray(userArm.armObjects) && userArm.armObjects.length > 0
                 ? userArm.armObjects.map((userAo, aoIdx) => {
-                    const armH =
-                      userArm.installationHeightM != null && userArm.installationHeightM !== ""
-                        ? String(Math.round(Number(userArm.installationHeightM) * 1000))
-                        : (userArm.zHeight ?? userArm.height ?? defArm.zHeight ?? "4800");
-                    const armInstM = Number(armH) / 1000;
                     return {
                       idAo: userAo.idAo || String(aoIdx + 1),
                       name: userAo.name || "灯具",
@@ -173,10 +222,10 @@ const resolveData = ({
                       frontArea: userAo.frontArea ?? "0.1",
                       sideArea: userAo.sideArea ?? "",
                       weight: userAo.weight ?? "14",
-                      height: userAo.height ?? userAo.zHeight ?? armH,
-                      zHeight: userAo.zHeight ?? userAo.height ?? armH,
-                      installationHeightM: userAo.installationHeightM ?? armInstM,
-                      hDistance: userAo.hDistance ?? "180",
+                      height: userAo.height ?? userAo.zHeight ?? resolvedArmHeightM,
+                      zHeight: userAo.zHeight ?? userAo.height ?? resolvedArmHeightM,
+                      installationHeightM: resolvedArmInstM,
+                      hDistance: userAo.hDistance ?? "0.18",
                       fixAngle: userAo.fixAngle ?? "0",
                       nnC: userAo.nnC ?? "1",
                       quantity: userAo.quantity ?? "1",
@@ -232,13 +281,24 @@ const resolveData = ({
         }
       });
     } else {
-      resolvedDirectObjects = selectedPole.directObjects || [];
+      resolvedDirectObjects = (selectedPole.directObjects || []).map((d) => ({
+        ...d,
+        zHeight:
+          d.zHeight != null && d.zHeight !== ""
+            ? String(mmToM(d.zHeight))
+            : "",
+      }));
     }
 
     const resolvedOverheadWires = (overheadWires || []).slice(0, 4);
+    const fallbackCatalogPoles = (selectedPole.poles || []).map((p) => ({
+      ...p,
+      zHeight:
+        p.zHeight != null && p.zHeight !== "" ? String(mmToM(p.zHeight)) : "",
+    }));
 
     return {
-      poles: (poles && poles.length > 0) ? poles : (selectedPole.poles || []),
+      poles: poles && poles.length > 0 ? poles : fallbackCatalogPoles,
       directObjects: resolvedDirectObjects,
       arms: resolvedArms,
       overheadWires: resolvedOverheadWires,
@@ -272,7 +332,7 @@ const resolveData = ({
         ...sec,
         lowerThickness: thickness,
         upperThickness: thickness,
-        zHeight: heights[index],
+        zHeight: mmToM(heights[index]),
       };
     });
 
@@ -355,6 +415,7 @@ export async function validatePoleForm({
     poleTypeStandard,
     taperPoleStandard,
     straightPoleStandard,
+    poleConfig,
     poles,
     directObjects,
     arms,
@@ -362,7 +423,16 @@ export async function validatePoleForm({
   });
 
   if (resolved.error) {
-    return { isValid: false, message: resolved.error };
+    return {
+      isValid: false,
+      message: resolved.error,
+      ...(resolved.poleConfigErrors
+        ? { poleConfigErrors: resolved.poleConfigErrors }
+        : {}),
+      ...(resolved.taperPoleStandardErrors
+        ? { taperPoleStandardErrors: resolved.taperPoleStandardErrors }
+        : {}),
+    };
   }
 
   if (isStandard && (!resolved.poles || resolved.poles.length === 0)) {

@@ -2,7 +2,8 @@ import * as yup from "yup";
 import { PoleFormSchema } from "./PoleFormSchema";
 
 export const PoleStructuralSchema = (poleConfig) => {
-  const lowestHeight = Number(poleConfig?.lowestHeight);
+  // lowestHeight dan pole zHeight keduanya dalam satuan meter (m)
+  const lowestHeightM = Number(poleConfig?.lowestHeight) || 0;
 
   return yup
     .array()
@@ -40,8 +41,8 @@ export const PoleStructuralSchema = (poleConfig) => {
             return this.createError({
               message:
                 heightCurrent === hPrevious
-                  ? `Pole ${poleNumber}: Height cannot be the same as Pole ${poleNumber - 1} (${hPrevious} mm). Must be lower.`
-                  : `Pole ${poleNumber}: Height must be lower than Pole ${poleNumber - 1} (${hPrevious} mm).`,
+                  ? `Pole ${poleNumber}: Height cannot be the same as Pole ${poleNumber - 1} (${hPrevious} m). Must be lower.`
+                  : `Pole ${poleNumber}: Height must be lower than Pole ${poleNumber - 1} (${hPrevious} m).`,
               path: `[${i}].zHeight`,
             });
           }
@@ -49,7 +50,7 @@ export const PoleStructuralSchema = (poleConfig) => {
 
         // ERROR 3 — Bottom step height vs lowest height
         if (i === poles.length - 1) {
-          if (lowestHeight >= heightCurrent) {
+          if (lowestHeightM >= heightCurrent) {
             return this.createError({
               message: `Pole ${poleNumber}: Lowest height must be lower than the bottom step height.`,
               path: `[${i}].zHeight`,

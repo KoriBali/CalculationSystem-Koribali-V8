@@ -26,8 +26,8 @@ export const PoleConfigSchema = (condition = {}) => {
         is: () => isUnderGLCondition,
         then: (schema) =>
           schema
-            .min(-300, "Must be between -1 and -300 mm")
-            .max(-1, "Must be between -1 and -300 mm"),
+            .min(-0.3, "Must be between -0.001 and -0.3 m")
+            .max(-0.001, "Must be between -0.001 and -0.3 m"),
       })
       .when("groundPosition", {
         is: "underGL",
@@ -35,8 +35,8 @@ export const PoleConfigSchema = (condition = {}) => {
           !isEmbedment
             ? schema
                 .required("Required field")
-                .min(-300, "Must be between -1 and -300 mm")
-                .max(-1, "Must be between -1 and -300 mm")
+                .min(-0.3, "Must be between -0.001 and -0.3 m")
+                .max(-0.001, "Must be between -0.001 and -0.3 m")
             : schema.notRequired(),
       })
       .when("groundPosition", {

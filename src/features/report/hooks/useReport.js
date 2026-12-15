@@ -548,7 +548,7 @@ export function useReport(paramProjectType) {
           const nominalH =
             taperStandard?.height ||
             liveCondition?.height ||
-            (rawCasePoles?.[0]?.zHeight ? Number(rawCasePoles[0].zHeight) / 1000 : null);
+            (rawCasePoles?.[0]?.zHeight ? Number(rawCasePoles[0].zHeight) : null);
           const dynamicId = await resolveStandardHeightId({
             poleType: poleStandardType,
             nominalHeight: nominalH,
@@ -748,7 +748,7 @@ export function useReport(paramProjectType) {
               const nominalH =
                 taperStandard?.height ||
                 liveCondition?.height ||
-                (rawPolesList?.[0]?.zHeight ? Number(rawPolesList[0].zHeight) / 1000 : null);
+                (rawPolesList?.[0]?.zHeight ? Number(rawPolesList[0].zHeight) : null);
               const dynamicId = await resolveStandardHeightId({
                 poleType: poleStandardType,
                 nominalHeight: nominalH,

@@ -6,7 +6,7 @@
  */
 
 import STANDARD_POLE_DATA from "../data/specStandardPole.json";
-import { isOhwPopulated } from "./requestPayloadMapper";
+import { isOhwPopulated, mToMm } from "./requestPayloadMapper";
 
 // Supported standard pole types for schematic generation
 export const SUPPORTED_SCHEMATIC_POLE_TYPES = [
@@ -73,25 +73,14 @@ export function mapSchematicOverheadWires(rawList) {
   return rawList
     .filter(isOhwPopulated)
     .map((w, idx) => {
-      const rawZ = Number(
-        w.zHeight ??
-          (w.elevationM
-            ? w.elevationM < 100
-              ? w.elevationM * 1000
-              : w.elevationM
-            : 0),
-      );
-      const height = isNaN(rawZ) ? 0 : rawZ;
+      const rawZ = w.zHeight ?? w.elevationM ?? 0;
+      const height = Math.round(mToMm(rawZ, 0));
 
       const rawDia = Number(w.diameter ?? w.diameterMm ?? 0);
       const diameter = isNaN(rawDia) ? 0 : rawDia;
 
-      const rawSpan = Number(w.span ?? w.spanLengthM ?? w.spanLength ?? 0);
-      const span = isNaN(rawSpan)
-        ? 0
-        : rawSpan > 0 && rawSpan < 500
-          ? rawSpan * 1000
-          : rawSpan;
+      const rawSpan = w.span ?? w.spanLengthM ?? w.spanLength ?? 0;
+      const span = Math.round(mToMm(rawSpan, 0));
 
       const rawWeight = Number(w.weight ?? w.massPerLengthKgM ?? 0);
       const weight = isNaN(rawWeight) ? 0 : rawWeight;
@@ -183,17 +172,16 @@ export function resolveInstallationSettings({
       foundEmbedDepth !== null
         ? foundEmbedDepth
         : lowestHeightNum !== 0
-          ? Math.abs(lowestHeightNum)
+          ? Math.round(mToMm(Math.abs(lowestHeightNum)))
           : 1500;
     return { type: "embedment", depth };
   }
 
   if (isUnder) {
-    const rawDepth = Math.abs(
+    const rawDepth =
       lowestHeightNum !== 0
-        ? lowestHeightNum
-        : Number(condition?.depth ?? 300)
-    );
+        ? Math.round(mToMm(Math.abs(lowestHeightNum)))
+        : Math.abs(Number(condition?.depth ?? 300));
     const depth = isNaN(rawDepth) || rawDepth <= 0 ? 300 : rawDepth;
     return { type: "baseplate-under-gl", depth };
   }
@@ -235,10 +223,10 @@ export function mapInputToSchematicParameters({
     taperPoleStandard,
   });
 
-  // 2. Hitung panjang segmen masing-masing step pole
+  // 2. Hitung panjang segmen masing-masing step pole (konversi m -> mm untuk Drawing Engine)
   const rawHeights = poles.map((p) => {
-    const raw = Number(p.zHeight ?? p.height ?? p.H ?? 0);
-    return isNaN(raw) ? 0 : raw;
+    const rawM = p.zHeight ?? p.height ?? p.topElevationM ?? p.H ?? 0;
+    return Math.round(mToMm(rawM, 0));
   });
 
   const segmentHeights = resolveSegmentHeights(rawHeights);
@@ -369,10 +357,12 @@ export function mapInputToSchematicParameters({
     const dia = Number(a.diameter ?? a.diameterMm ?? a.Lower_D ?? 60.5);
     const thk = Number(a.thickness ?? a.thicknessMm ?? a.t ?? 3.2);
 
-    let rawH =
-      a.installationHeightM != null && a.installationHeightM !== ""
-        ? Math.round(Number(a.installationHeightM) * 1000)
-        : Number(a.zHeight ?? a.height ?? a.elevation ?? a.H ?? 0);
+    let rawH = Math.round(
+      mToMm(
+        a.height ?? a.zHeight ?? a.installationHeightM ?? a.elevation ?? a.H ?? 0,
+        0,
+      ),
+    );
 
     // Di mode baseplate-under-gl, engine Pak Amir menghitung Y arm di atas GL dengan mengurangkan depth:
     // arm.height_above_gl = arm.height - depth.
@@ -393,9 +383,11 @@ export function mapInputToSchematicParameters({
 
     const h = Number(rawH);
     const rawLen =
-      a.totalLengthM != null
-        ? Math.round(Number(a.totalLengthM) * 1000)
-        : (a.length ?? a.L ?? 180);
+      a.length != null && a.length !== ""
+        ? Math.round(mToMm(a.length))
+        : a.totalLengthM != null && a.totalLengthM !== ""
+          ? Math.round(mToMm(a.totalLengthM))
+          : (a.L ?? 180);
     const len = Number(rawLen);
     const fixAngle = Number(a.fixedAngleDeg ?? a.fixAngle ?? 0);
     const vertAngle = Number(a.verticalAngleDeg ?? a.verticalAngle ?? 0);
@@ -433,11 +425,9 @@ export function mapInputToSchematicParameters({
     .map((d, idx) => {
       const areaF = Number(d.areaFront ?? d.frontArea ?? d.frontAreaM2 ?? d.area ?? 0.1);
       const areaS = Number(d.areaSide ?? d.sideArea ?? d.sideAreaM2 ?? 0.1);
-      const rawH =
-        d.elevationM != null
-          ? Math.round(Number(d.elevationM) * 1000)
-          : (d.zHeight ?? d.height ?? d.H ?? d.elevation ?? 0);
-      const h = Number(rawH);
+      const h = Math.round(
+        mToMm(d.zHeight ?? d.elevationM ?? d.height ?? d.H ?? d.elevation ?? 0, 0),
+      );
       return {
         name: String(d.name || `Object ${idx + 1}`).trim(),
         areaFront: isNaN(areaF) || areaF <= 0 ? 0.1 : areaF,

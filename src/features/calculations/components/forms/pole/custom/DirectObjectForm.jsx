@@ -529,6 +529,8 @@ export function DirectObjectForm({
                     <input
                       id={`do-${directObject.idDo}-zHeight`}
                       type="number"
+                      step="any"
+                      inputMode="decimal"
                       min={0}
                       value={directObject.zHeight}
                       onChange={(e) =>
@@ -538,7 +540,7 @@ export function DirectObjectForm({
                       className={`${inputStyle(doError.zHeight)} pl-3 2xl:pl-4 pr-7`}
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                      mm
+                      m
                     </span>
                   </div>
                   <ErrorStyle show={doError.zHeight} text={doError.zHeight} />

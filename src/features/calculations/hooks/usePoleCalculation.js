@@ -160,7 +160,25 @@ export function usePoleCalculation({
 
     if (prevDepsJsonRef.current === null) {
       prevDepsJsonRef.current = currentJson;
-      if (savedFingerprint && hasStoredResults && savedFingerprint === currentJson) {
+      const hasAnyStoredResults = Boolean(results && results.length > 0);
+      const isLoadedCalculatedSession =
+        !savedFingerprint &&
+        hasAnyStoredResults &&
+        (isCalculated ||
+          sessionStorage.getItem(`${projectType}_isCalculatedPole`) === "true" ||
+          sessionStorage.getItem(`${projectType}_salesforceProjectSaved`) ===
+            "true");
+
+      if (
+        (savedFingerprint && hasStoredResults && savedFingerprint === currentJson) ||
+        isLoadedCalculatedSession
+      ) {
+        if (isLoadedCalculatedSession && currentJson) {
+          sessionStorage.setItem(
+            `${projectType}_calculatedInputsFingerprint`,
+            currentJson,
+          );
+        }
         if (!isCalculated || isInputsChanged) {
           setIsCalculated(true);
           setIsInputsChanged(false);
@@ -168,7 +186,7 @@ export function usePoleCalculation({
           sessionStorage.setItem(`${projectType}_isCalculatedPole`, "true");
           notifyCalculationProgressChanged();
         }
-      } else if (isCalculated || (results && results.length > 0)) {
+      } else if (isCalculated || hasAnyStoredResults) {
         setIsCalculated(false);
         setIsInputsChanged(true);
         hasCalculatedRef.current = false;
@@ -595,12 +613,19 @@ export function usePoleCalculation({
     setIsCalculated(false);
     setIsInputsChanged(true);
     setResults([]);
+    setResultsDo([]);
+    setResultsOhw([]);
+    setResultsArm([]);
     setDisplayResult(null);
     setShowResults(false);
     hasCalculatedRef.current = false;
     sessionStorage.removeItem(`${projectType}_isCalculatedPole`);
     sessionStorage.removeItem(`${projectType}_results`);
+    sessionStorage.removeItem(`${projectType}_resultsDo`);
+    sessionStorage.removeItem(`${projectType}_resultsOhw`);
+    sessionStorage.removeItem(`${projectType}_resultsArm`);
     sessionStorage.removeItem(`${projectType}_displayResult`);
+    sessionStorage.removeItem(`${projectType}_lastStructuralPayload`);
     sessionStorage.removeItem(`${projectType}_calculatedInputsFingerprint`);
     sessionStorage.removeItem(`${projectType}_schematic_data`);
     sessionStorage.removeItem(`${projectType}_isCalculatedOp`);
