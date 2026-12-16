@@ -51,11 +51,11 @@ export function useBaseplateForm() {
 
   // ================= STATE =================
 
-  // Baseplate type state (4 rib / 8 rib)
+  // Baseplate type state (4 rib / 8 rib) + Concrete Strength (default 18 N/mm²)
   const [baseplateType, setBaseplateType] = useProjectStorage(
     projectType,
     "baseplateType",
-    isStandard ? STANDARD_BASEPLATE_TYPE : { type: "" },
+    isStandard ? STANDARD_BASEPLATE_TYPE : { type: "", concreteStrength: "18" },
   );
 
   // 4 Rib type input state
@@ -81,12 +81,25 @@ export function useBaseplateForm() {
       },
   );
 
-  // Auto-select 4 Rib and auto-fill defaults for Standard Pole
+  // Auto-select 4 Rib, default Concrete Strength (18), and auto-fill defaults for Standard Pole
   useEffect(() => {
+    setBaseplateType((prev) => {
+      if (isStandard && !prev?.type) {
+        return {
+          ...STANDARD_BASEPLATE_TYPE,
+          concreteStrength:
+            prev?.concreteStrength || STANDARD_BASEPLATE_TYPE.concreteStrength,
+        };
+      }
+      if (prev && !prev.concreteStrength) {
+        return {
+          ...prev,
+          concreteStrength: STANDARD_BASEPLATE_TYPE.concreteStrength,
+        };
+      }
+      return prev;
+    });
     if (isStandard) {
-      setBaseplateType((prev) =>
-        !prev?.type ? STANDARD_BASEPLATE_TYPE : prev,
-      );
       setFourRibType((prev) => {
         if (!prev?.bpWidthEW && !prev?.anchorPitchEW) {
           return {
@@ -118,7 +131,29 @@ export function useBaseplateForm() {
     }
   }, [isStandard, setBaseplateType, setFourRibType]);
 
-  // 8 Rib type input state
+  // 8 Rib 4 Bolt type input state (independent from 8 Rib 8 Bolt)
+  const [eightRibFourBoltType, setEightRibFourBoltType] = useProjectStorage(
+    projectType,
+    "eightRibFourBoltType",
+    {
+      bpWidthEW: "",
+      bpWidthNS: "",
+      anchorPitchEW: "",
+      anchorPitchNS: "",
+      anchorDia: "",
+      anchorCount: "",
+      anchorCountTension: "",
+      ribAngle: "",
+      bpThickness: "",
+      ribHeight: "",
+      ribScallop: "",
+      weldLeg: "",
+      ribLength: "",
+      ribThickness: "",
+    },
+  );
+
+  // 8 Rib 8 Bolt type input state
   const [eightRibType, setEightRibType] = useProjectStorage(
     projectType,
     "eightRibType",
@@ -140,6 +175,23 @@ export function useBaseplateForm() {
     },
   );
 
+  // Round 4 Rib 4 Bolt type input state
+  const [roundFourRibFourBoltType, setRoundFourRibFourBoltType] =
+    useProjectStorage(projectType, "roundFourRibFourBoltType", {
+      bpDiameter: "",
+      anchorPitchEW: "",
+      anchorPitchNS: "",
+      anchorDia: "",
+      anchorCount: "",
+      anchorCountTension: "",
+      bpThickness: "",
+      ribHeight: "",
+      ribScallop: "",
+      weldLeg: "",
+      ribLength: "",
+      ribThickness: "",
+    });
+
   // Calculated result state
   const [calculatedBaseplate, setCalculatedBaseplate] = useProjectStorage(
     projectType,
@@ -158,7 +210,10 @@ export function useBaseplateForm() {
 
   const [baseplateTypeErrors, setBaseplateTypeErrors] = useState({});
   const [fourRibTypeErrors, setFourRibTypeErrors] = useState({});
+  const [eightRibFourBoltTypeErrors, setEightRibFourBoltTypeErrors] = useState({});
   const [eightRibTypeErrors, setEightRibTypeErrors] = useState({});
+  const [roundFourRibFourBoltTypeErrors, setRoundFourRibFourBoltTypeErrors] =
+    useState({});
   const [isBaseplateExpanded, setIsBaseplateExpanded] = useState(true);
   const [isSelectExpanded, setIsSelectExpanded] = useState(true);
 
@@ -194,7 +249,9 @@ export function useBaseplateForm() {
         const currentFp = computeBaseplateFingerprint({
           baseplateType,
           fourRibType,
+          eightRibFourBoltType,
           eightRibType,
+          roundFourRibFourBoltType,
         });
         nextCalculated = currentFp === savedBpFp;
       } else {
@@ -219,7 +276,9 @@ export function useBaseplateForm() {
   }, [
     baseplateType,
     fourRibType,
+    eightRibFourBoltType,
     eightRibType,
+    roundFourRibFourBoltType,
     calculatedBaseplate,
     projectType,
     isCalculated,
@@ -263,9 +322,35 @@ export function useBaseplateForm() {
     });
   };
 
+  const handleEightRibFourBoltTypeUpdate = (updates) => {
+    Utils.updateEightRibType(
+      eightRibFourBoltType,
+      updates,
+      setEightRibFourBoltType,
+    );
+    setEightRibFourBoltTypeErrors((prev) => {
+      const cleared = { ...prev };
+      Object.keys(updates).forEach((key) => delete cleared[key]);
+      return cleared;
+    });
+  };
+
   const handleEightRibTypeUpdate = (updates) => {
     Utils.updateEightRibType(eightRibType, updates, setEightRibType);
     setEightRibTypeErrors((prev) => {
+      const cleared = { ...prev };
+      Object.keys(updates).forEach((key) => delete cleared[key]);
+      return cleared;
+    });
+  };
+
+  const handleRoundFourRibFourBoltTypeUpdate = (updates) => {
+    Utils.updateRoundFourRibType(
+      roundFourRibFourBoltType,
+      updates,
+      setRoundFourRibFourBoltType,
+    );
+    setRoundFourRibFourBoltTypeErrors((prev) => {
       const cleared = { ...prev };
       Object.keys(updates).forEach((key) => delete cleared[key]);
       return cleared;
@@ -279,7 +364,9 @@ export function useBaseplateForm() {
     const currentFp = computeBaseplateFingerprint({
       baseplateType,
       fourRibType,
+      eightRibFourBoltType,
       eightRibType,
+      roundFourRibFourBoltType,
     });
     const savedBpFp =
       sessionStorage.getItem(`${projectType}_calculatedBpFingerprint`) || "";
@@ -311,21 +398,36 @@ export function useBaseplateForm() {
     // Reset any previous errors
     setBaseplateTypeErrors({});
     setFourRibTypeErrors({});
+    setEightRibFourBoltTypeErrors({});
     setEightRibTypeErrors({});
+    setRoundFourRibFourBoltTypeErrors({});
 
     const validation = await validateBaseplate({
       baseplateType,
       fourRibType,
+      eightRibFourBoltType,
       eightRibType,
+      roundFourRibFourBoltType,
     });
 
     if (!validation.isValid) {
       setBaseplateTypeErrors(validation.typeErrors || {});
       setFourRibTypeErrors(validation.fourRibTypeErrors || {});
+      setEightRibFourBoltTypeErrors(
+        validation.eightRibFourBoltTypeErrors || {},
+      );
       setEightRibTypeErrors(validation.eightRibTypeErrors || {});
+      setRoundFourRibFourBoltTypeErrors(
+        validation.roundFourRibFourBoltTypeErrors || {},
+      );
 
       const firstErrors =
-        validation.typeErrors || validation.fourRibTypeErrors || validation.eightRibTypeErrors || {};
+        validation.typeErrors ||
+        validation.fourRibTypeErrors ||
+        validation.eightRibFourBoltTypeErrors ||
+        validation.eightRibTypeErrors ||
+        validation.roundFourRibFourBoltTypeErrors ||
+        {};
       showToast(firstErrorMessage(firstErrors) || validation.message);
       scrollToFirstError(firstErrors);
       return false;
@@ -337,7 +439,10 @@ export function useBaseplateForm() {
       const data = await executeBaseplateCalculation({
         baseplateType,
         fourRibType,
+        eightRibFourBoltType,
         eightRibType,
+        roundFourRibFourBoltType,
+        projectType,
       });
 
       // Persist result alongside its baseplate type for the result table
@@ -407,7 +512,9 @@ export function useBaseplateForm() {
   // Mapping for UI labels
   const typeLabelMap = {
     "4rib": "Square 4-Rib 4-Bolt Type",
+    "8rib4bolt": "Square 8-Rib 4-Bolt Type",
     "8rib": "Square 8-Rib 8-Bolt Type",
+    round4rib4bolt: "Round 4-Rib 4-Bolt Type",
   };
 
   // ================= RETURN =================
@@ -416,10 +523,14 @@ export function useBaseplateForm() {
     // State
     baseplateType,
     fourRibType,
+    eightRibFourBoltType,
     eightRibType,
+    roundFourRibFourBoltType,
     baseplateTypeErrors,
     fourRibTypeErrors,
+    eightRibFourBoltTypeErrors,
     eightRibTypeErrors,
+    roundFourRibFourBoltTypeErrors,
     isBaseplateExpanded,
     isSelectExpanded,
     isCalculated,
@@ -438,7 +549,9 @@ export function useBaseplateForm() {
     setIsSelectExpanded,
     handleBaseplateTypeUpdate,
     handleFourRibTypeUpdate,
+    handleEightRibFourBoltTypeUpdate,
     handleEightRibTypeUpdate,
+    handleRoundFourRibFourBoltTypeUpdate,
     handleCalculate,
     handleFinish,
     handleBack,

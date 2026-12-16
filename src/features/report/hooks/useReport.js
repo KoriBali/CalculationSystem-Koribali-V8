@@ -32,6 +32,7 @@ import {
   buildOpeningPartsPayload,
   mergeEvaluatedPositionsWithOpening,
 } from "../../calculations/logic/opening/openingCalculation";
+import { buildBaseplatesPayload } from "../../calculations/logic/baseplate/baseplateCalculation";
 import { extractCalculationErrorMessage } from "../../calculations/logic/pole/poleCalculation";
 import { notifyCalculationProgressChanged } from "../../calculations/utils/calculationProgressEvent";
 
@@ -154,22 +155,28 @@ export function useReport(paramProjectType) {
     };
   };
 
-  // Baseplate: merge baseplateType + detail input (fourRibType atau eightRibType) + result BE
+  // Baseplate: merge baseplateType + detail input (fourRibType, eightRibFourBoltType, eightRibType, atau roundFourRibFourBoltType) + result BE
   const mergeBaseplate = (
     baseplateType,
     fourRibType,
+    eightRibFourBoltType,
     eightRibType,
+    roundFourRibFourBoltType,
     calculatedBaseplate,
   ) => {
     const type = baseplateType?.type || baseplateType?.ribType;
 
-    // Pilih input detail sesuai jumlah rib yang dipilih user
+    // Pilih input detail sesuai tipe baseplate yang dipilih user
     const detailInput =
       type === "4rib" || type === "four"
         ? fourRibType
-        : type === "8rib" || type === "eight"
-          ? eightRibType
-          : {};
+        : type === "8rib4bolt"
+          ? eightRibFourBoltType
+          : type === "8rib" || type === "eight"
+            ? eightRibType
+            : type === "round4rib4bolt"
+              ? roundFourRibFourBoltType
+              : {};
 
     return {
       baseplateType, // tipe baseplate yang dipilih
@@ -409,7 +416,9 @@ export function useReport(paramProjectType) {
         calculatedBaseplate: mergeBaseplate(
           read("baseplateType", {}),
           read("fourRibType", {}),
+          read("eightRibFourBoltType", {}),
           read("eightRibType", {}),
+          read("roundFourRibFourBoltType", {}),
           calculatedBaseplate,
         ),
       }),
@@ -459,6 +468,34 @@ export function useReport(paramProjectType) {
             boxType: boxTypeData,
             rType: rTypeData,
             smartType: smartTypeData,
+          });
+        }
+      } catch {}
+      return null;
+    })();
+
+    // Resolve baseplates from the latest Baseplate calculation when Baseplate is enabled
+    const baseplatesPayload = (() => {
+      if (!baseplateEnabled) return null;
+      if (
+        Array.isArray(calculatedBaseplate?.baseplates) &&
+        calculatedBaseplate.baseplates.length > 0
+      ) {
+        return calculatedBaseplate.baseplates;
+      }
+      try {
+        const baseplateTypeData = read("baseplateType", {});
+        const fourRibTypeData = read("fourRibType", {});
+        const eightRibFourBoltTypeData = read("eightRibFourBoltType", {});
+        const eightRibTypeData = read("eightRibType", {});
+        const roundFourRibFourBoltTypeData = read("roundFourRibFourBoltType", {});
+        if (baseplateTypeData?.type) {
+          return buildBaseplatesPayload({
+            baseplateType: baseplateTypeData,
+            fourRibType: fourRibTypeData,
+            eightRibFourBoltType: eightRibFourBoltTypeData,
+            eightRibType: eightRibTypeData,
+            roundFourRibFourBoltType: roundFourRibFourBoltTypeData,
           });
         }
       } catch {}
@@ -576,6 +613,7 @@ export function useReport(paramProjectType) {
           groundPosition,
           ...(isStandard && embedmentLengthMm !== null ? { embedmentLengthMm } : {}),
           ...(openingPartsPayload ? { openingParts: openingPartsPayload } : {}),
+          ...(baseplatesPayload ? { baseplates: baseplatesPayload } : {}),
         });
 
         const resolvedRunId = runResult?.run?.id || runResult?.id;
@@ -788,6 +826,7 @@ export function useReport(paramProjectType) {
                 groundPosition,
                 ...(isStandard && embedmentLengthMm !== null ? { embedmentLengthMm } : {}),
                 ...(openingPartsPayload ? { openingParts: openingPartsPayload } : {}),
+                ...(baseplatesPayload ? { baseplates: baseplatesPayload } : {}),
               },
             };
 

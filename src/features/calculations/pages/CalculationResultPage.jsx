@@ -99,6 +99,12 @@ export default function CalculationResultPage() {
     const calculatedOp = readSessionJson(`${projectType}_calculatedOp`, null);
     const isCalculatedOp =
       sessionStorage.getItem(`${projectType}_isCalculatedOp`) === "true";
+    const calculatedBaseplate = readSessionJson(
+      `${projectType}_calculatedBaseplate`,
+      null,
+    );
+    const isCalculatedBp =
+      sessionStorage.getItem(`${projectType}_isCalculatedBp`) === "true";
 
     const activeGroundPosition =
       taperPoleStandard?.groundPosition ||
@@ -121,10 +127,18 @@ export default function CalculationResultPage() {
       isCalculatedPole,
       calculatedOp,
       isCalculatedOp,
+      calculatedBaseplate,
+      isCalculatedBp,
     };
   }, [projectType, location.key]);
 
   const isStandardMode = sessionSnapshot.condition?.poleType === "standard";
+  const isEmbedment =
+    sessionSnapshot.condition?.groundPosition === "embedment" ||
+    sessionSnapshot.condition?.installationPole === "embedment" ||
+    sessionSnapshot.taperPoleStandard?.groundPosition === "embedment" ||
+    sessionSnapshot.taperPoleStandard?.installationPole === "embedment";
+  const hasBaseplate = isStandardMode && !isEmbedment;
   // Always keep the Structural summary table identical to the Structural page;
   // any extra opening evaluation height is included only in the generated Report.
   const effectiveStructuralResults = sessionSnapshot.results;
@@ -159,12 +173,32 @@ export default function CalculationResultPage() {
           (typeof sessionSnapshot.calculatedOp.safetyFactor === "number" &&
             sessionSnapshot.calculatedOp.safetyFactor >= 1)),
     );
-    return isStructuralNG || isOpeningNG;
+    const isBaseplateNG = Boolean(
+      hasBaseplate &&
+        sessionSnapshot.calculatedBaseplate &&
+        (String(sessionSnapshot.calculatedBaseplate.status || "").toUpperCase() ===
+          "NG" ||
+          (Array.isArray(sessionSnapshot.calculatedBaseplate.checks) &&
+            sessionSnapshot.calculatedBaseplate.checks.some(
+              (c) =>
+                String(c?.status || "").toUpperCase() === "NG" ||
+                (c?.utilizationRatio != null &&
+                  Number(c.utilizationRatio) >= (c?.limit ?? 1)),
+            )) ||
+          (sessionSnapshot.calculatedBaseplate.governing?.utilizationRatio !=
+            null &&
+            Number(
+              sessionSnapshot.calculatedBaseplate.governing.utilizationRatio,
+            ) >= 1)),
+    );
+    return isStructuralNG || isOpeningNG || isBaseplateNG;
   }, [
     effectiveStructuralResults,
     effectiveStructuralDisplay,
     isStandardMode,
+    hasBaseplate,
     sessionSnapshot.calculatedOp,
+    sessionSnapshot.calculatedBaseplate,
   ]);
 
   // ─── 2. SALESFORCE PROJECT INFORMATION & REPORT COVER STATE ─────────────────
@@ -697,6 +731,9 @@ export default function CalculationResultPage() {
           calculationKey={calculationKey}
           openingResult={
             isStandardMode ? sessionSnapshot.calculatedOp : null
+          }
+          baseplateResult={
+            hasBaseplate ? sessionSnapshot.calculatedBaseplate : null
           }
         />
 

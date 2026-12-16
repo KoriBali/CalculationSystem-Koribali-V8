@@ -714,6 +714,15 @@ export const updateEightRibType = (eightRibType, updates, setEightRibType) => {
   setEightRibType({ ...eightRibType, ...updates });
 };
 
+// FUNCTION: Update baseplate round 4 rib 4 bolt type data
+export const updateRoundFourRibType = (
+  roundFourRibType,
+  updates,
+  setRoundFourRibType,
+) => {
+  setRoundFourRibType({ ...roundFourRibType, ...updates });
+};
+
 // ====================================================
 // Function for Foundation Input
 // ====================================================

@@ -11,10 +11,10 @@ const EIGHT_RIB_DIAGRAM_VIEWS = [
     aspectRatio: "1036 / 882",
     maxWidthClass: "max-w-[340px]",
     pins: [
-      { code: "A", fieldKey: "bpWidthEW", label: "Baseplate Width", unit: "mm", x: 50, y: 11.5 },
-      { code: "B", fieldKey: "anchorPitchEW", label: "Anchor Pitch", unit: "mm", x: 49.5, y: 34.5 },
-      { code: "C", fieldKey: "anchorDia", label: "Anchor Bolt Diameter", unit: "mm", x: 18, y: 77 },
-      { code: "D", fieldKey: "ribAngle", label: "Rib Angle (θ)", unit: "deg", x: 86, y: 64 },
+      { code: "A", fieldKey: "bpWidthEW", label: "Plate Width", unit: "mm", x: 50, y: 11.5 },
+      { code: "B", fieldKey: "anchorPitchEW", label: "Bolt Pitch", unit: "mm", x: 49.5, y: 34.5 },
+      { code: "C", fieldKey: "anchorDia", label: "Bolt Diameter", unit: "mm", x: 18, y: 77 },
+      { code: "D", fieldKey: "ribAngle", label: "Rib Angle (θ)", unit: "deg", x: 86, y: 72.4 },
     ],
   },
   {
@@ -25,7 +25,7 @@ const EIGHT_RIB_DIAGRAM_VIEWS = [
     aspectRatio: "1227 / 534",
     maxWidthClass: "max-w-[400px]",
     pins: [
-      { code: "E", fieldKey: "bpThickness", label: "Baseplate Thickness", unit: "mm", x: 13, y: 90 },
+      { code: "E", fieldKey: "bpThickness", label: "Plate Thickness", unit: "mm", x: 13, y: 90 },
       { code: "F", fieldKey: "ribHeight", label: "Rib Plate Height", unit: "mm", x: 20, y: 60 },
       { code: "G", fieldKey: "weldLeg", label: "Welding Length", unit: "mm", x: 84, y: 17 },
       { code: "H", fieldKey: "ribScallop", label: "Rib Plate Scallop", unit: "mm", x: 87, y: 42 },
@@ -51,9 +51,9 @@ const EIGHT_RIB_MOBILE_SECTIONS = [
     title: "Top View Dimensions",
     diagramViewId: "top-view",
     fields: [
-      { id: "bpWidthEW", code: "A", label: "Baseplate Width", unit: "mm" },
-      { id: "anchorPitchEW", code: "B", label: "Anchor Pitch", unit: "mm" },
-      { id: "anchorDia", code: "C", label: "Anchor Bolt Diameter", unit: "mm" },
+      { id: "bpWidthEW", code: "A", label: "Plate Width", unit: "mm" },
+      { id: "anchorPitchEW", code: "B", label: "Bolt Pitch", unit: "mm" },
+      { id: "anchorDia", code: "C", label: "Bolt Diameter", unit: "mm" },
       { id: "ribAngle", code: "D", label: "Rib Angle (θ)", unit: "deg" },
     ],
   },
@@ -62,7 +62,7 @@ const EIGHT_RIB_MOBILE_SECTIONS = [
     title: "Side View Dimensions",
     diagramViewId: "side-view",
     fields: [
-      { id: "bpThickness", code: "E", label: "Baseplate Thickness", unit: "mm" },
+      { id: "bpThickness", code: "E", label: "Plate Thickness", unit: "mm" },
       { id: "ribHeight", code: "F", label: "Rib Plate Height", unit: "mm" },
       { id: "weldLeg", code: "G", label: "Welding Length", unit: "mm" },
       { id: "ribScallop", code: "H", label: "Rib Plate Scallop", unit: "mm" },
@@ -100,6 +100,7 @@ export function EightRibTypeForm({
   onUpdate,
   errors,
   readOnly = false,
+  extraContent = null,
 }) {
   const isMobile = useIsMobileDiagramViewport();
 
@@ -113,6 +114,7 @@ export function EightRibTypeForm({
         errors={errors}
         onUpdate={onUpdate}
         readOnly={readOnly}
+        extraContent={extraContent}
       />
     );
   }
@@ -142,9 +144,9 @@ export function EightRibTypeForm({
             />
 
             {/* Baseplate Width (EW) — top center */}
-            <div className="absolute top-12 sm:top-0 xl:top-2 left-[50%] -translate-x-1/2 w-[90px] sm:w-[120px] xl:w-[140px]">
-              <label className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap">
-                Baseplate Width <span className="text-red-500 ml-1 font-semibold">*</span>
+            <div className="absolute top-12 sm:top-0 xl:top-2 left-[50%] -translate-x-1/2 w-[90px] sm:w-[120px] xl:w-[140px] flex flex-col items-center">
+              <label className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap text-center">
+                Plate Width <span className="text-red-500 ml-1 font-semibold">*</span>
               </label>
               <div className="relative w-full">
                 <input
@@ -166,12 +168,12 @@ export function EightRibTypeForm({
               </div>
             </div>
 
-            {/* Anchor Pitch (EW) — below Baseplate Width (EW) */}
-            <div className="absolute top-[110px] sm:top-[23%] xl:top-[24%] left-[50%] sm:left-[49.99%] -translate-x-1/2">
-              <label className="block text-xs md:text-sm text-gray-700 mb-1">
-                Anchor Pitch <span className="text-red-500 ml-1 font-semibold">*</span>
+            {/* Bolt Pitch (EW) — below Baseplate Width (EW) */}
+            <div className="absolute top-[110px] sm:top-[23%] xl:top-[24%] left-[50%] sm:left-[49.99%] -translate-x-1/2 w-[90px] sm:w-[120px] xl:w-[140px] flex flex-col items-center">
+              <label className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap text-center">
+                Bolt Pitch <span className="text-red-500 ml-1 font-semibold">*</span>
               </label>
-              <div className="relative w-fit">
+              <div className="relative w-full">
                 <input
                   type="number"
                   step="any"
@@ -182,7 +184,7 @@ export function EightRibTypeForm({
                   onChange={handleChange("anchorPitchEW")}
                   onWheel={(e) => e.target.blur()}
                   title={errors.anchorPitchEW || undefined}
-                  className={`${inputStyle(errors.anchorPitchEW, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-[90px] sm:w-[120px] xl:w-[140px]`}
+                  className={`${inputStyle(errors.anchorPitchEW, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-full`}
                 />
                 <FieldErrorHint message={errors.anchorPitchEW} />
                 <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -194,7 +196,7 @@ export function EightRibTypeForm({
             {/* Baseplate Width (NS) — middle left edge */}
             <div className="hidden absolute top-[71%] -translate-y-1/2 -left-10 xl:-left-12">
               <label className="block text-xs md:text-sm text-gray-700 mb-1">
-                Baseplate Width (NS)
+                Plate Width (NS)
               </label>
               <div className="relative w-fit">
                 <input
@@ -214,10 +216,10 @@ export function EightRibTypeForm({
               </div>
             </div>
 
-            {/* Anchor Pitch (NS) — to the right of Baseplate Width (NS) */}
+            {/* Bolt Pitch (NS) — to the right of Baseplate Width (NS) */}
             <div className="hidden absolute top-[71%] -translate-y-1/2 left-[30%] xl:left-[29%] -translate-x-1/2">
               <label className="block text-xs md:text-sm text-gray-700 mb-1">
-                Anchor Pitch (NS)
+                Bolt Pitch (NS)
               </label>
               <div className="relative w-fit">
                 <input
@@ -237,11 +239,11 @@ export function EightRibTypeForm({
               </div>
             </div>
 
-            {/* Anchor Bolt Diameter + Number of Anchor Bolts side by side */}
+            {/* Bolt Diameter + Number of Anchor Bolts side by side */}
             <div className="absolute top-[62%] sm:top-[72%] xl:top-[73.5%] 2xl:top-[73.5%] -translate-y-1/2 left-[35px] sm:left-[32px] xl:left-[23px] 2xl:left-[23px] -translate-x-1/2 flex flex-col xl:flex-row gap-2 sm:gap-3 xl:gap-2">
               <div className="relative">
                 <label className="w-[100px] sm:w-full block text-xs md:text-sm text-gray-700 mb-1">
-                  Anchor Bolt Diameter <span className="text-red-500 ml-1 font-semibold">*</span>
+                  Bolt Diameter <span className="text-red-500 ml-1 font-semibold">*</span>
                 </label>
                 <div className="relative w-fit">
                   <input
@@ -287,7 +289,7 @@ export function EightRibTypeForm({
             </div>
 
             {/* Rib Angle (θ) — bottom right */}
-            <div className="absolute top-[210px] sm:top-[64%] xl:top-[65%] 2xl:top-[65%] -translate-y-1/2 -right-[60px] sm:-right-[98px] xl:-right-[112px] -translate-x-1/2">
+            <div className="absolute top-[245px] sm:top-[72%] xl:top-[72%] 2xl:top-[72%] -translate-y-1/2 -right-[60px] sm:-right-[98px] xl:-right-[112px] -translate-x-1/2">
               <label className="block text-xs md:text-sm text-gray-700 mb-1">
                 Rib Angle (θ) <span className="text-red-500 ml-1 font-semibold">*</span>
               </label>
@@ -350,7 +352,7 @@ export function EightRibTypeForm({
               {/* Baseplate Thickness */}
               <div className="absolute -bottom-6 sm:-bottom-1 xl:bottom-[4%] left-[3px] sm:-left-[66px] xl:-left-[76px]">
                 <label className="block text-xs md:text-sm text-gray-700 mb-1">
-                  Baseplate Thickness <span className="text-red-500 ml-1 font-semibold">*</span>
+                  Plate Thickness <span className="text-red-500 ml-1 font-semibold">*</span>
                 </label>
                 <div className="relative w-fit">
                   <input
@@ -511,6 +513,8 @@ export function EightRibTypeForm({
           </div>
         </div>
       </div>
+
+      {extraContent}
     </div>
   );
 }

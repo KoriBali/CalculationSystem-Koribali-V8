@@ -93,7 +93,9 @@ export const DATA_KEYS = [
   "smartType",
   "baseplateType",
   "fourRibType",
+  "eightRibFourBoltType",
   "eightRibType",
+  "roundFourRibFourBoltType",
   "foundationType",
   "squareCaisson",
   "roundCaisson",
@@ -526,10 +528,24 @@ export const deserializeWorkingSession = (projectType, draftData) => {
           `${projectType}_fourRibType`,
           typeof bp.fourRibType === "string" ? bp.fourRibType : JSON.stringify(bp.fourRibType)
         );
+      if (bp.eightRibFourBoltType)
+        sessionStorage.setItem(
+          `${projectType}_eightRibFourBoltType`,
+          typeof bp.eightRibFourBoltType === "string"
+            ? bp.eightRibFourBoltType
+            : JSON.stringify(bp.eightRibFourBoltType),
+        );
       if (bp.eightRibType)
         sessionStorage.setItem(
           `${projectType}_eightRibType`,
           typeof bp.eightRibType === "string" ? bp.eightRibType : JSON.stringify(bp.eightRibType)
+        );
+      if (bp.roundFourRibFourBoltType)
+        sessionStorage.setItem(
+          `${projectType}_roundFourRibFourBoltType`,
+          typeof bp.roundFourRibFourBoltType === "string"
+            ? bp.roundFourRibFourBoltType
+            : JSON.stringify(bp.roundFourRibFourBoltType),
         );
       if (bp.calculatedBaseplate)
         sessionStorage.setItem(
@@ -869,7 +885,9 @@ export const saveWorkingSessionToDraft = async (projectType, draftId, defaultTit
             ? {
                 baseplateType: data.baseplateType,
                 fourRibType: data.fourRibType,
+                eightRibFourBoltType: data.eightRibFourBoltType,
                 eightRibType: data.eightRibType,
+                roundFourRibFourBoltType: data.roundFourRibFourBoltType,
                 calculatedBaseplate: data.calculatedBaseplate,
               }
             : null,

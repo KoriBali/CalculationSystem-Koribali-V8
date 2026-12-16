@@ -13,12 +13,15 @@ import {
   Calculator,
   Lock,
   Loader2,
+  CheckCircle,
+  Circle,
 } from "lucide-react";
 
 import { HeaderCalculationPage } from "../../layout/HeaderCalculationPage";
 import { BaseplateType } from "./BaseplateType";
 import { FourRibTypeForm } from "./FourRibTypeForm";
 import { EightRibTypeForm } from "./EightRibTypeForm";
+import { RoundFourRibTypeForm } from "./RoundFourRibTypeForm";
 import { BaseplateResultTable } from "../../tables/baseplate-result/BaseplateResultTable";
 
 import { ToastModal } from "../../modals/ToastModal";
@@ -102,10 +105,14 @@ export default function BaseplateFormView() {
   const {
     baseplateType,
     fourRibType,
+    eightRibFourBoltType,
     eightRibType,
+    roundFourRibFourBoltType,
     baseplateTypeErrors,
     fourRibTypeErrors,
+    eightRibFourBoltTypeErrors,
     eightRibTypeErrors,
+    roundFourRibFourBoltTypeErrors,
     isCalculated,
     showResultsBaseplate,
     calculatedBaseplate,
@@ -115,7 +122,9 @@ export default function BaseplateFormView() {
 
     handleBaseplateTypeUpdate,
     handleFourRibTypeUpdate,
+    handleEightRibFourBoltTypeUpdate,
     handleEightRibTypeUpdate,
+    handleRoundFourRibFourBoltTypeUpdate,
     handleCalculate: runBaseplateCalculate,
     handleFinish,
     handleBack: goBackStep,
@@ -125,6 +134,75 @@ export default function BaseplateFormView() {
 
   const report = useReport(projectType);
   const { isReadOnly } = useReadOnly();
+
+  const selectedConcreteStrength = String(
+    baseplateType?.concreteStrength || "18",
+  );
+  const concreteStrengthOptions = [
+    { value: "18", label: "18" },
+    { value: "21", label: "21" },
+    { value: "24", label: "24" },
+  ];
+
+  const concreteStrengthSelector = (
+    <div
+      id="concreteStrength"
+      className="border-t mx-4 md:mx-6 border-gray-200 pt-5 pb-5"
+    >
+      <label className="block text-xs md:text-sm text-gray-700 mb-2.5">
+        Select Concrete Strength{" "}
+        <span className="text-red-500 ml-1 font-semibold">*</span>
+      </label>
+      <div
+        role="radiogroup"
+        aria-label="Concrete Strength"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 max-w-xl"
+      >
+        {concreteStrengthOptions.map((opt) => {
+          const isSelected = selectedConcreteStrength === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              role="radio"
+              aria-checked={isSelected}
+              disabled={isReadOnly}
+              onClick={() => {
+                if (isReadOnly || isSelected) return;
+                handleBaseplateTypeUpdate({ concreteStrength: opt.value });
+              }}
+              className={`w-full text-left px-3 sm:px-4 py-2 sm:py-2.5 rounded border text-xs md:text-sm flex items-center justify-between gap-2 transition-colors ${isReadOnly
+                ? "cursor-not-allowed opacity-70 border-gray-200 bg-gray-50 text-gray-500"
+                : isSelected
+                  ? "border-blue-500 bg-blue-50/50 text-blue-900 font-reguler cursor-pointer"
+                  : "border-gray-200 hover:border-gray-400 text-gray-700 bg-white cursor-pointer"
+                }`}
+            >
+              <span className="leading-tight font-mono tabular-nums">
+                {opt.label}{" "}
+                <span
+                  className={`font-sans text-xs ${isSelected ? "text-blue-700" : "text-gray-400"
+                    }`}
+                >
+                  N/mm<sup>2</sup>
+                </span>
+              </span>
+              {isSelected ? (
+                <CheckCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500 shrink-0" />
+              ) : (
+                <Circle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-300 shrink-0" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {baseplateTypeErrors?.concreteStrength && (
+        <p className="mt-1.5 text-xs text-red-500">
+          *{baseplateTypeErrors.concreteStrength}
+        </p>
+      )}
+    </div>
+  );
 
   // Check live calculation progress (Baseplate only requires Structural to be accessible;
   // proceeding to Result requires both Opening and Baseplate to be calculated)
@@ -211,12 +289,27 @@ export default function BaseplateFormView() {
         return acc;
       }, {});
       handleFourRibTypeUpdate(emptyState);
+    } else if (baseplateType?.type === "8rib4bolt") {
+      const emptyState = Object.keys(eightRibFourBoltType).reduce((acc, key) => {
+        acc[key] = "";
+        return acc;
+      }, {});
+      handleEightRibFourBoltTypeUpdate(emptyState);
     } else if (baseplateType?.type === "8rib") {
       const emptyState = Object.keys(eightRibType).reduce((acc, key) => {
         acc[key] = "";
         return acc;
       }, {});
       handleEightRibTypeUpdate(emptyState);
+    } else if (baseplateType?.type === "round4rib4bolt") {
+      const emptyState = Object.keys(roundFourRibFourBoltType).reduce(
+        (acc, key) => {
+          acc[key] = "";
+          return acc;
+        },
+        {},
+      );
+      handleRoundFourRibFourBoltTypeUpdate(emptyState);
     }
   };
 
@@ -303,7 +396,7 @@ export default function BaseplateFormView() {
                   <h3 className="text-[#0d3b66] mb-3 flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
                     <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
                     <span>
-                      Baseplate Type{" "}
+                      Select Baseplate Type{" "}
                       <span className="text-red-500 font-semibold">*</span>
                     </span>
                   </h3>
@@ -347,16 +440,40 @@ export default function BaseplateFormView() {
                       onUpdate={handleFourRibTypeUpdate}
                       errors={fourRibTypeErrors}
                       readOnly={isReadOnly}
+                      extraContent={concreteStrengthSelector}
                     />
                   )}
 
-                  {/* 8 Rib type form */}
+                  {/* 8-Rib 4-Bolt type form (independent state, shares 8-Rib diagram layout) */}
+                  {baseplateType?.type === "8rib4bolt" && (
+                    <EightRibTypeForm
+                      eightRibType={eightRibFourBoltType}
+                      onUpdate={handleEightRibFourBoltTypeUpdate}
+                      errors={eightRibFourBoltTypeErrors}
+                      readOnly={isReadOnly}
+                      extraContent={concreteStrengthSelector}
+                    />
+                  )}
+
+                  {/* 8-Rib 8-Bolt type form */}
                   {baseplateType?.type === "8rib" && (
                     <EightRibTypeForm
                       eightRibType={eightRibType}
                       onUpdate={handleEightRibTypeUpdate}
                       errors={eightRibTypeErrors}
                       readOnly={isReadOnly}
+                      extraContent={concreteStrengthSelector}
+                    />
+                  )}
+
+                  {/* Round 4-Rib 4-Bolt type form */}
+                  {baseplateType?.type === "round4rib4bolt" && (
+                    <RoundFourRibTypeForm
+                      roundFourRibType={roundFourRibFourBoltType}
+                      onUpdate={handleRoundFourRibFourBoltTypeUpdate}
+                      errors={roundFourRibFourBoltTypeErrors}
+                      readOnly={isReadOnly}
+                      extraContent={concreteStrengthSelector}
                     />
                   )}
                 </div>
@@ -422,12 +539,11 @@ export default function BaseplateFormView() {
                       disabled={loading}
                       className={`flex justify-center items-center gap-2 px-5 py-2.5 hp:px-4 hp:py-2 md:px-6
                         rounded font-medium text-xs md:text-sm transition-colors
-                        ${
-                          loading
-                            ? "bg-[#0d3b66] text-white opacity-60 cursor-not-allowed shadow-sm"
-                            : isCalculated
-                              ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm cursor-pointer"
-                              : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
+                        ${loading
+                          ? "bg-[#0d3b66] text-white opacity-60 cursor-not-allowed shadow-sm"
+                          : isCalculated
+                            ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm cursor-pointer"
+                            : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
                         }`}
                     >
                       {loading ? (
@@ -475,10 +591,9 @@ export default function BaseplateFormView() {
                         }
                         className={`flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
                           rounded font-medium transition-colors text-xs md:text-sm
-                          ${
-                            !canProceedToResult || loading
-                              ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
-                              : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
+                          ${!canProceedToResult || loading
+                            ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
+                            : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
                           }`}
                       >
                         <span className="hp:hidden">{actionButtonLabel}</span>

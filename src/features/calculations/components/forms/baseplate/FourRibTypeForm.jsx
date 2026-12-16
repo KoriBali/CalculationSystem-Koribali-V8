@@ -11,9 +11,9 @@ const FOUR_RIB_DIAGRAM_VIEWS = [
     aspectRatio: "1027 / 882",
     maxWidthClass: "max-w-[340px]",
     pins: [
-      { code: "A", fieldKey: "bpWidthEW", label: "Baseplate Width", unit: "mm", x: 50, y: 11.5 },
-      { code: "B", fieldKey: "anchorPitchEW", label: "Anchor Pitch", unit: "mm", x: 49, y: 34.5 },
-      { code: "C", fieldKey: "anchorDia", label: "Anchor Bolt Diameter", unit: "mm", x: 17, y: 77 },
+      { code: "A", fieldKey: "bpWidthEW", label: "Plate Width", unit: "mm", x: 50, y: 11.5 },
+      { code: "B", fieldKey: "anchorPitchEW", label: "Bolt Pitch", unit: "mm", x: 49, y: 34.5 },
+      { code: "C", fieldKey: "anchorDia", label: "Bolt Diameter", unit: "mm", x: 17, y: 77 },
     ],
   },
   {
@@ -24,7 +24,7 @@ const FOUR_RIB_DIAGRAM_VIEWS = [
     aspectRatio: "1227 / 534",
     maxWidthClass: "max-w-[400px]",
     pins: [
-      { code: "D", fieldKey: "bpThickness", label: "Baseplate Thickness", unit: "mm", x: 13, y: 90 },
+      { code: "D", fieldKey: "bpThickness", label: "Plate Thickness", unit: "mm", x: 13, y: 90 },
       { code: "E", fieldKey: "ribHeight", label: "Rib Plate Height", unit: "mm", x: 20, y: 58 },
       { code: "F", fieldKey: "weldLeg", label: "Welding Length", unit: "mm", x: 87, y: 16 },
       { code: "G", fieldKey: "ribScallop", label: "Rib Plate Scallop", unit: "mm", x: 91, y: 42 },
@@ -50,9 +50,9 @@ const FOUR_RIB_MOBILE_SECTIONS = [
     title: "Top View Dimensions",
     diagramViewId: "top-view",
     fields: [
-      { id: "bpWidthEW", code: "A", label: "Baseplate Width", unit: "mm" },
-      { id: "anchorPitchEW", code: "B", label: "Anchor Pitch", unit: "mm" },
-      { id: "anchorDia", code: "C", label: "Anchor Bolt Diameter", unit: "mm" },
+      { id: "bpWidthEW", code: "A", label: "Plate Width", unit: "mm" },
+      { id: "anchorPitchEW", code: "B", label: "Bolt Pitch", unit: "mm" },
+      { id: "anchorDia", code: "C", label: "Bolt Diameter", unit: "mm" },
     ],
   },
   {
@@ -60,7 +60,7 @@ const FOUR_RIB_MOBILE_SECTIONS = [
     title: "Side View Dimensions",
     diagramViewId: "side-view",
     fields: [
-      { id: "bpThickness", code: "D", label: "Baseplate Thickness", unit: "mm" },
+      { id: "bpThickness", code: "D", label: "Plate Thickness", unit: "mm" },
       { id: "ribHeight", code: "E", label: "Rib Plate Height", unit: "mm" },
       { id: "weldLeg", code: "F", label: "Welding Length", unit: "mm" },
       { id: "ribScallop", code: "G", label: "Rib Plate Scallop", unit: "mm" },
@@ -98,6 +98,7 @@ export function FourRibTypeForm({
   onUpdate,
   errors,
   readOnly = false,
+  extraContent = null,
 }) {
   const isMobile = useIsMobileDiagramViewport();
 
@@ -111,6 +112,7 @@ export function FourRibTypeForm({
         errors={errors}
         onUpdate={onUpdate}
         readOnly={readOnly}
+        extraContent={extraContent}
       />
     );
   }
@@ -134,9 +136,9 @@ export function FourRibTypeForm({
             />
 
             {/* Baseplate Width (EW) — top center */}
-            <div className="absolute top-12 sm:top-0 xl:top-2 left-[49.6%] -translate-x-1/2 w-[100px] sm:w-[120px] xl:w-[140px]">
-              <label className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap">
-                Baseplate Width <span className="text-red-500 ml-1 font-semibold">*</span>
+            <div className="absolute top-12 sm:top-0 xl:top-2 left-[49.6%] -translate-x-1/2 w-[100px] sm:w-[120px] xl:w-[140px] flex flex-col items-center">
+              <label className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap text-center">
+                Plate Width <span className="text-red-500 ml-1 font-semibold">*</span>
               </label>
               <div className="relative w-full">
                 <input
@@ -158,12 +160,12 @@ export function FourRibTypeForm({
               </div>
             </div>
 
-            {/* Anchor Pitch (EW) — below Baseplate Width (EW) */}
-            <div className="absolute top-[110px] sm:top-[23%] xl:top-[24%] left-[49.6%] -translate-x-1/2">
-              <label className="block text-xs md:text-sm text-gray-700 mb-1">
-                Anchor Pitch <span className="text-red-500 ml-1 font-semibold">*</span>
+            {/* Bolt Pitch (EW) — below Baseplate Width (EW) */}
+            <div className="absolute top-[110px] sm:top-[23%] xl:top-[24%] left-[49.6%] -translate-x-1/2 w-[100px] sm:w-[120px] xl:w-[140px] flex flex-col items-center">
+              <label className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap text-center">
+                Bolt Pitch <span className="text-red-500 ml-1 font-semibold">*</span>
               </label>
-              <div className="relative w-fit">
+              <div className="relative w-full">
                 <input
                   id="anchorPitchEW"
                   type="number"
@@ -174,7 +176,7 @@ export function FourRibTypeForm({
                   onChange={handleChange("anchorPitchEW")}
                   onWheel={(e) => e.target.blur()}
                   title={errors.anchorPitchEW || undefined}
-                  className={`${inputStyle(errors.anchorPitchEW, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-[100px] sm:w-[120px] xl:w-[140px]`}
+                  className={`${inputStyle(errors.anchorPitchEW, readOnly)} pr-6 sm:pr-9 xl:pr-9 w-full`}
                 />
                 <FieldErrorHint message={errors.anchorPitchEW} />
                 <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
@@ -186,7 +188,7 @@ export function FourRibTypeForm({
             {/* Baseplate Width (NS) — middle left edge */}
             <div className="hidden absolute top-[71%] -translate-y-1/2 -left-10 xl:-left-12">
               <label className="block text-xs md:text-sm text-gray-700 mb-1">
-                Baseplate Width (NS)
+                Plate Width (NS)
               </label>
               <div className="relative w-fit">
                 <input
@@ -206,10 +208,10 @@ export function FourRibTypeForm({
               </div>
             </div>
 
-            {/* Anchor Pitch (NS) — to the right of Baseplate Width (NS) */}
+            {/* Bolt Pitch (NS) — to the right of Baseplate Width (NS) */}
             <div className="hidden absolute top-[71%] -translate-y-1/2 left-[20%] xl:left-[29%] -translate-x-1/2">
               <label className="block text-xs md:text-sm text-gray-700 mb-1">
-                Anchor Pitch (NS)
+                Bolt Pitch (NS)
               </label>
               <div className="relative w-fit">
                 <input
@@ -229,11 +231,11 @@ export function FourRibTypeForm({
               </div>
             </div>
 
-            {/* Anchor Bolt Diameter + Number of Anchor Bolts side by side */}
+            {/* Bolt Diameter + Number of Anchor Bolts side by side */}
             <div className="absolute top-[63%] sm:top-[73%] xl:top-[73.5%] 2xl:top-[73.5%] -translate-y-1/2 left-[35px] sm:left-[28px] xl:left-[18px] -translate-x-1/2 flex flex-col xl:flex-row gap-2 sm:gap-3 xl:gap-2">
               <div className="relative">
                 <label className="w-[100px] sm:w-full block text-xs md:text-sm text-gray-700 mb-1">
-                  Anchor Bolt Diameter <span className="text-red-500 ml-1 font-semibold">*</span>
+                  Bolt Diameter <span className="text-red-500 ml-1 font-semibold">*</span>
                 </label>
                 <div className="relative w-fit">
                   <input
@@ -317,7 +319,7 @@ export function FourRibTypeForm({
               {/* Baseplate Thickness */}
               <div className="absolute -bottom-6 sm:-bottom-1 xl:bottom-[4%] left-[3px] sm:-left-[66px] xl:-left-[76px]">
                 <label className="block text-xs md:text-sm text-gray-700 mb-1">
-                  Baseplate Thickness <span className="text-red-500 ml-1 font-semibold">*</span>
+                  Plate Thickness <span className="text-red-500 ml-1 font-semibold">*</span>
                 </label>
                 <div className="relative w-fit">
                   <input
@@ -479,6 +481,8 @@ export function FourRibTypeForm({
           </div>
         </div>
       </div>
+
+      {extraContent}
     </div>
   );
 }

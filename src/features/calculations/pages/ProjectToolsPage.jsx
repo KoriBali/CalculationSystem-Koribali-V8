@@ -439,7 +439,9 @@ export default function ProjectToolsPage() {
       sessionStorage.removeItem("lighting-project_lastStructuralPayload");
       sessionStorage.removeItem("lighting-project_baseplateType");
       sessionStorage.removeItem("lighting-project_fourRibType");
+      sessionStorage.removeItem("lighting-project_eightRibFourBoltType");
       sessionStorage.removeItem("lighting-project_eightRibType");
+      sessionStorage.removeItem("lighting-project_roundFourRibFourBoltType");
       sessionStorage.removeItem("lighting-project_calculatedBaseplate");
       sessionStorage.removeItem("lighting-project_isCalculatedBp");
       sessionStorage.removeItem("lighting-project_showResultsBaseplate");
@@ -940,7 +942,9 @@ export default function ProjectToolsPage() {
         sessionStorage.removeItem("lighting-project_calculatedBaseplate");
         sessionStorage.removeItem("lighting-project_isCalculatedBp");
         sessionStorage.removeItem("lighting-project_showResultsBaseplate");
+        sessionStorage.removeItem("lighting-project_eightRibFourBoltType");
         sessionStorage.removeItem("lighting-project_eightRibType");
+        sessionStorage.removeItem("lighting-project_roundFourRibFourBoltType");
         if (!isEmbedment) {
           sessionStorage.setItem(
             "lighting-project_baseplateType",

@@ -181,7 +181,7 @@ export default function OpeningFormView() {
   const momentSourceSelector = (
     <div className="border-t mx-4 md:mx-6 border-gray-200 pt-5 pb-5">
       <label className="block text-xs md:text-sm text-gray-700 mb-2.5">
-        Moment Evaluation Height{" "}
+        Select Moment Evaluation Height{" "}
         <span className="text-red-500 ml-1 font-semibold">*</span>
       </label>
       <div
@@ -429,7 +429,7 @@ export default function OpeningFormView() {
                   <h3 className="text-[#0d3b66] mb-3 flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
                     <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
                     <span>
-                      Opening Type{" "}
+                      Select Opening Type{" "}
                       <span className="text-red-500 font-semibold">*</span>
                     </span>
                   </h3>

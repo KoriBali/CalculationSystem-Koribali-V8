@@ -1345,6 +1345,1420 @@ const createOpeningDedicatedBlocks = (officialReport = null) => {
   });
 };
 
+/**
+ * Normalisasi `officialReport.baseplates` (array atau single object) menjadi array baseplate.
+ */
+const normalizeBaseplates = (officialReport = null) => {
+  const raw = officialReport?.baseplates;
+  if (Array.isArray(raw)) return raw.filter(Boolean);
+  if (raw && typeof raw === "object") return [raw];
+  return [];
+};
+
+/**
+ * Dedicated 1-page block: ■角ベース柱脚部の検討 (Square 4-Rib 4-Bolt Baseplate — 1 halaman A4 tersendiri setelah Opening)
+ */
+const createBaseplateSquare4Rib4BoltDedicatedBlock = (bp = {}, index = 0) => {
+  const geom = bp?.geometry ?? {};
+  const anchor = bp?.anchorBolt ?? {};
+  const plate = bp?.plate ?? {};
+  const checks = Array.isArray(bp?.checks) ? bp.checks : [];
+
+  const anchorCheck =
+    checks.find(
+      (c) => String(c?.check || "").toLowerCase() === "anchor_tension",
+    ) || {};
+  const plateCheck =
+    checks.find(
+      (c) => String(c?.check || "").toLowerCase() === "plate_bending",
+    ) || {};
+
+  const pickNum = (val, formatter) =>
+    val !== undefined && val !== null && val !== "" ? formatter(val) : "";
+
+  const resolveCheckStatus = (chk) => {
+    const rawStress = chk?.calculatedStressNMm2;
+    const rawAllow = chk?.allowableStressNMm2;
+    const hasStatus = chk?.status != null && chk.status !== "";
+    const isOk = hasStatus
+      ? String(chk.status).toLowerCase() === "ok"
+      : rawStress != null &&
+          rawAllow != null &&
+          !Number.isNaN(Number(rawStress)) &&
+          !Number.isNaN(Number(rawAllow))
+        ? Number(rawStress) <= Number(rawAllow)
+        : true;
+    return {
+      stress: pickNum(rawStress, toFixed1),
+      allow: formatAllowableStress(rawAllow),
+      comparisonOp: isOk ? "<" : ">",
+      statusText: hasStatus ? (isOk ? "O.K" : "N.G") : "",
+    };
+  };
+
+  const anchorResult = resolveCheckStatus(anchorCheck);
+  const plateResult = resolveCheckStatus(plateCheck);
+
+  const momentDisplay = pickNum(bp?.maxCombinedMomentNm, toFixed1);
+  const concreteStrengthDisplay = formatAllowableStress(
+    bp?.concreteStrengthNMm2,
+  );
+  const plateThicknessDisplay = formatAllowableStress(bp?.plateThicknessMm);
+  const boltDiaDisplay = formatAllowableStress(bp?.boltDiameterMm);
+  const totalBoltCountDisplay = formatRawVal(anchor?.totalBoltCount);
+  const tensionBoltCountDisplay = formatRawVal(anchor?.tensionSideBoltCount);
+  const boltAreaDisplay = pickNum(anchor?.crossSectionAreaPerBoltCm2, toFixed2);
+  const tensionForceDisplay = pickNum(anchor?.tensionForcePerBoltN, toFixed1);
+  const adhesionStressDisplay = pickNum(
+    anchor?.allowableAdhesionStressNMm2,
+    toFixed2,
+  );
+  const adhesionLengthDisplay = pickNum(
+    anchor?.calculatedAdhesionLengthMm,
+    toFixed1,
+  );
+
+  const plateMomentDisplay = pickNum(plate?.bendingEffectValue, toFixed1);
+  const plateMomentUnit = plate?.bendingEffectUnit || "N.mm";
+
+  const diagValues = {
+    plateThk: plateThicknessDisplay,
+    s: formatAllowableStress(geom?.tensionBoltToCompressionEdgeMm),
+    edgeDist: formatAllowableStress(geom?.distanceBoltToPlateSideMm),
+    boltSpec: `${totalBoltCountDisplay}\u2212 M${boltDiaDisplay}`,
+    width: formatAllowableStress(bp?.widthMm),
+    pitch: formatAllowableStress(bp?.boltPitchMm),
+    l1: pickNum(geom?.plateLeverArmL1Mm, toFixed1),
+    b1: pickNum(geom?.effectiveWidthB1Mm, toFixed1),
+    b2: pickNum(geom?.diagonalWidthB2Mm, toFixed1),
+  };
+
+  return {
+    id: `baseplate-4rib4bolt-page-${index}`,
+    dedicatedPage: true,
+    renderPage: ({ pageNumber, cover }) => (
+      <div className="page-preview">
+        <div className="page-a4">
+          <div className="page-header">
+            <span>No. {formatReportDash(cover?.calculationNumber ?? "")}</span>
+            <span className="ml-[16px]">
+              P{"\u2212"}
+              {pageNumber}
+            </span>
+          </div>
+          <div className="page1-content">
+            <section className="pt-[8px]">
+              <h2 className="page1-title">
+                <span className="jp tracking-[0.08em]">
+                  ■角ベース柱脚部の検討
+                </span>
+              </h2>
+
+              {/* 1). 設計基準 */}
+              <div className="flex justify-start ml-[22px] mt-[8px]">
+                <span className="page1-number">1).</span>
+                <span className="page1-text tracking-[0.08em] jp">
+                  設計基準：JIL日本照明器具工業会規格に準拠する。
+                </span>
+              </div>
+
+              {/* 2). 仕様図 */}
+              <div className="mt-[14px]">
+                <div className="flex justify-start ml-[22px]">
+                  <span className="page1-number">2).</span>
+                  <span className="page1-text tracking-[0.1em] jp">仕様図</span>
+                </div>
+
+                <div className="ml-[42px] mt-[2px]">
+                  <div className="jp tracking-[0.08em]">・存在応力</div>
+                  <div className="ml-[18px]">
+                    <span className="jp tracking-[0.08em]">曲げモーメント</span>
+                    <span className="ml-[8px]">
+                      M =
+                      <span className="ml-[4px] mr-[4px]">{momentDisplay}</span>
+                      N・m
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-[10px] flex justify-center">
+                  <svg
+                    viewBox="-45 -30 855 615"
+                    className="w-[152mm] max-w-full h-auto block"
+                    role="img"
+                    aria-label="角ベース柱脚部仕様図"
+                  >
+                    <image
+                      href="/images/baseplate-square-4rib-4bolt-report.png"
+                      x="0"
+                      y="0"
+                      width="682"
+                      height="575"
+                    />
+                    <g
+                      fill="#000"
+                      fontSize="17.85"
+                      fontFamily='"ReportTimesNumbers", "IPAex Mincho", serif'
+                    >
+                      {/* Callout kiri atas: t25 */}
+                      <text
+                        x="120"
+                        y="25"
+                        textAnchor="end"
+                        dominantBaseline="central"
+                      >
+                        t{diagValues.plateThk}
+                      </text>
+
+                      {/* Dimensi atas kiri: S = 300 */}
+                      <text
+                        x="324"
+                        y="-6"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        S = {diagValues.s}
+                      </text>
+
+                      {/* Dimensi atas kanan: 50 */}
+                      <text
+                        x="502"
+                        y="-6"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        {diagValues.edgeDist}
+                      </text>
+
+                      {/* Callout kanan atas: 4- M24 */}
+                      <text
+                        x="664"
+                        y="25"
+                        textAnchor="start"
+                        dominantBaseline="central"
+                      >
+                        {diagValues.boltSpec}
+                      </text>
+
+                      {/* Dimensi vertikal kiri luar: width 350 */}
+                      <text
+                        x="-10"
+                        y="262"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        transform="rotate(-90 -10 259)"
+                      >
+                        {diagValues.width}
+                      </text>
+
+                      {/* Dimensi vertikal kiri dalam: pitch 250 */}
+                      <text
+                        x="62"
+                        y="262"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        transform="rotate(-90 62 258)"
+                      >
+                        {diagValues.pitch}
+                      </text>
+
+                      {/* Dimensi miring kanan atas: L1 = 53.0 */}
+                      <text
+                        x="617"
+                        y="210"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        transform="rotate(45 617 208)"
+                      >
+                        L1 = {diagValues.l1}
+                      </text>
+
+                      {/* Callout kanan bawah atas: B1 = 141.4 */}
+                      <text
+                        x="688"
+                        y="496"
+                        textAnchor="start"
+                        dominantBaseline="central"
+                      >
+                        B1 = {diagValues.b1}
+                      </text>
+
+                      {/* Callout kanan bawah bawah: B2 = 247.5 */}
+                      <text
+                        x="688"
+                        y="558"
+                        textAnchor="start"
+                        dominantBaseline="central"
+                      >
+                        B2 = {diagValues.b2}
+                      </text>
+
+                      {/* 基礎体の設計基準強度 Fc (sejajar B1 di bawah kiri plat) */}
+                      <text
+                        x="296"
+                        y="496"
+                        textAnchor="end"
+                        dominantBaseline="central"
+                      >
+                        基礎体の設計基準強度 Fc = {concreteStrengthDisplay} N/mm
+                        <tspan fontSize="12" dy="-5">
+                          2
+                        </tspan>
+                      </text>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+
+              {/* 3). アンカーボルトの検討 */}
+              <div className="mt-[18px] flex flex-col">
+                <div className="flex justify-start ml-[22px] items-baseline">
+                  <span className="page1-number">3).</span>
+                  <span className="page1-text tracking-[0.1em] jp">
+                    アンカーボルトの検討
+                  </span>
+                  <span className="ml-[24px] jp tracking-[0.06em]">
+                    ボルトの許容引張応力度
+                  </span>
+                  <span className="ml-[8px]">
+                    sft =
+                    <span className="ml-[4px] mr-[4px]">
+                      {anchorResult.allow}
+                    </span>
+                    N/mm<sup>2</sup>
+                  </span>
+                </div>
+
+                <div className="ml-[72px] mt-[4px] flex items-baseline">
+                  <span>{diagValues.boltSpec}</span>
+                  <span className="ml-[42px]">
+                    a =
+                    <span className="ml-[4px] mr-[4px]">{boltAreaDisplay}</span>
+                    cm<sup>2</sup>/<span className="jp">本</span>
+                  </span>
+                </div>
+
+                <div className="ml-[42px] mt-[4px]">
+                  <div className="jp tracking-[0.08em]">
+                    ・ボルト1本当りの引張力
+                  </div>
+                  <div className="ml-[44px]">
+                    T = 8・M/(7・n・S) =
+                    <span className="ml-[4px] mr-[4px]">
+                      {tensionForceDisplay}
+                    </span>
+                    N
+                  </div>
+                  <div className="ml-[104px]">
+                    <span>n:</span>
+                    <span className="jp tracking-[0.06em]">
+                      引張側ボルト本数
+                    </span>
+                    <span className="ml-[4px]">
+                      =
+                      <span className="ml-[4px] mr-[4px]">
+                        {tensionBoltCountDisplay}
+                      </span>
+                      <span className="jp">本</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="ml-[42px] mt-[6px]">
+                  <div className="jp tracking-[0.08em]">・強度判定</div>
+                  <div className="ml-[44px] mt-[2px] inline-block border-b border-black pb-[3px] pr-[24px]">
+                    <span className="tracking-[0.06em]">σt = T/a =</span>
+                    <span className="ml-[4px] mr-[4px]">
+                      {anchorResult.stress}
+                    </span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="mx-[8px]">
+                      {anchorResult.comparisonOp}
+                    </span>
+                    <span className="mr-[4px]">{anchorResult.allow}</span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="ml-[2px]">
+                      {anchorResult.statusText
+                        ? `・・・${anchorResult.statusText}`
+                        : "・・・"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="ml-[42px] mt-[10px]">
+                  <div className="flex items-baseline flex-wrap">
+                    <span className="jp tracking-[0.08em]">
+                      ・必要埋込み長の算定
+                    </span>
+                    <span className="ml-[20px]">
+                      d:<span className="jp">ボルト径</span> ,
+                    </span>
+                    <span className="ml-[14px]">
+                      fa:<span className="jp">許容付着応力度</span>
+                    </span>
+                    <span className="ml-[10px]">
+                      fa =
+                      <span className="ml-[4px] mr-[4px]">
+                        {adhesionStressDisplay}
+                      </span>
+                      N/mm<sup>2</sup>
+                    </span>
+                  </div>
+                  <div className="ml-[44px] mt-[2px]">
+                    L = T/(π・d・fa) =
+                    <span className="ml-[4px] mr-[4px]">
+                      {adhesionLengthDisplay}
+                    </span>
+                    mm<span className="jp">以上</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4). ベースプレートの検討 */}
+              <div className="mt-[18px] flex flex-col">
+                <div className="flex justify-start ml-[22px] items-baseline">
+                  <span className="page1-number">4).</span>
+                  <span className="page1-text tracking-[0.1em] jp">
+                    ベースプレートの検討
+                  </span>
+                  <span className="ml-[24px] jp tracking-[0.06em]">
+                    許容曲げ応力度
+                  </span>
+                  <span className="ml-[8px]">
+                    sfb =
+                    <span className="ml-[4px] mr-[4px]">
+                      {plateResult.allow}
+                    </span>
+                    N/mm<sup>2</sup>
+                  </span>
+                </div>
+
+                <div className="ml-[72px] mt-[4px]">
+                  PL{"\u2212"} t {plateThicknessDisplay}
+                </div>
+
+                <div className="ml-[42px] mt-[4px]">
+                  <div className="jp tracking-[0.08em]">
+                    ・ベースプレートに生ずる曲げモーメント
+                  </div>
+                  <div className="ml-[44px]">
+                    M1 = T・L1 =
+                    <span className="ml-[4px] mr-[4px]">
+                      {plateMomentDisplay}
+                    </span>
+                    {plateMomentUnit}
+                  </div>
+                </div>
+
+                <div className="ml-[42px] mt-[8px]">
+                  <div className="jp tracking-[0.08em]">・強度判定</div>
+                  <div className="ml-[44px] mt-[2px] inline-block border-b border-black pb-[3px] pr-[24px]">
+                    <span className="tracking-[0.06em]">
+                      σb = 6・M1/(B1・t<sup>2</sup>) =
+                    </span>
+                    <span className="ml-[4px] mr-[4px]">
+                      {plateResult.stress}
+                    </span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="mx-[8px]">{plateResult.comparisonOp}</span>
+                    <span className="mr-[4px]">{plateResult.allow}</span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="ml-[2px]">
+                      {plateResult.statusText
+                        ? `・・・${plateResult.statusText}`
+                        : "・・・"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    ),
+  };
+};
+
+/**
+ * Dedicated 1-page block: ■角ベース柱脚部の検討
+ * (Square 8-Rib 4-Bolt & 8-Rib 8-Bolt Baseplate — 1 halaman A4 tersendiri setelah Opening)
+ */
+const createBaseplateSquare8RibDedicatedBlock = (
+  bp = {},
+  index = 0,
+  variant = "8rib4bolt",
+) => {
+  const isEightBolt = variant === "8rib8bolt";
+  const geom = bp?.geometry ?? {};
+  const anchor = bp?.anchorBolt ?? {};
+  const plate = bp?.plate ?? {};
+  const checks = Array.isArray(bp?.checks) ? bp.checks : [];
+
+  const anchorCheck =
+    checks.find(
+      (c) => String(c?.check || "").toLowerCase() === "anchor_tension",
+    ) || {};
+  const plateCheck =
+    checks.find(
+      (c) => String(c?.check || "").toLowerCase() === "plate_bending",
+    ) || {};
+
+  const pickNum = (val, formatter) =>
+    val !== undefined && val !== null && val !== "" ? formatter(val) : "";
+
+  const resolveCheckStatus = (chk) => {
+    const rawStress = chk?.calculatedStressNMm2;
+    const rawAllow = chk?.allowableStressNMm2;
+    const hasStatus = chk?.status != null && chk.status !== "";
+    const isOk = hasStatus
+      ? String(chk.status).toLowerCase() === "ok"
+      : rawStress != null &&
+          rawAllow != null &&
+          !Number.isNaN(Number(rawStress)) &&
+          !Number.isNaN(Number(rawAllow))
+        ? Number(rawStress) <= Number(rawAllow)
+        : true;
+    return {
+      stress: pickNum(rawStress, toFixed1),
+      allow: formatAllowableStress(rawAllow),
+      comparisonOp: isOk ? "<" : ">",
+      statusText: hasStatus ? (isOk ? "O.K" : "N.G") : "",
+    };
+  };
+
+  const anchorResult = resolveCheckStatus(anchorCheck);
+  const plateResult = resolveCheckStatus(plateCheck);
+
+  const momentDisplay = pickNum(bp?.maxCombinedMomentNm, toFixed1);
+  const concreteStrengthDisplay = formatAllowableStress(
+    bp?.concreteStrengthNMm2,
+  );
+  const plateThicknessDisplay = formatAllowableStress(bp?.plateThicknessMm);
+  const boltDiaDisplay = formatAllowableStress(bp?.boltDiameterMm);
+  const totalBoltCountDisplay = formatRawVal(anchor?.totalBoltCount);
+  const tensionBoltCountDisplay = formatRawVal(anchor?.tensionSideBoltCount);
+  const boltAreaDisplay = pickNum(anchor?.crossSectionAreaPerBoltCm2, toFixed2);
+  const tensionForceDisplay = pickNum(anchor?.tensionForcePerBoltN, toFixed1);
+  const adhesionStressDisplay = pickNum(
+    anchor?.allowableAdhesionStressNMm2,
+    toFixed2,
+  );
+  const adhesionLengthDisplay = pickNum(
+    anchor?.calculatedAdhesionLengthMm,
+    toFixed1,
+  );
+
+  const plateMomentDisplay = pickNum(plate?.bendingEffectValue, toFixed1);
+  const plateMomentUnit = plate?.bendingEffectUnit || "N.m/m";
+
+  const halfPitchNum =
+    bp?.boltPitchMm !== undefined &&
+    bp?.boltPitchMm !== null &&
+    bp?.boltPitchMm !== "" &&
+    !Number.isNaN(Number(bp.boltPitchMm))
+      ? Number(bp.boltPitchMm) / 2
+      : null;
+
+  const diagValues = {
+    plateThk: plateThicknessDisplay,
+    s: formatAllowableStress(geom?.tensionBoltToCompressionEdgeMm),
+    edgeDist: formatAllowableStress(geom?.distanceBoltToPlateSideMm),
+    boltSpec: `${totalBoltCountDisplay}\u2212 M${boltDiaDisplay}`,
+    width: formatAllowableStress(bp?.widthMm),
+    pitch: formatAllowableStress(bp?.boltPitchMm),
+    halfPitch: formatAllowableStress(halfPitchNum),
+    g: pickNum(geom?.ribDistributionGMm, toFixed1),
+    h: pickNum(geom?.ribDistributionHMm, toFixed1),
+    ribAngle: formatAllowableStress(geom?.ribAngleDeg ?? bp?.ribAngleDeg),
+  };
+
+  return {
+    id: isEightBolt
+      ? `baseplate-8rib8bolt-page-${index}`
+      : `baseplate-8rib4bolt-page-${index}`,
+    dedicatedPage: true,
+    renderPage: ({ pageNumber, cover }) => (
+      <div className="page-preview">
+        <div className="page-a4">
+          <div className="page-header">
+            <span>No. {formatReportDash(cover?.calculationNumber ?? "")}</span>
+            <span className="ml-[16px]">
+              P{"\u2212"}
+              {pageNumber}
+            </span>
+          </div>
+          <div className="page1-content">
+            <section className="pt-[8px]">
+              <h2 className="page1-title">
+                <span className="jp tracking-[0.08em]">
+                  ■角ベース柱脚部の検討
+                </span>
+              </h2>
+
+              {/* 1). 設計基準 */}
+              <div className="flex justify-start ml-[22px] mt-[8px]">
+                <span className="page1-number">1).</span>
+                <span className="page1-text tracking-[0.08em] jp">
+                  設計基準：JIL日本照明器具工業会規格に準拠する。
+                </span>
+              </div>
+
+              {/* 2). 仕様図 */}
+              <div className="mt-[14px]">
+                <div className="flex justify-start ml-[22px]">
+                  <span className="page1-number">2).</span>
+                  <span className="page1-text tracking-[0.1em] jp">仕様図</span>
+                </div>
+
+                <div className="ml-[42px] mt-[2px]">
+                  <div className="jp tracking-[0.08em]">・存在応力</div>
+                  <div className="ml-[18px]">
+                    <span className="jp tracking-[0.08em]">曲げモーメント</span>
+                    <span className="ml-[8px]">
+                      M =
+                      <span className="ml-[4px] mr-[4px]">{momentDisplay}</span>
+                      N・m
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-[10px] flex justify-center">
+                  <svg
+                    viewBox="-40 -30 755 665"
+                    className="w-[134mm] max-w-full h-auto block"
+                    role="img"
+                    aria-label={
+                      isEightBolt
+                        ? "角ベース柱脚部仕様図 (8リブ8ボルト)"
+                        : "角ベース柱脚部仕様図 (8リブ4ボルト)"
+                    }
+                  >
+                    <image
+                      href={
+                        isEightBolt
+                          ? "/images/baseplate-square-8rib-8bolt-report.png"
+                          : "/images/baseplate-square-8rib-4bolt-report.png"
+                      }
+                      x="0"
+                      y="0"
+                      width="694"
+                      height="588"
+                    />
+                    <g
+                      fill="#000"
+                      fontSize="17.9"
+                      fontFamily='"ReportTimesNumbers", "IPAex Mincho", serif'
+                    >
+                      {/* Dimensi atas kiri: S = 350 */}
+                      <text
+                        x="308"
+                        y="-9"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        S = {diagValues.s}
+                      </text>
+
+                      {/* Dimensi atas kanan: 50 */}
+                      <text
+                        x="505"
+                        y="-9"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        {diagValues.edgeDist}
+                      </text>
+
+                      {/* Callout kiri atas: t22 */}
+                      <text
+                        x="74"
+                        y="54"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        t{diagValues.plateThk}
+                      </text>
+
+                      {/* Callout atas tengah-kiri: G = 117.2 */}
+                      <text
+                        x="279"
+                        y="54"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        G = {diagValues.g}
+                      </text>
+
+                      {/* Dimensi atas tengah-kanan: H = 67.2 */}
+                      <text
+                        x="435"
+                        y="54"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        H = {diagValues.h}
+                      </text>
+
+                      {/* Callout kanan atas: 4− M24 */}
+                      <text
+                        x="632"
+                        y="54"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        {diagValues.boltSpec}
+                      </text>
+
+                      {/* Dimensi vertikal kiri luar: width 400 */}
+                      <text
+                        x="-14"
+                        y="319"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        transform="rotate(-90 -14 316)"
+                      >
+                        {diagValues.width}
+                      </text>
+
+                      {/* Dimensi vertikal kiri dalam: pitch 300 (4-bolt) atau 2x setengah pitch 150 (8-bolt) */}
+                      {isEightBolt ? (
+                        <>
+                          <text
+                            x="52"
+                            y="250"
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            transform="rotate(-90 52 247)"
+                          >
+                            {diagValues.halfPitch}
+                          </text>
+                          <text
+                            x="52"
+                            y="385"
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            transform="rotate(-90 52 382)"
+                          >
+                            {diagValues.halfPitch}
+                          </text>
+                        </>
+                      ) : (
+                        <text
+                          x="52"
+                          y="317"
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          transform="rotate(-90 52 314)"
+                        >
+                          {diagValues.pitch}
+                        </text>
+                      )}
+
+                      {/* Dimensi vertikal kanan: H = 67.2 */}
+                      <text
+                        x="613"
+                        y="207"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        transform="rotate(-90 613 207)"
+                      >
+                        H = {diagValues.h}
+                      </text>
+
+                      {/* Callout kanan bawah: G = 117.2 */}
+                      <text
+                        x="641"
+                        y="366"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        G = {diagValues.g}
+                      </text>
+
+                      {/* Sudut rib dalam busur bawah: 45° */}
+                      <text
+                        x="332"
+                        y="567"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        {diagValues.ribAngle}°
+                      </text>
+
+                      {/* 基礎体の設計基準強度 Fc (rata tengah di bawah busur sudut) */}
+                      <text
+                        x="332"
+                        y="614"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        基礎体の設計基準強度 Fc = {concreteStrengthDisplay} N/mm
+                        <tspan fontSize="12" dy="-5">
+                          2
+                        </tspan>
+                      </text>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+
+              {/* 3). アンカーボルトの検討 */}
+              <div className="mt-[18px] flex flex-col">
+                <div className="flex justify-start ml-[22px] items-baseline">
+                  <span className="page1-number">3).</span>
+                  <span className="page1-text tracking-[0.1em] jp">
+                    アンカーボルトの検討
+                  </span>
+                  <span className="ml-[24px] jp tracking-[0.06em]">
+                    ボルトの許容引張応力度
+                  </span>
+                  <span className="ml-[8px]">
+                    sft =
+                    <span className="ml-[4px] mr-[4px]">
+                      {anchorResult.allow}
+                    </span>
+                    N/mm<sup>2</sup>
+                  </span>
+                </div>
+
+                <div className="ml-[72px] mt-[4px] flex items-baseline">
+                  <span>{diagValues.boltSpec}</span>
+                  <span className="ml-[42px]">
+                    a =
+                    <span className="ml-[4px] mr-[4px]">{boltAreaDisplay}</span>
+                    cm<sup>2</sup>/<span className="jp">本</span>
+                  </span>
+                </div>
+
+                <div className="ml-[42px] mt-[4px]">
+                  <div className="jp tracking-[0.08em]">
+                    ・ボルト1本当りの引張力
+                  </div>
+                  <div className="ml-[44px]">
+                    T = 8・M/(7・n・S) =
+                    <span className="ml-[4px] mr-[4px]">
+                      {tensionForceDisplay}
+                    </span>
+                    N
+                  </div>
+                  <div className="ml-[104px]">
+                    <span>n:</span>
+                    <span className="jp tracking-[0.06em]">
+                      引張側ボルト本数
+                    </span>
+                    <span className="ml-[4px]">
+                      =
+                      <span className="ml-[4px] mr-[4px]">
+                        {tensionBoltCountDisplay}
+                      </span>
+                      <span className="jp">本</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="ml-[42px] mt-[6px]">
+                  <div className="jp tracking-[0.08em]">・強度判定</div>
+                  <div className="ml-[44px] mt-[2px] inline-block border-b border-black pb-[3px] pr-[24px]">
+                    <span className="tracking-[0.06em]">σt = T/a =</span>
+                    <span className="ml-[4px] mr-[4px]">
+                      {anchorResult.stress}
+                    </span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="mx-[8px]">
+                      {anchorResult.comparisonOp}
+                    </span>
+                    <span className="mr-[4px]">{anchorResult.allow}</span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="ml-[2px]">
+                      {anchorResult.statusText
+                        ? `・・・${anchorResult.statusText}`
+                        : "・・・"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="ml-[42px] mt-[10px]">
+                  <div className="flex items-baseline flex-wrap">
+                    <span className="jp tracking-[0.08em]">
+                      ・必要埋込み長の算定
+                    </span>
+                    <span className="ml-[20px]">
+                      d:<span className="jp">ボルト径</span> ,
+                    </span>
+                    <span className="ml-[14px]">
+                      fa:<span className="jp">許容付着応力度</span>
+                    </span>
+                    <span className="ml-[10px]">
+                      fa =
+                      <span className="ml-[4px] mr-[4px]">
+                        {adhesionStressDisplay}
+                      </span>
+                      N/mm<sup>2</sup>
+                    </span>
+                  </div>
+                  <div className="ml-[44px] mt-[2px]">
+                    L = T/(π・d・fa) =
+                    <span className="ml-[4px] mr-[4px]">
+                      {adhesionLengthDisplay}
+                    </span>
+                    mm<span className="jp">以上</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4). ベースプレートの検討 */}
+              <div className="mt-[18px] flex flex-col">
+                <div className="flex justify-start ml-[22px] items-baseline">
+                  <span className="page1-number">4).</span>
+                  <span className="page1-text tracking-[0.1em] jp">
+                    ベースプレートの検討
+                  </span>
+                  <span className="ml-[24px] jp tracking-[0.06em]">
+                    許容曲げ応力度
+                  </span>
+                  <span className="ml-[8px]">
+                    sfb =
+                    <span className="ml-[4px] mr-[4px]">
+                      {plateResult.allow}
+                    </span>
+                    N/mm<sup>2</sup>
+                  </span>
+                </div>
+
+                <div className="ml-[72px] mt-[4px]">
+                  PL{"\u2212"} t {plateThicknessDisplay}
+                </div>
+
+                <div className="ml-[42px] mt-[4px]">
+                  <div className="jp tracking-[0.08em]">
+                    ・ベースプレートに生ずる曲げモーメント
+                  </div>
+                  <div className="ml-[44px]">
+                    M1 = (T/2)・H/G =
+                    <span className="ml-[4px] mr-[4px]">
+                      {plateMomentDisplay}
+                    </span>
+                    {plateMomentUnit}
+                  </div>
+                </div>
+
+                <div className="ml-[42px] mt-[8px]">
+                  <div className="jp tracking-[0.08em]">・強度判定</div>
+                  <div className="ml-[44px] mt-[2px] inline-block border-b border-black pb-[3px] pr-[24px]">
+                    <span className="tracking-[0.06em]">
+                      σb = 6・M1/t<sup>2</sup> =
+                    </span>
+                    <span className="ml-[4px] mr-[4px]">
+                      {plateResult.stress}
+                    </span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="mx-[8px]">{plateResult.comparisonOp}</span>
+                    <span className="mr-[4px]">{plateResult.allow}</span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="ml-[2px]">
+                      {plateResult.statusText
+                        ? `・・・${plateResult.statusText}`
+                        : "・・・"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    ),
+  };
+};
+
+/**
+ * Dedicated 1-page block: ■丸ベース柱脚部の検討
+ * (Round 4-Rib 4-Bolt Baseplate — 1 halaman A4 tersendiri setelah Opening)
+ */
+const createBaseplateRound4Rib4BoltDedicatedBlock = (bp = {}, index = 0) => {
+  const geom = bp?.geometry ?? {};
+  const anchor = bp?.anchorBolt ?? {};
+  const plate = bp?.plate ?? {};
+  const checks = Array.isArray(bp?.checks) ? bp.checks : [];
+
+  const anchorCheck =
+    checks.find(
+      (c) => String(c?.check || "").toLowerCase() === "anchor_tension",
+    ) || {};
+  const plateCheck =
+    checks.find(
+      (c) => String(c?.check || "").toLowerCase() === "plate_bending",
+    ) || {};
+
+  const pickNum = (val, formatter) =>
+    val !== undefined && val !== null && val !== "" ? formatter(val) : "";
+
+  const resolveCheckStatus = (chk) => {
+    const rawStress = chk?.calculatedStressNMm2;
+    const rawAllow = chk?.allowableStressNMm2;
+    const hasStatus = chk?.status != null && chk.status !== "";
+    const isOk = hasStatus
+      ? String(chk.status).toLowerCase() === "ok"
+      : rawStress != null &&
+          rawAllow != null &&
+          !Number.isNaN(Number(rawStress)) &&
+          !Number.isNaN(Number(rawAllow))
+        ? Number(rawStress) <= Number(rawAllow)
+        : true;
+    return {
+      stress: pickNum(rawStress, toFixed1),
+      allow: formatAllowableStress(rawAllow),
+      comparisonOp: isOk ? "<" : ">",
+      statusText: hasStatus ? (isOk ? "O.K" : "N.G") : "",
+    };
+  };
+
+  const anchorResult = resolveCheckStatus(anchorCheck);
+  const plateResult = resolveCheckStatus(plateCheck);
+
+  const momentDisplay = pickNum(bp?.maxCombinedMomentNm, toFixed1);
+  const concreteStrengthDisplay = formatAllowableStress(
+    bp?.concreteStrengthNMm2,
+  );
+  const plateThicknessDisplay = formatAllowableStress(bp?.plateThicknessMm);
+  const boltDiaDisplay = formatAllowableStress(bp?.boltDiameterMm);
+  const totalBoltCountDisplay = formatRawVal(anchor?.totalBoltCount);
+  const boltAreaDisplay = pickNum(anchor?.crossSectionAreaPerBoltCm2, toFixed2);
+  const tensionForceDisplay = pickNum(anchor?.tensionForcePerBoltN, toFixed1);
+  const adhesionStressDisplay = pickNum(
+    anchor?.allowableAdhesionStressNMm2,
+    toFixed2,
+  );
+  const adhesionLengthDisplay = pickNum(
+    anchor?.calculatedAdhesionLengthMm,
+    toFixed1,
+  );
+
+  const plateMomentDisplay = pickNum(plate?.bendingEffectValue, toFixed1);
+  const plateMomentUnit = plate?.bendingEffectUnit || "N.m/m";
+
+  const diagValues = {
+    plateThk: plateThicknessDisplay,
+    boltSpec: `${totalBoltCountDisplay}\u2212 M${boltDiaDisplay}`,
+    b2: pickNum(geom?.ribToPlateEdgeB2Mm, toFixed1),
+    l1: pickNum(geom?.boltToRibEdgeL1Mm, toFixed1),
+    l2: pickNum(geom?.boltToCenterL2Mm, toFixed1),
+    poleDia: formatAllowableStress(
+      geom?.poleDiameterAtBaseMm ?? bp?.poleDiameterMm,
+    ),
+    dt: pickNum(geom?.boltToCenterDtMm, toFixed1),
+    b1: pickNum(geom?.ribEdgeWidthB1Mm, toFixed1),
+    a: pickNum(geom?.plateOuterRadiusAMm, toFixed1),
+    pcd: formatAllowableStress(bp?.pitchCircleDiameterMm),
+    dia: formatAllowableStress(bp?.diameterMm),
+  };
+
+  return {
+    id: `baseplate-round-4rib4bolt-page-${index}`,
+    dedicatedPage: true,
+    renderPage: ({ pageNumber, cover }) => (
+      <div className="page-preview">
+        <div className="page-a4">
+          <div className="page-header">
+            <span>No. {formatReportDash(cover?.calculationNumber ?? "")}</span>
+            <span className="ml-[16px]">
+              P{"\u2212"}
+              {pageNumber}
+            </span>
+          </div>
+          <div className="page1-content">
+            <section className="pt-[8px]">
+              <h2 className="page1-title">
+                <span className="jp tracking-[0.08em]">
+                  ■丸ベース柱脚部の検討
+                </span>
+              </h2>
+
+              {/* 1). 設計基準 */}
+              <div className="flex justify-start ml-[22px] mt-[8px]">
+                <span className="page1-number">1).</span>
+                <span className="page1-text tracking-[0.08em] jp">
+                  設計基準：JIL日本照明器具工業会規格に準拠する。
+                </span>
+              </div>
+
+              {/* 2). 仕様図 */}
+              <div className="mt-[14px]">
+                <div className="flex justify-start ml-[22px]">
+                  <span className="page1-number">2).</span>
+                  <span className="page1-text tracking-[0.1em] jp">仕様図</span>
+                </div>
+
+                <div className="ml-[42px] mt-[2px]">
+                  <div className="jp tracking-[0.08em]">・存在応力</div>
+                  <div className="ml-[18px]">
+                    <span className="jp tracking-[0.08em]">曲げモーメント</span>
+                    <span className="ml-[8px]">
+                      M =
+                      <span className="ml-[4px] mr-[4px]">{momentDisplay}</span>
+                      N・m
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-[10px] flex justify-center">
+                  <svg
+                    viewBox="-42 -32 640 668"
+                    className="w-[110mm] max-w-full h-auto block"
+                    role="img"
+                    aria-label="丸ベース柱脚部仕様図 (4リブ4ボルト)"
+                  >
+                    <image
+                      href="/images/baseplate-round-4rib-4bolt-report.png"
+                      x="0"
+                      y="0"
+                      width="564"
+                      height="582"
+                    />
+                    <g
+                      fill="#000"
+                      fontSize="18.5"
+                      fontFamily='"ReportTimesNumbers", "IPAex Mincho", serif'
+                    >
+                      {/* Dimensi atas kiri: B2 = 127.5 */}
+                      <text
+                        x="150"
+                        y="25"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        B2 = {diagValues.b2}
+                      </text>
+
+                      {/* Dimensi miring atas kanan: L1 = 106.1 */}
+                      <text
+                        x="379"
+                        y="23"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        transform="rotate(45 379 20)"
+                      >
+                        L1 = {diagValues.l1}
+                      </text>
+
+                      {/* Callout kiri atas: t 22 */}
+                      <text
+                        x="46"
+                        y="90"
+                        textAnchor="end"
+                        dominantBaseline="central"
+                      >
+                        t {diagValues.plateThk}
+                      </text>
+
+                      {/* Callout kanan atas: 4− M24 */}
+                      <text
+                        x="468"
+                        y="88"
+                        textAnchor="start"
+                        dominantBaseline="central"
+                      >
+                        {diagValues.boltSpec}
+                      </text>
+
+                      {/* Dimensi vertikal kiri: L2 = 123.7 */}
+                      <text
+                        x="-10"
+                        y="215"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        transform="rotate(-90 -10 213)"
+                      >
+                        L2 = {diagValues.l2}
+                      </text>
+
+                      {/* Dimensi vertikal kanan: φ 195 */}
+                      <text
+                        x="475"
+                        y="261"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        transform="rotate(-90 475 259)"
+                      >
+                        φ {diagValues.poleDia}
+                      </text>
+
+                      {/* Callout kiri bawah: dt = 123.7 */}
+                      <text
+                        x="88"
+                        y="402"
+                        textAnchor="end"
+                        dominantBaseline="central"
+                      >
+                        dt = {diagValues.dt}
+                      </text>
+
+                      {/* Dimensi miring kanan bawah: B1 = 137.9 */}
+                      <text
+                        x="533"
+                        y="521"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        transform="rotate(-45 533 526)"
+                      >
+                        B1 = {diagValues.b1}
+                      </text>
+
+                      {/* Dimensi bawah kanan dalam: A = 225.0 */}
+                      <text
+                        x="342"
+                        y="496"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        A = {diagValues.a}
+                      </text>
+
+                      {/* Dimensi bawah tengah: PCD 350 */}
+                      <text
+                        x="269"
+                        y="528"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        PCD {diagValues.pcd}
+                      </text>
+
+                      {/* Dimensi bawah luar: φ 450 */}
+                      <text
+                        x="270"
+                        y="560"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        φ {diagValues.dia}
+                      </text>
+
+                      {/* 基礎体の設計基準強度 Fc (rata tengah di bawah φ 450) */}
+                      <text
+                        x="270"
+                        y="612"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        基礎体の設計基準強度 Fc = {concreteStrengthDisplay} N/mm
+                        <tspan fontSize="12.4" dy="-5">
+                          2
+                        </tspan>
+                      </text>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+
+              {/* 3). アンカーボルトの検討 */}
+              <div className="mt-[18px] flex flex-col">
+                <div className="flex justify-start ml-[22px] items-baseline">
+                  <span className="page1-number">3).</span>
+                  <span className="page1-text tracking-[0.1em] jp">
+                    アンカーボルトの検討
+                  </span>
+                  <span className="ml-[24px] jp tracking-[0.06em]">
+                    ボルトの許容引張応力度
+                  </span>
+                  <span className="ml-[8px]">
+                    sft =
+                    <span className="ml-[4px] mr-[4px]">
+                      {anchorResult.allow}
+                    </span>
+                    N/mm<sup>2</sup>
+                  </span>
+                </div>
+
+                <div className="ml-[72px] mt-[4px] flex items-baseline">
+                  <span>{diagValues.boltSpec}</span>
+                  <span className="ml-[42px]">
+                    a =
+                    <span className="ml-[4px] mr-[4px]">{boltAreaDisplay}</span>
+                    cm<sup>2</sup>/<span className="jp">本</span>
+                  </span>
+                </div>
+
+                <div className="ml-[42px] mt-[4px]">
+                  <div className="jp tracking-[0.08em]">
+                    ・ボルト1本当りの引張力
+                  </div>
+                  <div className="ml-[44px]">
+                    T = M/{"{2・(dt+0.61・A)}"} =
+                    <span className="ml-[4px] mr-[4px]">
+                      {tensionForceDisplay}
+                    </span>
+                    N
+                  </div>
+                </div>
+
+                <div className="ml-[42px] mt-[8px]">
+                  <div className="jp tracking-[0.08em]">・強度判定</div>
+                  <div className="ml-[44px] mt-[2px] inline-block border-b border-black pb-[3px] pr-[24px]">
+                    <span className="tracking-[0.06em]">σt = T/a =</span>
+                    <span className="ml-[4px] mr-[4px]">
+                      {anchorResult.stress}
+                    </span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="mx-[8px]">
+                      {anchorResult.comparisonOp}
+                    </span>
+                    <span className="mr-[4px]">{anchorResult.allow}</span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="ml-[2px]">
+                      {anchorResult.statusText
+                        ? `・・・${anchorResult.statusText}`
+                        : "・・・"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="ml-[42px] mt-[10px]">
+                  <div className="flex items-baseline flex-wrap">
+                    <span className="jp tracking-[0.08em]">
+                      ・必要埋込み長の算定
+                    </span>
+                    <span className="ml-[20px]">
+                      d:<span className="jp">ボルト径</span> ,
+                    </span>
+                    <span className="ml-[14px]">
+                      fa:<span className="jp">許容付着応力度</span>
+                    </span>
+                    <span className="ml-[10px]">
+                      fa =
+                      <span className="ml-[4px] mr-[4px]">
+                        {adhesionStressDisplay}
+                      </span>
+                      N/mm<sup>2</sup>
+                    </span>
+                  </div>
+                  <div className="ml-[44px] mt-[2px]">
+                    L = T/(π・d・fa) =
+                    <span className="ml-[4px] mr-[4px]">
+                      {adhesionLengthDisplay}
+                    </span>
+                    mm<span className="jp">以上</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4). ベースプレートの検討 */}
+              <div className="mt-[18px] flex flex-col">
+                <div className="flex justify-start ml-[22px] items-baseline">
+                  <span className="page1-number">4).</span>
+                  <span className="page1-text tracking-[0.1em] jp">
+                    ベースプレートの検討
+                  </span>
+                  <span className="ml-[24px] jp tracking-[0.06em]">
+                    許容曲げ応力度
+                  </span>
+                  <span className="ml-[8px]">
+                    sfb =
+                    <span className="ml-[4px] mr-[4px]">
+                      {plateResult.allow}
+                    </span>
+                    N/mm<sup>2</sup>
+                  </span>
+                </div>
+
+                <div className="ml-[72px] mt-[4px]">
+                  PL{"\u2212"} t {plateThicknessDisplay}
+                </div>
+
+                <div className="ml-[42px] mt-[4px]">
+                  <div className="jp tracking-[0.08em]">
+                    ・ベースプレートに生ずる曲げモーメント
+                  </div>
+                  <div className="ml-[44px]">
+                    M1 = (T/L2<sup>2</sup>)/(B1/L1<sup>3</sup>+2・B2/L2
+                    <sup>3</sup>) =
+                    <span className="ml-[4px] mr-[4px]">
+                      {plateMomentDisplay}
+                    </span>
+                    {plateMomentUnit}
+                  </div>
+                </div>
+
+                <div className="ml-[42px] mt-[8px]">
+                  <div className="jp tracking-[0.08em]">・強度判定</div>
+                  <div className="ml-[44px] mt-[2px] inline-block border-b border-black pb-[3px] pr-[24px]">
+                    <span className="tracking-[0.06em]">
+                      σb = 6・M1/t<sup>2</sup> =
+                    </span>
+                    <span className="ml-[4px] mr-[4px]">
+                      {plateResult.stress}
+                    </span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="mx-[8px]">{plateResult.comparisonOp}</span>
+                    <span className="mr-[4px]">{plateResult.allow}</span>
+                    <span>
+                      N/mm<sup>2</sup>
+                    </span>
+                    <span className="ml-[2px]">
+                      {plateResult.statusText
+                        ? `・・・${plateResult.statusText}`
+                        : "・・・"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    ),
+  };
+};
+
+/**
+ * Buat halaman dedicated untuk setiap item di `officialReport.baseplates`
+ * (mendukung `square_4_rib_4_bolt`, `square_8_rib_4_bolt`, `square_8_rib_8_bolt`,
+ * dan `round_4_rib_4_bolt`; tipe lain di-skip sampai templatenya siap).
+ */
+const createBaseplateDedicatedBlocks = (officialReport = null) => {
+  const parts = normalizeBaseplates(officialReport);
+  return parts
+    .map((part, idx) => {
+      const type = String(part?.baseplateType || "").toLowerCase();
+      if (type === "square_4_rib_4_bolt") {
+        return createBaseplateSquare4Rib4BoltDedicatedBlock(part, idx);
+      }
+      if (type === "square_8_rib_4_bolt") {
+        return createBaseplateSquare8RibDedicatedBlock(part, idx, "8rib4bolt");
+      }
+      if (type === "square_8_rib_8_bolt") {
+        return createBaseplateSquare8RibDedicatedBlock(part, idx, "8rib8bolt");
+      }
+      if (type === "round_4_rib_4_bolt") {
+        return createBaseplateRound4Rib4BoltDedicatedBlock(part, idx);
+      }
+      return null;
+    })
+    .filter(Boolean);
+};
+
 export const createBlocks = (
   results = [],
   resultsDo = [],
@@ -3140,8 +4554,11 @@ export const createBlocks = (
       ),
     });
 
-    // Dedicated standalone opening page(s): Box (■BOX開口部断面性能の算定) atau R-type (○開口部断面での検討)
+    // Dedicated standalone opening page(s): Box (■BOX開口部断面性能の算定), R-type, atau Smart (○開口部断面での検討)
     blocks.push(...createOpeningDedicatedBlocks(officialReport));
+
+    // Dedicated standalone baseplate page(s) setelah Opening: Square 4-Rib 4-Bolt (■角ベース柱脚部の検討)
+    blocks.push(...createBaseplateDedicatedBlocks(officialReport));
 
     return blocks;
   }

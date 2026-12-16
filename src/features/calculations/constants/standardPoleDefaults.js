@@ -16,6 +16,7 @@ export const STANDARD_BOX_TYPE = {
 
 export const STANDARD_BASEPLATE_TYPE = {
   type: "4rib",
+  concreteStrength: "18",
 };
 
 export const STANDARD_FOUR_RIB_TYPE = {

@@ -3,7 +3,9 @@ import { CheckCircle, Circle } from "lucide-react";
 
 const BASEPLATE_TYPE_OPTIONS = [
   { value: "4rib", label: "Square 4-Rib 4-Bolt Type" },
+  { value: "8rib4bolt", label: "Square 8-Rib 4-Bolt Type" },
   { value: "8rib", label: "Square 8-Rib 8-Bolt Type" },
+  { value: "round4rib4bolt", label: "Round 4-Rib 4-Bolt Type" },
 ];
 
 /**
@@ -23,7 +25,7 @@ export function BaseplateType({
       <div
         role="radiogroup"
         aria-label="Baseplate Type"
-        className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-xl"
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 max-w-5xl"
       >
         {BASEPLATE_TYPE_OPTIONS.map((opt) => {
           const isSelected = baseplateType?.type === opt.value;

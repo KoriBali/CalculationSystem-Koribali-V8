@@ -62,7 +62,9 @@ export function cleanupDisabledComponents(projectType, condition) {
   if (!condition.baseplateEnabled) {
     sessionStorage.removeItem(`${projectType}_baseplateType`);
     sessionStorage.removeItem(`${projectType}_fourRibType`);
+    sessionStorage.removeItem(`${projectType}_eightRibFourBoltType`);
     sessionStorage.removeItem(`${projectType}_eightRibType`);
+    sessionStorage.removeItem(`${projectType}_roundFourRibFourBoltType`);
     sessionStorage.removeItem(`${projectType}_calculatedBaseplate`);
     sessionStorage.removeItem(`${projectType}_showResultsBaseplate`);
   }

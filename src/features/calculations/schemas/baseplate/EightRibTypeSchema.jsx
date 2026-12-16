@@ -18,17 +18,17 @@ const optionalNumberField = (label) =>
     .optional();
 
 export const EightRibTypeSchema = yup.object({
-  bpWidthEW: numberField("Baseplate Width"),
-  bpWidthNS: optionalNumberField("Baseplate Width (NS)"),
-  anchorPitchEW: numberField("Anchor Pitch"),
-  anchorPitchNS: optionalNumberField("Anchor Pitch (NS)"),
-  anchorDia: numberField("Anchor Bolt Diameter"),
+  bpWidthEW: numberField("Plate Width"),
+  bpWidthNS: optionalNumberField("Plate Width (NS)"),
+  anchorPitchEW: numberField("Bolt Pitch"),
+  anchorPitchNS: optionalNumberField("Bolt Pitch (NS)"),
+  anchorDia: numberField("Bolt Diameter"),
   anchorCount: optionalNumberField("Number of Anchor Bolts"),
   anchorCountTension: optionalNumberField(
     "Number of Anchor Bolts on Tension Side",
   ),
   ribAngle: numberField("Rib Angle"),
-  bpThickness: numberField("Baseplate Thickness"),
+  bpThickness: numberField("Plate Thickness"),
   ribHeight: numberField("Rib Plate Height"),
   ribScallop: numberField("Rib Plate Scallop"),
   weldLeg: numberField("Welding Length"),

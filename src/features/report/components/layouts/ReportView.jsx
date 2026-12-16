@@ -93,6 +93,11 @@ import {
   saveProjectCalculationToDb,
   saveProjectReportHeader,
 } from "../../../calculations/services/salesforceProjectService";
+import {
+  buildOpeningPartsPayload,
+  mergeEvaluatedPositionsWithOpening,
+} from "../../../calculations/logic/opening/openingCalculation";
+import { buildBaseplatesPayload } from "../../../calculations/logic/baseplate/baseplateCalculation";
 import { forgetProjectToolsPath } from "../../../calculations/utils/requestsLastPath";
 
 // ─── COMPONENT ───────────────────────────────────────────────────────────────
@@ -388,6 +393,96 @@ export function ReportView() {
                 }
               }
 
+              let openingPartsPayload = null;
+              if (storedCond?.openingEnabled) {
+                try {
+                  const calcOp = JSON.parse(
+                    sessionStorage.getItem(`${projectType}_calculatedOp`) ||
+                      "null",
+                  );
+                  if (
+                    Array.isArray(calcOp?.openingParts) &&
+                    calcOp.openingParts.length > 0
+                  ) {
+                    openingPartsPayload = calcOp.openingParts;
+                  } else {
+                    const opType = JSON.parse(
+                      sessionStorage.getItem(`${projectType}_openingType`) ||
+                        "{}",
+                    );
+                    if (opType?.type) {
+                      openingPartsPayload = buildOpeningPartsPayload({
+                        openingType: opType,
+                        boxType: JSON.parse(
+                          sessionStorage.getItem(`${projectType}_boxType`) ||
+                            "{}",
+                        ),
+                        rType: JSON.parse(
+                          sessionStorage.getItem(`${projectType}_rType`) ||
+                            "{}",
+                        ),
+                        smartType: JSON.parse(
+                          sessionStorage.getItem(`${projectType}_smartType`) ||
+                            "{}",
+                        ),
+                      });
+                    }
+                  }
+                } catch {}
+              }
+
+              let baseplatesPayload = null;
+              if (storedCond?.baseplateEnabled) {
+                try {
+                  const calcBp = JSON.parse(
+                    sessionStorage.getItem(
+                      `${projectType}_calculatedBaseplate`,
+                    ) || "null",
+                  );
+                  if (
+                    Array.isArray(calcBp?.baseplates) &&
+                    calcBp.baseplates.length > 0
+                  ) {
+                    baseplatesPayload = calcBp.baseplates;
+                  } else {
+                    const bpType = JSON.parse(
+                      sessionStorage.getItem(`${projectType}_baseplateType`) ||
+                        "{}",
+                    );
+                    if (bpType?.type) {
+                      baseplatesPayload = buildBaseplatesPayload({
+                        baseplateType: bpType,
+                        fourRibType: JSON.parse(
+                          sessionStorage.getItem(
+                            `${projectType}_fourRibType`,
+                          ) || "{}",
+                        ),
+                        eightRibFourBoltType: JSON.parse(
+                          sessionStorage.getItem(
+                            `${projectType}_eightRibFourBoltType`,
+                          ) || "{}",
+                        ),
+                        eightRibType: JSON.parse(
+                          sessionStorage.getItem(
+                            `${projectType}_eightRibType`,
+                          ) || "{}",
+                        ),
+                        roundFourRibFourBoltType: JSON.parse(
+                          sessionStorage.getItem(
+                            `${projectType}_roundFourRibFourBoltType`,
+                          ) || "{}",
+                        ),
+                      });
+                    }
+                  }
+                } catch {}
+              }
+
+              const finalEvaluatedPositionsM = mergeEvaluatedPositionsWithOpening(
+                evaluatedPositionsM,
+                openingPartsPayload || [],
+              );
+
               const toolPayload = {
                 conditions: {
                   designStandardId,
@@ -415,7 +510,7 @@ export function ReportView() {
                     ? { poleStandardHeightId: poleHeightId }
                     : {}),
                   stepPoles: calcStepPoles,
-                  evaluatedPositionsM,
+                  evaluatedPositionsM: finalEvaluatedPositionsM,
                   directObjects: calcDirectObjects,
                   overheadWires: mapCalculationOverheadWires(rawOhwList),
                   arms: mapCalculationArms(
@@ -426,6 +521,12 @@ export function ReportView() {
                   groundPosition,
                   ...(isStandard && embedmentLengthMm !== null
                     ? { embedmentLengthMm }
+                    : {}),
+                  ...(openingPartsPayload
+                    ? { openingParts: openingPartsPayload }
+                    : {}),
+                  ...(baseplatesPayload
+                    ? { baseplates: baseplatesPayload }
                     : {}),
                 },
               };

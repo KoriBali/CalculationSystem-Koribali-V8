@@ -4,12 +4,14 @@ import PropTypes from "prop-types";
 import { FileSpreadsheet, CheckCircle2 } from "lucide-react";
 import { SummaryResultTable } from "./SummaryResultTable";
 import { OpeningSummaryTable } from "../opening-result/OpeningResultTable";
+import { BaseplateSummaryTable } from "../baseplate-result/BaseplateResultTable";
 
 export function ResultsTableView({
   results = [],
   display = null,
   calculationKey = 0,
   openingResult = null,
+  baseplateResult = null,
   title = "Summary",
 }) {
   const hasResults = Array.isArray(results) && results.length > 0;
@@ -22,6 +24,16 @@ export function ResultsTableView({
         openingResult.utilizationRatio !== undefined ||
         openingResult.safetyFactor !== undefined),
   );
+  const hasBaseplateResult = Boolean(
+    baseplateResult &&
+      ((Array.isArray(baseplateResult.checks) &&
+        baseplateResult.checks.length > 0) ||
+        (Array.isArray(baseplateResult.items) &&
+          baseplateResult.items.length > 0) ||
+        baseplateResult.governing ||
+        baseplateResult.status),
+  );
+  const hasExtraSections = hasOpeningResult || hasBaseplateResult;
 
   return (
     <div className="bg-white rounded border border-gray-300 overflow-hidden">
@@ -39,7 +51,7 @@ export function ResultsTableView({
 
       {/* ── Evaluation Summary Tables ── */}
       {hasResults ? (
-        hasOpeningResult ? (
+        hasExtraSections ? (
           <div className="divide-y divide-gray-200">
             <div>
               <div className="px-4 sm:px-6 pt-4 pb-0 flex items-center gap-2">
@@ -55,20 +67,36 @@ export function ResultsTableView({
               />
             </div>
 
-            <div>
-              <div className="px-4 sm:px-6 pt-5 pb-0 flex items-center gap-2">
-                <div className="w-1 h-4 bg-[#3399cc] rounded-full" />
-                <h3 className="text-[#0d3b66] text-xs md:text-sm font-semibold">
-                  Opening
-                </h3>
+            {hasOpeningResult && (
+              <div>
+                <div className="px-4 sm:px-6 pt-5 pb-0 flex items-center gap-2">
+                  <div className="w-1 h-4 bg-[#3399cc] rounded-full" />
+                  <h3 className="text-[#0d3b66] text-xs md:text-sm font-semibold">
+                    Opening
+                  </h3>
+                </div>
+                <div className="p-4 sm:p-6">
+                  <OpeningSummaryTable
+                    openingType={openingResult?.openingType}
+                    calculatedOp={openingResult}
+                  />
+                </div>
               </div>
-              <div className="p-4 sm:p-6">
-                <OpeningSummaryTable
-                  openingType={openingResult?.openingType}
-                  calculatedOp={openingResult}
-                />
+            )}
+
+            {hasBaseplateResult && (
+              <div>
+                <div className="px-4 sm:px-6 pt-5 pb-0 flex items-center gap-2">
+                  <div className="w-1 h-4 bg-[#3399cc] rounded-full" />
+                  <h3 className="text-[#0d3b66] text-xs md:text-sm font-semibold">
+                    Baseplate
+                  </h3>
+                </div>
+                <div className="p-4 sm:p-6">
+                  <BaseplateSummaryTable data={baseplateResult} />
+                </div>
               </div>
-            </div>
+            )}
           </div>
         ) : (
           <SummaryResultTable
@@ -95,4 +123,6 @@ ResultsTableView.propTypes = {
   display: PropTypes.object,
   calculationKey: PropTypes.number,
   openingResult: PropTypes.object,
+  baseplateResult: PropTypes.object,
+  title: PropTypes.string,
 };

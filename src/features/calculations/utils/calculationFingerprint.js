@@ -89,9 +89,12 @@ export function computeOpeningFingerprint({
 export function computeBaseplateFingerprint({
   baseplateType,
   fourRibType,
+  eightRibFourBoltType,
   eightRibType,
+  roundFourRibFourBoltType,
 }) {
   const type = String(baseplateType?.type || "").trim();
+  const concreteStrength = String(baseplateType?.concreteStrength ?? "18").trim();
 
   let activeSpec = {};
   if (type === "4rib") {
@@ -106,6 +109,20 @@ export function computeBaseplateFingerprint({
       ribLength: fourRibType?.ribLength ?? "",
       ribThickness: fourRibType?.ribThickness ?? "",
     };
+  } else if (type === "8rib4bolt") {
+    const spec = eightRibFourBoltType || {};
+    activeSpec = {
+      bpWidthEW: spec?.bpWidthEW ?? "",
+      anchorPitchEW: spec?.anchorPitchEW ?? "",
+      anchorDia: spec?.anchorDia ?? "",
+      ribAngle: spec?.ribAngle ?? "",
+      bpThickness: spec?.bpThickness ?? "",
+      ribHeight: spec?.ribHeight ?? "",
+      weldLeg: spec?.weldLeg ?? "",
+      ribScallop: spec?.ribScallop ?? "",
+      ribLength: spec?.ribLength ?? "",
+      ribThickness: spec?.ribThickness ?? "",
+    };
   } else if (type === "8rib") {
     activeSpec = {
       bpWidthEW: eightRibType?.bpWidthEW ?? "",
@@ -119,10 +136,25 @@ export function computeBaseplateFingerprint({
       ribLength: eightRibType?.ribLength ?? "",
       ribThickness: eightRibType?.ribThickness ?? "",
     };
+  } else if (type === "round4rib4bolt") {
+    const spec = roundFourRibFourBoltType || {};
+    activeSpec = {
+      bpDiameter: spec?.bpDiameter ?? "",
+      anchorPitchEW: spec?.anchorPitchEW ?? "",
+      anchorDia: spec?.anchorDia ?? "",
+      bpThickness: spec?.bpThickness ?? "",
+      ribHeight: spec?.ribHeight ?? "",
+      weldLeg: spec?.weldLeg ?? "",
+      ribScallop: spec?.ribScallop ?? "",
+      ribLength: spec?.ribLength ?? "",
+      ribThickness: spec?.ribThickness ?? "",
+    };
   }
 
   try {
-    return JSON.stringify(normalizeForFingerprint({ type, spec: activeSpec }));
+    return JSON.stringify(
+      normalizeForFingerprint({ type, concreteStrength, spec: activeSpec }),
+    );
   } catch {
     return "";
   }
@@ -230,7 +262,12 @@ export function getCalculationProgress(projectType) {
       const liveBpFp = computeBaseplateFingerprint({
         baseplateType: readSessionJson(`${pt}_baseplateType`, {}),
         fourRibType: readSessionJson(`${pt}_fourRibType`, {}),
+        eightRibFourBoltType: readSessionJson(`${pt}_eightRibFourBoltType`, {}),
         eightRibType: readSessionJson(`${pt}_eightRibType`, {}),
+        roundFourRibFourBoltType: readSessionJson(
+          `${pt}_roundFourRibFourBoltType`,
+          {},
+        ),
       });
       const structVersionMatches =
         !structuralCalcVersion || savedBpStructVer === structuralCalcVersion;
