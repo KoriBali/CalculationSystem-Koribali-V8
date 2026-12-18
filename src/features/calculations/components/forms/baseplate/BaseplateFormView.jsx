@@ -239,22 +239,18 @@ export default function BaseplateFormView() {
   // Handle navigation to next step or create report
   const handleNextStep = () => {
     if (isProjectTools) {
+      // Foundation depends only on Structural (parallel to Baseplate), so allow
+      // moving to Foundation freely — matching the unlocked Foundation tab.
+      if (isStandard) {
+        navigate("/project-tools/foundation");
+        return;
+      }
       if (!isReadOnly && !isCalculated) {
         setFinishBlockedConfig({
           message:
             'Please click "Calculate" on this Baseplate page first before proceeding to the Result page.',
           actionLabel: null,
           targetPath: null,
-        });
-        setShowFinishBlockedModal(true);
-        return;
-      }
-      if (!isReadOnly && isStandard && !isOpeningCalculated) {
-        setFinishBlockedConfig({
-          message:
-            "Please complete and calculate Opening first before proceeding to the Result page.",
-          actionLabel: "Go to Opening",
-          targetPath: "/project-tools/opening",
         });
         setShowFinishBlockedModal(true);
         return;
@@ -313,7 +309,11 @@ export default function BaseplateFormView() {
     }
   };
 
-  const actionButtonLabel = isProjectTools ? "Next: Result" : buttonLabel;
+  const actionButtonLabel = isProjectTools
+    ? isStandard
+      ? "Next: Foundation"
+      : "Next: Result"
+    : buttonLabel;
   const hideActionNextButton = isProjectTools ? false : isStandard;
 
   const handleConfirmCover = async (overrideCover) => {
@@ -444,7 +444,7 @@ export default function BaseplateFormView() {
                     />
                   )}
 
-                  {/* 8-Rib 4-Bolt type form (independent state, shares 8-Rib diagram layout) */}
+                  {/* 8-Rib 4-Bolt type form (independent state, uses Square 8-Rib 4-Bolt top-view diagram) */}
                   {baseplateType?.type === "8rib4bolt" && (
                     <EightRibTypeForm
                       eightRibType={eightRibFourBoltType}
@@ -452,6 +452,8 @@ export default function BaseplateFormView() {
                       errors={eightRibFourBoltTypeErrors}
                       readOnly={isReadOnly}
                       extraContent={concreteStrengthSelector}
+                      topViewImageSrc="/images/Baseplate-Square-8Rib-4Bolt.svg"
+                      topViewAspectRatio="1088 / 926"
                     />
                   )}
 
@@ -581,19 +583,28 @@ export default function BaseplateFormView() {
                         type="button"
                         onClick={handleNextStep}
                         disabled={loading}
-                        aria-disabled={!canProceedToResult}
+                        aria-disabled={
+                          !(isProjectTools && isStandard) && !canProceedToResult
+                        }
                         title={
-                          !isCalculated
+                          !(isProjectTools && isStandard) && !isCalculated
                             ? 'Click "Calculate" first'
-                            : isStandard && !isOpeningCalculated
+                            : !(isProjectTools && isStandard) &&
+                                isStandard &&
+                                !isOpeningCalculated
                               ? 'Calculate "Opening" first'
                               : actionButtonLabel
                         }
                         className={`flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
                           rounded font-medium transition-colors text-xs md:text-sm
-                          ${!canProceedToResult || loading
-                            ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
-                            : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
+                          ${
+                            loading
+                              ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
+                              : isProjectTools && isStandard && !isCalculated
+                                ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm cursor-pointer"
+                                : !isProjectTools && !canProceedToResult
+                                  ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
+                                  : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
                           }`}
                       >
                         <span className="hp:hidden">{actionButtonLabel}</span>

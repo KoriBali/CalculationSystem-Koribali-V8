@@ -6,6 +6,8 @@ import { validateFoundation } from "../logic/foundation/foundationValidation";
 import { executeFoundationCalculation } from "../logic/foundation/foundationCalculation";
 import { scrollToFirstError, firstErrorMessage } from "../utils/scrollToError";
 import { notifyCalculationProgressChanged } from "../utils/calculationProgressEvent";
+import { computeFoundationFingerprint } from "../utils/calculationFingerprint";
+import { STANDARD_FOUNDATION_TYPE } from "../constants/standardPoleDefaults";
 
 import * as Utils from "../utils";
 
@@ -30,29 +32,35 @@ export function useFoundationForm() {
   };
 
   const condition = getCondition();
+  const isStandard = condition?.poleType === "standard";
 
   // Read workflow flags from sessionStorage
   const workflow = (() => {
     try {
-      return JSON.parse(
-        sessionStorage.getItem(`${projectType}_workflow`) || "{}"
-      ) || {};
+      return (
+        JSON.parse(sessionStorage.getItem(`${projectType}_workflow`) || "{}") ||
+        {}
+      );
     } catch {
       return {};
     }
   })();
 
-
   // ================= STATE =================
 
-  // Foundation type state (square caisson / round caisson)
+  // Foundation type state (square-caisson / round-caisson)
   const [foundationType, setFoundationType] = useProjectStorage(
     projectType,
     "foundationType",
-    {
-      type: "",
-    },
+    isStandard ? STANDARD_FOUNDATION_TYPE : { type: "" },
   );
+
+  // Auto-select Square Caisson default in Standard mode when type is empty
+  useEffect(() => {
+    if (isStandard && !foundationType?.type) {
+      setFoundationType(STANDARD_FOUNDATION_TYPE);
+    }
+  }, [isStandard, foundationType?.type, setFoundationType]);
 
   // Square Caisson type input state
   const [squareCaisson, setSquareCaisson] = useProjectStorage(
@@ -112,17 +120,64 @@ export function useFoundationForm() {
   const [isCalculated, setIsCalculated] = useProjectStorage(
     projectType,
     "isCalculatedFd",
-    false
+    false,
   );
 
-  // If there are no calculated results yet, isCalculated must be false
+  // Reconcile isCalculated against the last calculated Foundation fingerprint &
+  // Structural calculation version. Editing without calculating marks Foundation
+  // stale without wiping Opening, Baseplate, or Report snapshots; reverting inputs
+  // back to the exact last-calculated values restores isCalculated automatically.
   useEffect(() => {
-    if ((!calculatedFoundation || Object.keys(calculatedFoundation).length === 0) && isCalculated) {
-      setIsCalculated(false);
-      sessionStorage.removeItem(`${projectType}_isCalculatedFd`);
-      notifyCalculationProgressChanged();
+    const hasStoredResult = Boolean(
+      calculatedFoundation && Object.keys(calculatedFoundation).length > 0,
+    );
+    const savedFdFp =
+      sessionStorage.getItem(`${projectType}_calculatedFdFingerprint`) || "";
+    const savedFdStructVer =
+      sessionStorage.getItem(`${projectType}_calculatedFdStructuralVersion`) ||
+      "";
+    const currentStructVer =
+      sessionStorage.getItem(`${projectType}_structuralCalcVersion`) || "";
+    const structVersionMatches =
+      !currentStructVer || savedFdStructVer === currentStructVer;
+
+    let nextCalculated = false;
+    if (hasStoredResult && structVersionMatches) {
+      if (savedFdFp) {
+        const currentFp = computeFoundationFingerprint({
+          foundationType,
+          squareCaisson,
+          roundCaisson,
+        });
+        nextCalculated = currentFp === savedFdFp;
+      } else {
+        // Legacy session fallback
+        nextCalculated =
+          sessionStorage.getItem(`${projectType}_isCalculatedFd`) === "true";
+      }
     }
-  }, [calculatedFoundation, isCalculated, setIsCalculated, projectType]);
+
+    if (nextCalculated) {
+      if (sessionStorage.getItem(`${projectType}_isCalculatedFd`) !== "true") {
+        sessionStorage.setItem(`${projectType}_isCalculatedFd`, "true");
+      }
+      if (!isCalculated) setIsCalculated(true);
+    } else {
+      if (sessionStorage.getItem(`${projectType}_isCalculatedFd`) !== null) {
+        sessionStorage.removeItem(`${projectType}_isCalculatedFd`);
+      }
+      if (isCalculated) setIsCalculated(false);
+    }
+    notifyCalculationProgressChanged();
+  }, [
+    foundationType,
+    squareCaisson,
+    roundCaisson,
+    calculatedFoundation,
+    projectType,
+    isCalculated,
+    setIsCalculated,
+  ]);
 
   // Toast notification state
   const [toast, setToast] = useState(null);
@@ -136,28 +191,14 @@ export function useFoundationForm() {
   const { buttonLabel, nextStep, prevStep, isLast } = Utils.getStepNavigation(
     condition,
     "foundation",
-    workflow.withReport
+    workflow.withReport,
   );
 
   // ================= HANDLERS =================
 
-  // Any edit after a calculation invalidates it — the stored result no
-  // longer matches the current inputs, so Calculate should go back to
-  // being the primary action (and Next back to disabled) until the user
-  // recalculates. Cheap to call unconditionally: setting an already-null
-  // value is a no-op re-render-wise.
-  const invalidateCalculation = () => {
-    setIsCalculated(false);
-    // Header nav reads this flag straight from sessionStorage to lock/
-    // unlock tabs, which a plain state update can't itself prompt it to
-    // re-read — this nudges it to re-render right away.
-    notifyCalculationProgressChanged();
-  };
-
   // Update foundation type
   const handleFoundationTypeUpdate = (updates) => {
     Utils.updateFoundationType(foundationType, updates, setFoundationType);
-    invalidateCalculation();
 
     setFoundationTypeErrors((prev) => {
       const cleared = { ...prev };
@@ -169,7 +210,6 @@ export function useFoundationForm() {
   // Update Square Caisson Type inputs and clear related errors
   const handleSquareCaissonUpdate = (updates) => {
     Utils.updateSquareCaisson(squareCaisson, updates, setSquareCaisson);
-    invalidateCalculation();
 
     setSquareCaissonErrors((prev) => {
       const cleared = { ...prev };
@@ -181,7 +221,6 @@ export function useFoundationForm() {
   // Update Round Caisson Type inputs and clear related errors
   const handleRoundCaissonUpdate = (updates) => {
     Utils.updateRoundCaisson(roundCaisson, updates, setRoundCaisson);
-    invalidateCalculation();
 
     setRoundCaissonErrors((prev) => {
       const cleared = { ...prev };
@@ -190,8 +229,40 @@ export function useFoundationForm() {
     });
   };
 
-  // Handle calculation flow (validation + API call)
+  // Handle calculation flow (validation + local No Data calculation placeholder)
   const handleCalculate = async () => {
+    const currentFp = computeFoundationFingerprint({
+      foundationType,
+      squareCaisson,
+      roundCaisson,
+    });
+    const savedFdFp =
+      sessionStorage.getItem(`${projectType}_calculatedFdFingerprint`) || "";
+    const savedFdStructVer =
+      sessionStorage.getItem(`${projectType}_calculatedFdStructuralVersion`) ||
+      "";
+    const currentStructVer =
+      sessionStorage.getItem(`${projectType}_structuralCalcVersion`) || "";
+    const hasStoredResult = Boolean(
+      calculatedFoundation && Object.keys(calculatedFoundation).length > 0,
+    );
+    const structVersionMatches =
+      !currentStructVer || savedFdStructVer === currentStructVer;
+
+    // Skip redundant calculation when inputs & structural version match last calculation
+    if (
+      savedFdFp &&
+      currentFp === savedFdFp &&
+      structVersionMatches &&
+      hasStoredResult
+    ) {
+      setShowResultsFoundation(true);
+      setIsCalculated(true);
+      sessionStorage.setItem(`${projectType}_isCalculatedFd`, "true");
+      notifyCalculationProgressChanged();
+      return true;
+    }
+
     // Reset all error states before validation
     setFoundationTypeErrors({});
     setSquareCaissonErrors({});
@@ -211,40 +282,54 @@ export function useFoundationForm() {
       setRoundCaissonErrors(validation.roundCaissonErrors || {});
 
       const firstErrors =
-        validation.typeErrors || validation.squareCaissonErrors || validation.roundCaissonErrors || {};
+        validation.typeErrors ||
+        validation.squareCaissonErrors ||
+        validation.roundCaissonErrors ||
+        {};
       showToast(firstErrorMessage(firstErrors) || validation.message);
       scrollToFirstError(firstErrors);
-      return;
+      return false;
     }
 
     try {
-      // Start loading state
       setLoading(true);
 
-      // Execute API calculation
       const data = await executeFoundationCalculation({
         foundationType,
         squareCaisson,
         roundCaisson,
       });
 
-      // Save calculated result
       setCalculatedFoundation({
         ...data,
         foundationType,
+        calculatedAt: data?.calculatedAt || Date.now(),
       });
 
-      // Update UI state after success
       setShowResultsFoundation(true);
       setIsCalculated(true);
-      // Let Header re-read sessionStorage now — otherwise the next tab
-      // stays locked-looking until the user also clicks Next and navigates.
+      sessionStorage.setItem(`${projectType}_isCalculatedFd`, "true");
+      sessionStorage.setItem(
+        `${projectType}_calculatedFdFingerprint`,
+        currentFp,
+      );
+      sessionStorage.setItem(
+        `${projectType}_calculatedFdStructuralVersion`,
+        currentStructVer,
+      );
+      sessionStorage.setItem(
+        `${projectType}_foundationCalcVersion`,
+        String(Date.now()),
+      );
+      // Foundation recalculated -> Report should be regenerated
+      sessionStorage.removeItem(`${projectType}_hasReport`);
+      sessionStorage.removeItem(`${projectType}_reportCalcVersions`);
       notifyCalculationProgressChanged();
+      return true;
     } catch (err) {
-      // Handle API or unexpected errors
       showToast(err?.message || "Something went wrong");
+      return false;
     } finally {
-      // Stop loading state
       setLoading(false);
     }
   };
@@ -261,7 +346,7 @@ export function useFoundationForm() {
     navigate(
       isProjectTools
         ? `/project-tools/${mappedNext}`
-        : `/projects/${projectType}/${draftId}/${nextStep}`
+        : `/projects/${projectType}/${draftId}/${nextStep}`,
     );
   };
 
@@ -271,7 +356,7 @@ export function useFoundationForm() {
     navigate(
       isProjectTools
         ? `/project-tools/${mappedPrev}`
-        : `/projects/${projectType}/${draftId}/${prevStep}`
+        : `/projects/${projectType}/${draftId}/${prevStep}`,
     );
   };
 
@@ -294,7 +379,7 @@ export function useFoundationForm() {
     isFoundationExpanded,
     isSelectExpanded,
     isCalculated,
-    showResultsFoundation, // PERBAIKAN: Sinkronisasi nama (tambah s) agar sesuai view
+    showResultsFoundation,
     calculatedFoundation,
     buttonLabel,
     toast,

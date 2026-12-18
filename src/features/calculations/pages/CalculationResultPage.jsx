@@ -53,6 +53,9 @@ import {
 import { mapInputToSchematicParameters } from "../utils/standardPoleSchematicMapper";
 import { getCalculationProgress } from "../utils/calculationFingerprint";
 
+// DEV TOGGLE: Ubah ke `false` untuk menyembunyikan tombol preview Report New JIL sebelum share/demo
+const SHOW_NEW_JIL_REPORT_DEV_BUTTON = true;
+
 const readSessionJson = (key, fallback = null) => {
   try {
     const raw = sessionStorage.getItem(key);
@@ -105,6 +108,12 @@ export default function CalculationResultPage() {
     );
     const isCalculatedBp =
       sessionStorage.getItem(`${projectType}_isCalculatedBp`) === "true";
+    const calculatedFoundation = readSessionJson(
+      `${projectType}_calculatedFoundation`,
+      null,
+    );
+    const isCalculatedFd =
+      sessionStorage.getItem(`${projectType}_isCalculatedFd`) === "true";
 
     const activeGroundPosition =
       taperPoleStandard?.groundPosition ||
@@ -129,6 +138,8 @@ export default function CalculationResultPage() {
       isCalculatedOp,
       calculatedBaseplate,
       isCalculatedBp,
+      calculatedFoundation,
+      isCalculatedFd,
     };
   }, [projectType, location.key]);
 
@@ -668,6 +679,27 @@ export default function CalculationResultPage() {
     });
   };
 
+  const handleGenerateNewJilReport = async () => {
+    if (report.isGeneratingReport) return;
+    if (!hasCalculationResults || isResultsStale) {
+      setShowCalcRequiredModal(true);
+      return;
+    }
+
+    const coverOverride = buildReportCoverFromProjectInfo(projectInfo, {
+      isNG: isCalculationNG,
+      isSavedToDb,
+      coverInput,
+    });
+
+    await report.makeReport({
+      isCalculated: true,
+      coverOverride,
+      reportTemplate: "new_jil",
+      showToast: (msg, toastType) => setToast({ message: msg, type: toastType }),
+    });
+  };
+
   // Route guard: jika belum ada hasil kalkulasi, arahkan kembali ke halaman Calculation
   if (!hasCalculationResults) {
     return <Navigate to="/project-tools/structural" replace />;
@@ -735,6 +767,9 @@ export default function CalculationResultPage() {
           baseplateResult={
             hasBaseplate ? sessionSnapshot.calculatedBaseplate : null
           }
+          foundationResult={
+            isStandardMode ? sessionSnapshot.calculatedFoundation : null
+          }
         />
 
         {/* 2. Salesforce Data & Report Cover Card */}
@@ -755,6 +790,39 @@ export default function CalculationResultPage() {
 
         {/* 3. Action Button: Generate Report */}
         <div className="flex flex-wrap items-center justify-end gap-3">
+          {SHOW_NEW_JIL_REPORT_DEV_BUTTON && (
+            <button
+              type="button"
+              onClick={handleGenerateNewJilReport}
+              disabled={report.isGeneratingReport}
+              aria-disabled={!isReadyToReport}
+              className={`px-5 py-2.5 rounded text-xs md:text-sm font-medium transition-all flex items-center gap-2 shadow-sm ${
+                isReadyToReport && !report.isGeneratingReport
+                  ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] cursor-pointer"
+                  : report.isGeneratingReport
+                    ? "bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed"
+                    : "bg-gray-200 text-gray-500 border border-gray-300 hover:bg-gray-200/80 cursor-pointer"
+              }`}
+              title={
+                isResultsStale
+                  ? "Input values have changed. Please recalculate results first."
+                  : "Preview Report Format New JIL (Development)"
+              }
+            >
+              {report.isGeneratingReport ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Generating Report...</span>
+                </>
+              ) : (
+                <>
+                  <span>Generate Report (New JIL)</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleGenerateReport}

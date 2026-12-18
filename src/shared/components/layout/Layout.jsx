@@ -138,6 +138,7 @@ export default function Layout() {
       "structural",
       "opening",
       "baseplate",
+      "foundation",
       "result",
       "report",
     ];
@@ -147,11 +148,14 @@ export default function Layout() {
     const {
       isStandardMode,
       hasBaseplate,
+      hasFoundation,
       isStructuralCalculated,
       isOpeningUnlocked,
       isOpeningCalculated,
       isBaseplateUnlocked,
       isBaseplateCalculated,
+      isFoundationUnlocked,
+      isFoundationCalculated,
       isResultEnabled,
       isReportEnabled,
     } = getCalculationProgress(pt);
@@ -160,6 +164,7 @@ export default function Layout() {
     if (!isStructuralCalculated) missingResultSteps.push("Structural");
     if (isStandardMode && !isOpeningCalculated) missingResultSteps.push("Opening");
     if (hasBaseplate && !isBaseplateCalculated) missingResultSteps.push("Baseplate");
+    if (hasFoundation && !isFoundationCalculated) missingResultSteps.push("Foundation");
 
     const formatStepList = (list) => {
       if (list.length <= 1) return list[0] || "";
@@ -201,6 +206,19 @@ export default function Layout() {
             },
           ]
         : []),
+      ...(hasFoundation
+        ? [
+            {
+              id: "foundation",
+              label: "Foundation",
+              path: "/project-tools/foundation",
+              enabled: isFoundationUnlocked,
+              tooltip: isFoundationUnlocked
+                ? "Foundation calculation"
+                : 'Calculate "Structural" first to unlock Foundation',
+            },
+          ]
+        : []),
       {
         id: "result",
         label: "Result",
@@ -237,6 +255,11 @@ export default function Layout() {
         label: "Go to Baseplate",
         path: "/project-tools/baseplate",
       },
+      Foundation: {
+        id: "foundation",
+        label: "Go to Foundation",
+        path: "/project-tools/foundation",
+      },
       Result: {
         id: "result",
         label: "Go to Result",
@@ -257,6 +280,10 @@ export default function Layout() {
         } else if (step.id === "baseplate") {
           message =
             'Please click "Calculate" on the Structural tab first before proceeding to Baseplate.';
+          targetKey = "Structural";
+        } else if (step.id === "foundation") {
+          message =
+            'Please click "Calculate" on the Structural tab first before proceeding to Foundation.';
           targetKey = "Structural";
         } else if (step.id === "result") {
           message =
@@ -760,10 +787,10 @@ export default function Layout() {
         </main>
       </div>
 
-      {(/^\/project-tools\/(structural|opening|baseplate|result|report)(\/|$)/.test(
+      {(/^\/project-tools\/(structural|opening|baseplate|foundation|result|report)(\/|$)/.test(
         location.pathname,
       ) ||
-        /^\/project-tools\/[^/]+\/(structural|opening|baseplate|pole|result|report)(\/|$)/.test(
+        /^\/project-tools\/[^/]+\/(structural|opening|baseplate|foundation|pole|result|report)(\/|$)/.test(
           location.pathname,
         )) && <ScrollToTopButton />}
     </div>

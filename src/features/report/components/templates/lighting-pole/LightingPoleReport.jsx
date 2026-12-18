@@ -20,6 +20,7 @@ export default function LightingPoleReport({
   onRegenerateSchematic,
   onEditCoverField,
   officialReport,
+  calculatedFoundation = null,
 }) {
   const hasSchematicPage = Boolean(
     schematicSvg || isSchematicGenerating || !isSchematicSupported,
@@ -60,6 +61,7 @@ export default function LightingPoleReport({
         stableCondition,
         hasSchematicPage,
         overheadWires,
+        calculatedFoundation,
       ),
     [
       results,
@@ -69,6 +71,7 @@ export default function LightingPoleReport({
       stableCondition,
       hasSchematicPage,
       overheadWires,
+      calculatedFoundation,
     ],
   );
 

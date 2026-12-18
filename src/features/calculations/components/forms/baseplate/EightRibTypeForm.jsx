@@ -2,13 +2,16 @@ import { FieldErrorHint } from "../../../../../shared/components/FieldErrorHint"
 import { useIsMobileDiagramViewport } from "../../../../../shared/hooks/useMediaQuery";
 import { MobileSpecFormLayout } from "../common/MobileSpecFormLayout";
 
-const EIGHT_RIB_DIAGRAM_VIEWS = [
+const buildEightRibDiagramViews = (
+  topViewImageSrc = "/images/8Rib-TopView (8).svg",
+  topViewAspectRatio = "1036 / 882",
+) => [
   {
     id: "top-view",
     label: "Top View",
-    imageSrc: "/images/8Rib-TopView (8).svg",
+    imageSrc: topViewImageSrc,
     imageAlt: "8 Rib Baseplate Top View",
-    aspectRatio: "1036 / 882",
+    aspectRatio: topViewAspectRatio,
     maxWidthClass: "max-w-[340px]",
     pins: [
       { code: "A", fieldKey: "bpWidthEW", label: "Plate Width", unit: "mm", x: 50, y: 11.5 },
@@ -101,14 +104,25 @@ export function EightRibTypeForm({
   errors,
   readOnly = false,
   extraContent = null,
+  topViewImageSrc = "/images/8Rib-TopView (8).svg",
+  mobileTopViewImageSrc = null,
+  topViewAspectRatio = "1036 / 882",
 }) {
   const isMobile = useIsMobileDiagramViewport();
+  const resolvedMobileSrc =
+    mobileTopViewImageSrc ||
+    (topViewImageSrc === "/images/8Rib-TopView (8).svg"
+      ? "/images/8Rib-TopView (9).svg"
+      : topViewImageSrc);
 
   if (isMobile) {
     return (
       <MobileSpecFormLayout
         diagramTitle="8 Rib Baseplate — Reference Diagram"
-        diagramViews={EIGHT_RIB_DIAGRAM_VIEWS}
+        diagramViews={buildEightRibDiagramViews(
+          topViewImageSrc,
+          topViewAspectRatio,
+        )}
         sections={EIGHT_RIB_MOBILE_SECTIONS}
         values={eightRibType}
         errors={errors}
@@ -132,13 +146,13 @@ export function EightRibTypeForm({
           {/* ================= TOP VIEW : IMAGE + POSITIONED INPUTS ================= */}
           <div className="relative">
             <img
-              src="/images/8Rib-TopView (9).svg"
+              src={resolvedMobileSrc}
               alt="8 rib baseplate top view"
               className="block sm:hidden w-[290px] h-[380px] object-contain"
             />
 
             <img
-              src="/images/8Rib-TopView (8).svg"
+              src={topViewImageSrc}
               alt="8 rib baseplate top view"
               className="hidden sm:block sm:w-full h-[380px] xl:h-[450px] 2xl:h-[450px] object-contain"
             />

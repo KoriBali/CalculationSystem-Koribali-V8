@@ -60,20 +60,22 @@ export function MobileSpecFormLayout({
         {sections.map((section) => (
           <div key={section.id} className="space-y-3">
             {/* Section Header */}
-            <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-gray-100">
-              <span className="text-xs font-semibold text-[#0d3b66] tracking-tight">
-                {section.title}
-              </span>
-              {section.diagramViewId && (
-                <button
-                  type="button"
-                  onClick={() => openDiagram(section.diagramViewId)}
-                  className="text-[11px] font-medium text-[#3399cc] hover:text-[#0d3b66] transition-colors cursor-pointer"
-                >
-                  See guide
-                </button>
-              )}
-            </div>
+            {(section.title || section.diagramViewId) && (
+              <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-gray-100">
+                <span className="text-xs font-semibold text-[#0d3b66] tracking-tight">
+                  {section.title}
+                </span>
+                {section.diagramViewId && (
+                  <button
+                    type="button"
+                    onClick={() => openDiagram(section.diagramViewId)}
+                    className="text-[11px] font-medium text-[#3399cc] hover:text-[#0d3b66] transition-colors cursor-pointer"
+                  >
+                    See guide
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Responsive Input Grid: 1 col on phones, 2 cols on sm (640px-767px) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
@@ -81,7 +83,11 @@ export function MobileSpecFormLayout({
                 const fieldError = errors?.[field.id];
                 const isSelect = field.type === "select";
                 const unitPadClass =
-                  field.unit && field.unit.length > 2 ? "pr-11" : "pr-10";
+                  field.unit && field.unit.length >= 4
+                    ? "pr-14"
+                    : field.unit && field.unit.length > 2
+                      ? "pr-11"
+                      : "pr-10";
 
                 return (
                   <div key={field.id} className="min-w-0">

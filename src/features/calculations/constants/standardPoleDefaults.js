@@ -34,3 +34,7 @@ export const STANDARD_FOUR_RIB_TYPE = {
   ribLength: "120", // Rib Plate Length = 120
   ribThickness: "12", // Rib Plate Thickness = 12
 };
+
+export const STANDARD_FOUNDATION_TYPE = {
+  type: "square-caisson",
+};

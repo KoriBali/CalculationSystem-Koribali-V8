@@ -5,6 +5,7 @@ import { FileSpreadsheet, CheckCircle2 } from "lucide-react";
 import { SummaryResultTable } from "./SummaryResultTable";
 import { OpeningSummaryTable } from "../opening-result/OpeningResultTable";
 import { BaseplateSummaryTable } from "../baseplate-result/BaseplateResultTable";
+import { FoundationSummaryTable } from "../foundation-result/FoundationResultTable";
 
 export function ResultsTableView({
   results = [],
@@ -12,6 +13,7 @@ export function ResultsTableView({
   calculationKey = 0,
   openingResult = null,
   baseplateResult = null,
+  foundationResult = null,
   title = "Summary",
 }) {
   const hasResults = Array.isArray(results) && results.length > 0;
@@ -33,7 +35,16 @@ export function ResultsTableView({
         baseplateResult.governing ||
         baseplateResult.status),
   );
-  const hasExtraSections = hasOpeningResult || hasBaseplateResult;
+  const hasFoundationResult = Boolean(
+    foundationResult &&
+      (foundationResult.type ||
+        foundationResult.foundationType?.type ||
+        foundationResult.status ||
+        foundationResult.safetyFactor !== undefined ||
+        foundationResult.utilizationRatio !== undefined),
+  );
+  const hasExtraSections =
+    hasOpeningResult || hasBaseplateResult || hasFoundationResult;
 
   return (
     <div className="bg-white rounded border border-gray-300 overflow-hidden">
@@ -97,6 +108,23 @@ export function ResultsTableView({
                 </div>
               </div>
             )}
+
+            {hasFoundationResult && (
+              <div>
+                <div className="px-4 sm:px-6 pt-5 pb-0 flex items-center gap-2">
+                  <div className="w-1 h-4 bg-[#3399cc] rounded-full" />
+                  <h3 className="text-[#0d3b66] text-xs md:text-sm font-semibold">
+                    Foundation
+                  </h3>
+                </div>
+                <div className="p-4 sm:p-6">
+                  <FoundationSummaryTable
+                    foundationType={foundationResult?.foundationType}
+                    data={foundationResult}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <SummaryResultTable
@@ -124,5 +152,6 @@ ResultsTableView.propTypes = {
   calculationKey: PropTypes.number,
   openingResult: PropTypes.object,
   baseplateResult: PropTypes.object,
+  foundationResult: PropTypes.object,
   title: PropTypes.string,
 };

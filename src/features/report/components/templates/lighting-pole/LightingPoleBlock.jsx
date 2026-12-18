@@ -2759,6 +2759,831 @@ const createBaseplateDedicatedBlocks = (officialReport = null) => {
     .filter(Boolean);
 };
 
+/**
+ * Dedicated standalone A4 page 1: Caisson Foundation Spec & Conditions (■ケーソン基礎の検討)
+ * Mendukung tipe `round` (Round Caisson) dan `square` (Square Caisson).
+ * Sementara menggunakan data dummy referensi sampai endpoint calculation & report BE ready.
+ */
+const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
+  const isSquare = variant === "square";
+  const dummy = isSquare
+    ? {
+        dim2a: "500",
+        dim2b: "500",
+        horizontalLoadP: "2187.8",
+        bendingMomentM: "6503.2",
+        embedmentL: "1500",
+        nValue: "10",
+        soilUnitWeight: "17",
+        kp: "3.53",
+        phiDeg: "27.2",
+        phiRad: "0.476",
+        deltaRad: "\u22120.159",
+        alphaSlope: "0",
+        concreteUnitWeight: "23",
+        subgradeAlpha: "2",
+      }
+    : {
+        dim2a: "500",
+        dim2b: "500",
+        horizontalLoadP: "1883.6",
+        bendingMomentM: "7273.4",
+        embedmentL: "1600",
+        nValue: "10",
+        soilUnitWeight: "17",
+        kp: "3.53",
+        phiDeg: "27.2",
+        phiRad: "0.476",
+        deltaRad: "\u22120.159",
+        alphaSlope: "0",
+        concreteUnitWeight: "23",
+        subgradeAlpha: "1",
+      };
+
+  const diagram = isSquare
+    ? {
+        href: "/images/foundation-square-caisson-report.png",
+        width: 495,
+        height: 686,
+        viewBox: "-15 -34 525 729",
+        y2b: 191,
+        yP: 455,
+        yM: 487,
+        yL: 597.5,
+      }
+    : {
+        href: "/images/foundation-round-caisson-report.png",
+        width: 495,
+        height: 717,
+        viewBox: "-15 -34 525 760",
+        y2b: 222.5,
+        yP: 486,
+        yM: 518,
+        yL: 628.5,
+      };
+
+  return {
+    id: `foundation-${variant}-caisson-page-0`,
+    dedicatedPage: true,
+    renderPage: ({ pageNumber, cover }) => (
+      <div className="page-preview">
+        <div className="page-a4">
+          <div className="page-header">
+            <span>No. {formatReportDash(cover?.calculationNumber ?? "")}</span>
+            <span className="ml-[16px]">
+              P{"\u2212"}
+              {pageNumber}
+            </span>
+          </div>
+          <div className="page1-content">
+            <section className="pt-[8px]">
+              {/* Title: ■ケーソン基礎の検討 */}
+              <h2 className="page1-title">
+                <span className="jp tracking-[0.08em] border-b border-black pb-[1px]">
+                  ■ケーソン基礎の検討
+                </span>
+              </h2>
+
+              {/* 1. 設計基準 */}
+              <div className="flex justify-start mt-[8px]">
+                <span className="page1-number">1.</span>
+                <span className="page1-text tracking-[0.06em] jp">
+                  設計基準：道路標識設置基準・同解説等に準拠し計算を行う。
+                </span>
+              </div>
+
+              {/* 2. 仕様図 */}
+              <div className="mt-[14px]">
+                <div className="flex justify-start">
+                  <span className="page1-number">2.</span>
+                  <span className="page1-text tracking-[0.1em] jp">仕様図</span>
+                </div>
+
+                {/* Diagram Caisson with SVG overlays scaled to 9pt */}
+                <div className="mt-[8px] flex justify-center">
+                  <svg
+                    viewBox={diagram.viewBox}
+                    className="w-[84mm] max-w-full h-auto block"
+                    role="img"
+                    aria-label="ケーソン基礎仕様図"
+                  >
+                    <image
+                      href={diagram.href}
+                      x="0"
+                      y="0"
+                      width={diagram.width}
+                      height={diagram.height}
+                    />
+                    <g
+                      fill="#000"
+                      fontSize="19.84"
+                      fontFamily='"ReportTimesNumbers", "IPAex Mincho", serif'
+                    >
+                      {/* Top horizontal dimension: 2a = 500 */}
+                      <text
+                        x="227"
+                        y="-12"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        2a = {dummy.dim2a}
+                      </text>
+
+                      {/* Right vertical top-view dimension: 2b = 500 */}
+                      <text
+                        x="472"
+                        y={diagram.y2b}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        transform={`rotate(-90 472 ${diagram.y2b})`}
+                      >
+                        2b = {dummy.dim2b}
+                      </text>
+
+                      {/* Side view horizontal load: P */}
+                      <text
+                        x="80"
+                        y={diagram.yP}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                      >
+                        P = {dummy.horizontalLoadP} N
+                      </text>
+
+                      {/* Side view bending moment: M */}
+                      <text
+                        x="295"
+                        y={diagram.yM}
+                        textAnchor="start"
+                        dominantBaseline="central"
+                      >
+                        M = {dummy.bendingMomentM} N・m
+                      </text>
+
+                      {/* Bottom right vertical embedment dimension: L */}
+                      <text
+                        x="472"
+                        y={diagram.yL}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        transform={`rotate(-90 472 ${diagram.yL})`}
+                      >
+                        L = {dummy.embedmentL}
+                      </text>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+
+              {/* 3. 計算条件 */}
+              <div className="mt-[14px]">
+                <div className="flex justify-start">
+                  <span className="page1-number">3.</span>
+                  <span className="page1-text tracking-[0.08em] jp">
+                    計算条件
+                  </span>
+                </div>
+
+                <div className="ml-[22px] mt-[4px] flex flex-col gap-y-[10px] leading-[1.6]">
+                  {/* 1). */}
+                  <div className="flex items-start">
+                    <span className="w-[26px] shrink-0">1).</span>
+                    <span className="jp tracking-[0.04em]">
+                      基礎の安定は、基礎前面地盤の水平地盤反力度が、その点における地盤受働土圧強度を
+                      <br />
+                      上まわらなければよい。
+                    </span>
+                  </div>
+
+                  {/* 2). */}
+                  <div className="flex items-start">
+                    <span className="w-[26px] shrink-0">2).</span>
+                    <span className="jp tracking-[0.04em]">
+                      底面の地盤反力度は、三角形分布又は台形分布しているものと考える。
+                    </span>
+                  </div>
+
+                  {/* 3). */}
+                  <div className="flex items-start">
+                    <span className="w-[26px] shrink-0">3).</span>
+                    <span className="jp tracking-[0.04em]">
+                      基礎周辺の地盤は、N値 {dummy.nValue}{" "}
+                      程度の砂質地盤とする。
+                    </span>
+                  </div>
+
+                  {/* 4). */}
+                  <div className="flex flex-col">
+                    <div className="flex items-start">
+                      <span className="w-[26px] shrink-0">4).</span>
+                      <span className="jp tracking-[0.04em]">
+                        土の単位体積重量は、γ = {dummy.soilUnitWeight} KN/m
+                        <sup>3</sup> とし、受働土圧係数は、Kp = {dummy.kp}{" "}
+                        とする。
+                      </span>
+                    </div>
+
+                    <div className="ml-[26px] mt-[2px]">
+                      <div className="jp tracking-[0.04em]">
+                        ・受働土圧係数 Kp
+                      </div>
+                      <div className="ml-[18px] tracking-[0.03em]">
+                        <div>
+                          <span className="jp mr-[8px]">内部摩擦角</span>
+                          <span>
+                            φ = 15 + (15
+                            <ReportTimesSign className="mx-[2px]" />
+                            N)<sup>0.5</sup> = {dummy.phiDeg}° = {dummy.phiRad}{" "}
+                            rad
+                          </span>
+                        </div>
+                        <div>
+                          Kp = (cos φ)<sup>2</sup> / (cos δ・[1 {"\u2212"} {"{"}
+                          sin(φ {"\u2212"} δ)・sin(φ + α) / (cos δ・cos α){"}"}
+                          <sup>0.5</sup>]<sup>2</sup>) = {dummy.kp}
+                        </div>
+                        <div className="ml-[36px]">
+                          <span className="jp mr-[6px]">ここで</span>
+                          <span>
+                            δ = {"\u2212"}φ/3 = {dummy.deltaRad} rad , α ={" "}
+                            {dummy.alphaSlope}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 5). */}
+                  <div className="flex items-start">
+                    <span className="w-[26px] shrink-0">5).</span>
+                    <span className="jp tracking-[0.04em]">
+                      基礎本体(コンクリート)の単位体積重量は、γc ={" "}
+                      {dummy.concreteUnitWeight} KN/m<sup>3</sup> とする。
+                    </span>
+                  </div>
+
+                  {/* 6). */}
+                  <div className="flex items-start">
+                    <span className="w-[26px] shrink-0">6).</span>
+                    <span className="jp tracking-[0.04em]">
+                      地盤反力係数の推定に用いる係数 α = {dummy.subgradeAlpha}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    ),
+  };
+};
+
+/**
+ * Dedicated standalone A4 page 2 (variant 1): Caisson Foundation Examination — βの算定 (4. 基礎の検討)
+ * Mendukung tipe `round` (Round Caisson) dan `square` (Square Caisson).
+ */
+const createFoundationCaissonBetaCheckDedicatedBlock = (variant = "round") => {
+  const isSquare = variant === "square";
+  const dummy = isSquare
+    ? {
+        kh: "101.1",
+        kho: "224.0",
+        eo: "2800.0",
+        bh: "86.6",
+        kv: "127.3",
+        kvo: "186.7",
+        bv: "50.0",
+        lhsWeight: "8.625",
+        betaDeg: "57.7",
+        betaRad: "1.00664",
+        ratioN: "1",
+        nu1: "2.6659",
+        nu2: "1.2150",
+        k1: "379125",
+        k2: "37912500",
+        k3: "4325572561",
+        theta: "0.001627",
+        rhsCheck: "8.6249",
+        betaAccuracyPct: "0.00",
+        betaStatus: "O.K!",
+        hTheta: "0.00168",
+        allowLimit: "0.00214",
+      }
+    : {
+        kh: "49.4",
+        kho: "112.0",
+        eo: "2800.0",
+        bh: "89.4",
+        kv: "63.6",
+        kvo: "93.3",
+        bv: "50.0",
+        lhsWeight: "7.2257",
+        betaDeg: "42.3",
+        betaRad: "0.73784",
+        ratioN: "1",
+        nu1: "2.3498",
+        nu2: "0.7629",
+        k1: "197600",
+        k2: "21077333",
+        k3: "2548233604",
+        theta: "0.003094",
+        rhsCheck: "7.2257",
+        betaAccuracyPct: "0.00",
+        betaStatus: "O.K!",
+        hTheta: "0.00340",
+        allowLimit: "0.00467",
+      };
+
+  return {
+    id: `foundation-${variant}-caisson-page-1`,
+    dedicatedPage: true,
+    renderPage: ({ pageNumber, cover }) => (
+      <div className="page-preview">
+        <div className="page-a4">
+          <div className="page-header">
+            <span>No. {formatReportDash(cover?.calculationNumber ?? "")}</span>
+            <span className="ml-[16px]">
+              P{"\u2212"}
+              {pageNumber}
+            </span>
+          </div>
+          <div className="page1-content">
+            <section className="pt-[8px]">
+              {/* 4. 基礎の検討 */}
+              <div className="flex justify-start">
+                <span className="page1-number">4.</span>
+                <span className="page1-text tracking-[0.08em] jp">
+                  基礎の検討
+                </span>
+              </div>
+
+              <div className="ml-[22px] mt-[6px] flex flex-col gap-y-[20px] leading-[1.65]">
+                {/* 1). 水平方向地盤反力係数 */}
+                <div>
+                  <div className="flex items-start">
+                    <span className="w-[26px] shrink-0">1).</span>
+                    <span className="jp tracking-[0.06em]">
+                      水平方向地盤反力係数
+                    </span>
+                  </div>
+
+                  <div className="ml-[26px] mt-[2px]">
+                    <div>
+                      KH = KHo・(BH/30)<sup>{"\u2212"}3/4</sup> = {dummy.kh}{" "}
+                      N/cm<sup>3</sup>
+                    </div>
+
+                    <div className="ml-[28px] mt-[2px]">
+                      <div className="jp">ここで</div>
+                      <div className="ml-[28px] grid grid-cols-[auto_auto] gap-x-[5px] w-fit">
+                        <span className="text-right">KHo = α・Eo・1.2/30</span>
+                        <span>
+                          = {dummy.kho} N/cm<sup>3</sup>
+                        </span>
+                        <span className="text-right">Eo = 280・N</span>
+                        <span>
+                          = {dummy.eo} N/cm<sup>2</sup>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="ml-[56px] mt-[2px]">
+                      BH = (2b・L)<sup>0.5</sup> = {dummy.bh} cm
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2). 鉛直方向地盤反力係数 */}
+                <div>
+                  <div className="flex items-start">
+                    <span className="w-[26px] shrink-0">2).</span>
+                    <span className="jp tracking-[0.06em]">
+                      鉛直方向地盤反力係数
+                    </span>
+                  </div>
+
+                  <div className="ml-[26px] mt-[2px]">
+                    <div>
+                      KV = KVo・(BV/30)<sup>{"\u2212"}3/4</sup> = {dummy.kv}{" "}
+                      N/cm<sup>3</sup>
+                    </div>
+
+                    <div className="ml-[28px] mt-[2px]">
+                      <div className="jp">ここで</div>
+                      <div className="ml-[28px] grid grid-cols-[auto_auto] gap-x-[5px] w-fit">
+                        <span className="text-right">KVo = α・Eo・1.0/30</span>
+                        <span>
+                          = {dummy.kvo} N/cm<sup>3</sup>
+                        </span>
+                        <span className="text-right">Eo = 280・N</span>
+                        <span>
+                          = {dummy.eo} N/cm<sup>2</sup>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="ml-[56px] mt-[2px]">
+                      BV = (2a・2b)<sup>0.5</sup> = {dummy.bv} cm
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3). βの算定 */}
+                <div>
+                  <div className="flex items-start">
+                    <span className="w-[26px] shrink-0">3).</span>
+                    <span className="jp tracking-[0.06em]">βの算定</span>
+                  </div>
+
+                  <div className="ml-[26px] mt-[2px]">
+                    {isSquare ? (
+                      <>
+                        <div>
+                          2a・2b・L・γc = KV・a<sup>3</sup>・θ・ν1
+                          <span className="jp">となるためのβを定める。</span>
+                        </div>
+                        <div>2a・2b・L・γc = {dummy.lhsWeight}</div>
+                      </>
+                    ) : (
+                      <>
+                        <div>
+                          a<sup>2</sup>・π・L・γc = KV・a<sup>3</sup>・θ・ν1
+                          <span className="jp">となるためのβを定める。</span>
+                        </div>
+                        <div>
+                          a<sup>2</sup>・π・L・γc = {dummy.lhsWeight}
+                        </div>
+                      </>
+                    )}
+                    <div className="ml-[28px]">
+                      <span>
+                        β = {dummy.betaDeg}°{" "}
+                        <span className="jp">と仮定する。</span>
+                      </span>
+                      <span className="ml-[28px]">
+                        ( β = {dummy.betaRad} rad )
+                      </span>
+                    </div>
+                    <div className="ml-[28px]">n = 2b/2a = {dummy.ratioN}</div>
+
+                    <div className="mt-[14px]">
+                      {isSquare ? (
+                        <>
+                          <div>
+                            ν1 = n・(1 + n・cot β)<sup>2</sup> = {dummy.nu1}
+                          </div>
+                          <div>
+                            ν2 = n/3・(2 {"\u2212"} n・cot β)(1 + n・cot β)
+                            <sup>2</sup> = {dummy.nu2}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div>
+                            ν1 = 2/3・(sin β)<sup>3</sup> + sin β・(cos β)
+                            <sup>2</sup> + (π {"\u2212"} β)・cos β ={" "}
+                            {dummy.nu1}
+                          </div>
+                          <div>
+                            ν2 = 2/3・(sin β)<sup>3</sup>・cos β + 1/4・(π{" "}
+                            {"\u2212"} β) + 1/16・sin(4・β) = {dummy.nu2}
+                          </div>
+                        </>
+                      )}
+                      <div>K1 = b・KH・L = {dummy.k1}</div>
+                      <div>
+                        K2 = 2/3・b・KH・L<sup>2</sup> = {dummy.k2}
+                      </div>
+                      <div>
+                        K3 = 1/2・b・KH・L<sup>3</sup> + KV・a<sup>4</sup>・ν2 ={" "}
+                        {dummy.k3}
+                      </div>
+                    </div>
+
+                    <div className="mt-[14px]">
+                      <div>
+                        θ = (M・K1 + P・K2) / (K1・K3 {"\u2212"} K2<sup>2</sup>)
+                        = {dummy.theta}
+                      </div>
+                      <div className="flex items-baseline flex-wrap gap-x-[24px]">
+                        <span>
+                          KV・a<sup>3</sup>・θ・ν1 = {dummy.rhsCheck}
+                        </span>
+                        <span>
+                          <span className="jp">β値精度(仮定値の確認)</span> ={" "}
+                          {dummy.betaAccuracyPct} %
+                        </span>
+                        <span>{dummy.betaStatus}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4). 安定確認 */}
+                <div>
+                  <div className="flex items-start">
+                    <span className="w-[26px] shrink-0">4).</span>
+                    <span className="jp tracking-[0.06em]">安定確認</span>
+                  </div>
+
+                  <div className="ml-[26px] mt-[2px]">
+                    <div className="jp tracking-[0.04em]">
+                      基礎部の安定確認は、次式が成立することを確認する。
+                    </div>
+                    <div>
+                      <span>h・θ</span>
+                      <span className="mx-[8px]">≦</span>
+                      <span>2.4・L・γ・(Kp/KH)</span>
+                    </div>
+
+                    <div className="mt-[14px] flex items-start">
+                      <span className="w-[42px] shrink-0 jp">故に</span>
+                      <div className="grid grid-cols-[auto_auto] gap-x-[5px] w-fit">
+                        <span>h・θ = (M・K2 + P・K3) / (M・K1 + P・K2)・θ</span>
+                        <span>= {dummy.hTheta}</span>
+                        <span className="text-right">2.4・L・γ・(Kp/KH)</span>
+                        <span>= {dummy.allowLimit}</span>
+                      </div>
+                    </div>
+
+                    <div className="ml-[42px] mt-[14px]">
+                      <span>h・θ</span>
+                      <span className="mx-[8px]">≦</span>
+                      <span>2.4・L・γ・(Kp/KH)</span>
+                      <span className="jp ml-[4px]">
+                        が成立しこの基礎で安全である。
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    ),
+  };
+};
+
+/**
+ * Dedicated standalone A4 page 3 (variant 2): Caisson Foundation Examination — θの算定 (4. 基礎の検討)
+ * Mendukung tipe `round` (Round Caisson) dan `square` (Square Caisson).
+ * Sementara ditampilkan bersamaan setelah variant βの算定 sampai BE menentukan variant aktif.
+ */
+const createFoundationCaissonThetaCheckDedicatedBlock = (variant = "round") => {
+  const isSquare = variant === "square";
+  const dummy = isSquare
+    ? {
+        kh: "101.1",
+        kho: "224.0",
+        eo: "2800.0",
+        bh: "86.6",
+        kv: "127.3",
+        kvo: "186.7",
+        bv: "50.0",
+        k1: "379125",
+        k2: "37912500",
+        k3: "4331458333",
+        shapeAlpha: "1",
+        theta: "0.0016088",
+        hTheta: "0.00167",
+        allowLimit: "0.00214",
+      }
+    : {
+        kh: "78.0",
+        kho: "224.0",
+        eo: "2800.0",
+        bh: "122.5",
+        kv: "75.7",
+        kvo: "186.7",
+        bv: "100.0",
+        k1: "585000",
+        k2: "58500000",
+        k3: "6952810833",
+        shapeAlpha: "0.589",
+        theta: "0.0026039",
+        hTheta: "0.00269",
+        allowLimit: "0.00277",
+      };
+
+  return {
+    id: `foundation-${variant}-caisson-page-2`,
+    dedicatedPage: true,
+    renderPage: ({ pageNumber, cover }) => (
+      <div className="page-preview">
+        <div className="page-a4">
+          <div className="page-header">
+            <span>No. {formatReportDash(cover?.calculationNumber ?? "")}</span>
+            <span className="ml-[16px]">
+              P{"\u2212"}
+              {pageNumber}
+            </span>
+          </div>
+          <div className="page1-content">
+            <section className="pt-[8px]">
+              {/* 4. 基礎の検討 */}
+              <div className="flex justify-start">
+                <span className="page1-number">4.</span>
+                <span className="page1-text tracking-[0.08em] jp">
+                  基礎の検討
+                </span>
+              </div>
+
+              <div className="ml-[22px] mt-[6px] flex flex-col gap-y-[20px] leading-[1.65]">
+                {/* 1). 水平方向地盤反力係数 */}
+                <div>
+                  <div className="flex items-start">
+                    <span className="w-[26px] shrink-0">1).</span>
+                    <span className="jp tracking-[0.06em]">
+                      水平方向地盤反力係数
+                    </span>
+                  </div>
+
+                  <div className="ml-[26px] mt-[2px]">
+                    <div>
+                      KH = KHo・(BH/30)<sup>{"\u2212"}3/4</sup> = {dummy.kh}{" "}
+                      N/cm<sup>3</sup>
+                    </div>
+
+                    <div className="ml-[28px] mt-[2px]">
+                      <div className="jp">ここで</div>
+                      <div className="ml-[28px] grid grid-cols-[auto_auto] gap-x-[5px] w-fit">
+                        <span className="text-right">KHo = α・Eo・1.2/30</span>
+                        <span>
+                          = {dummy.kho} N/cm<sup>3</sup>
+                        </span>
+                        <span className="text-right">Eo = 280・N</span>
+                        <span>
+                          = {dummy.eo} N/cm<sup>2</sup>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="ml-[56px] mt-[2px]">
+                      BH = (2b・L)<sup>0.5</sup> = {dummy.bh} cm
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2). 鉛直方向地盤反力係数 */}
+                <div>
+                  <div className="flex items-start">
+                    <span className="w-[26px] shrink-0">2).</span>
+                    <span className="jp tracking-[0.06em]">
+                      鉛直方向地盤反力係数
+                    </span>
+                  </div>
+
+                  <div className="ml-[26px] mt-[2px]">
+                    <div>
+                      KV = KVo・(BV/30)<sup>{"\u2212"}3/4</sup> = {dummy.kv}{" "}
+                      N/cm<sup>3</sup>
+                    </div>
+
+                    <div className="ml-[28px] mt-[2px]">
+                      <div className="jp">ここで</div>
+                      <div className="ml-[28px] grid grid-cols-[auto_auto] gap-x-[5px] w-fit">
+                        <span className="text-right">KVo = α・Eo・1.0/30</span>
+                        <span>
+                          = {dummy.kvo} N/cm<sup>3</sup>
+                        </span>
+                        <span className="text-right">Eo = 280・N</span>
+                        <span>
+                          = {dummy.eo} N/cm<sup>2</sup>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="ml-[56px] mt-[2px]">
+                      BV = (2a・2b)<sup>0.5</sup> = {dummy.bv} cm
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3). θの算定 */}
+                <div>
+                  <div className="flex items-start">
+                    <span className="w-[26px] shrink-0">3).</span>
+                    <span className="jp tracking-[0.06em]">θの算定</span>
+                  </div>
+
+                  <div className="ml-[26px] mt-[2px]">
+                    <div>K1 = b・KH・L = {dummy.k1}</div>
+                    <div>
+                      K2 = 2/3・b・KH・L<sup>2</sup> = {dummy.k2}
+                    </div>
+                    <div className="flex items-baseline flex-wrap gap-x-[24px]">
+                      <span>
+                        K3 = 1/2・b・KH・L<sup>3</sup> + 4/3・KV・b・a
+                        <sup>3</sup>・α = {dummy.k3}
+                      </span>
+                      <span>
+                        ( α:<span className="jp">形状係数</span> ={" "}
+                        {dummy.shapeAlpha} )
+                      </span>
+                    </div>
+
+                    <div className="mt-[14px]">
+                      θ = (M・K1 + P・K2) / (K1・K3 {"\u2212"} K2<sup>2</sup>)
+                      = {dummy.theta}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4). 安定確認 */}
+                <div>
+                  <div className="flex items-start">
+                    <span className="w-[26px] shrink-0">4).</span>
+                    <span className="jp tracking-[0.06em]">安定確認</span>
+                  </div>
+
+                  <div className="ml-[26px] mt-[2px]">
+                    <div className="jp tracking-[0.04em]">
+                      基礎部の安定確認は、次式が成立することを確認する。
+                    </div>
+                    <div>
+                      <span>h・θ</span>
+                      <span className="mx-[8px]">≦</span>
+                      <span>2.4・L・γ・(Kp/KH)</span>
+                    </div>
+
+                    <div className="mt-[14px] flex items-start">
+                      <span className="w-[42px] shrink-0 jp">故に</span>
+                      <div className="grid grid-cols-[auto_auto] gap-x-[5px] w-fit">
+                        <span>h・θ = (M・K2 + P・K3) / (M・K1 + P・K2)・θ</span>
+                        <span>= {dummy.hTheta}</span>
+                        <span className="text-right">2.4・L・γ・(Kp/KH)</span>
+                        <span>= {dummy.allowLimit}</span>
+                      </div>
+                    </div>
+
+                    <div className="ml-[42px] mt-[14px]">
+                      <span>h・θ</span>
+                      <span className="mx-[8px]">≦</span>
+                      <span>2.4・L・γ・(Kp/KH)</span>
+                      <span className="jp ml-[4px]">
+                        が成立しこの基礎で安全である。
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    ),
+  };
+};
+
+/**
+ * Buat halaman dedicated untuk Foundation (setelah Baseplate)
+ * Mendukung Round Caisson (`round` / `round-caisson`) dan Square Caisson (`square` / `square-caisson`).
+ */
+const createFoundationDedicatedBlocks = (
+  calculatedFoundation = null,
+  officialReport = null,
+) => {
+  const shape = String(
+    officialReport?.foundations?.[0]?.foundationType ||
+      officialReport?.foundation?.foundationType ||
+      calculatedFoundation?.foundationType?.type ||
+      calculatedFoundation?.foundationType?.shape ||
+      calculatedFoundation?.type ||
+      calculatedFoundation?.shape ||
+      "",
+  )
+    .trim()
+    .toLowerCase();
+
+  if (
+    shape === "round" ||
+    shape === "round-caisson" ||
+    shape === "round_caisson" ||
+    shape === "roundcaisson"
+  ) {
+    return [
+      createFoundationCaissonSpecDedicatedBlock("round"),
+      createFoundationCaissonBetaCheckDedicatedBlock("round"),
+      createFoundationCaissonThetaCheckDedicatedBlock("round"),
+    ];
+  }
+  if (
+    shape === "square" ||
+    shape === "square-caisson" ||
+    shape === "square_caisson" ||
+    shape === "squarecaisson"
+  ) {
+    return [
+      createFoundationCaissonSpecDedicatedBlock("square"),
+      createFoundationCaissonBetaCheckDedicatedBlock("square"),
+      createFoundationCaissonThetaCheckDedicatedBlock("square"),
+    ];
+  }
+  return [];
+};
+
 export const createBlocks = (
   results = [],
   resultsDo = [],
@@ -2767,6 +3592,7 @@ export const createBlocks = (
   condition = {},
   hasSchematicPage = false,
   overheadWires = [],
+  calculatedFoundation = null,
 ) => {
   const blocks = [];
   let sectionCounter = 0;
@@ -4560,6 +5386,11 @@ export const createBlocks = (
     // Dedicated standalone baseplate page(s) setelah Opening: Square 4-Rib 4-Bolt (■角ベース柱脚部の検討)
     blocks.push(...createBaseplateDedicatedBlocks(officialReport));
 
+    // Dedicated standalone foundation page(s) setelah Baseplate: Round Caisson (■ケーソン基礎の検討)
+    blocks.push(
+      ...createFoundationDedicatedBlocks(calculatedFoundation, officialReport),
+    );
+
     return blocks;
   }
 
@@ -4905,6 +5736,11 @@ export const createBlocks = (
 
     // Dedicated standalone opening page(s): Box atau R-type (hanya tampil bila data opening tersedia dari BE)
     blocks.push(...createOpeningDedicatedBlocks(officialReport));
+
+    // Dedicated standalone foundation page(s) setelah Opening/Baseplate: Round Caisson
+    blocks.push(
+      ...createFoundationDedicatedBlocks(calculatedFoundation, officialReport),
+    );
   }
 
   return blocks;

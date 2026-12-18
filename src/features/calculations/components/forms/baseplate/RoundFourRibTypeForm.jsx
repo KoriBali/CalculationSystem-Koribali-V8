@@ -6,9 +6,9 @@ const ROUND_FOUR_RIB_DIAGRAM_VIEWS = [
   {
     id: "top-view",
     label: "Top View",
-    imageSrc: "/images/4Rib-TopView (22).svg",
+    imageSrc: "/images/Baseplate-Round-4Rib-4Bolt.svg",
     imageAlt: "Round 4 Rib Baseplate Top View",
-    aspectRatio: "1027 / 882",
+    aspectRatio: "1080 / 927",
     maxWidthClass: "max-w-[340px]",
     pins: [
       { code: "A", fieldKey: "bpDiameter", label: "Plate Diameter", unit: "mm", x: 50, y: 11.5 },
@@ -130,7 +130,7 @@ export function RoundFourRibTypeForm({
           {/* ================= TOP VIEW : SVG + POSITIONED INPUTS ================= */}
           <div className="relative">
             <img
-              src="/images/4Rib-TopView (22).svg"
+              src="/images/Baseplate-Round-4Rib-4Bolt.svg"
               alt="round 4 rib baseplate top view"
               className="w-[290px] sm:w-full h-[380px] xl:h-[450px] 2xl:h-[450px] object-contain"
             />

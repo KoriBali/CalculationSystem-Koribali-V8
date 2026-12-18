@@ -1,34 +1,39 @@
-import { calculateFoundation } from "../../services/foundationService";
-
-// Prepare payload and execute foundation calculation API
+/**
+ * Local placeholder calculation for Foundation while the backend calculation
+ * and report endpoints are not yet available.
+ * Returns a valid calculated record with null safetyFactor/status so the UI
+ * renders the "No Data" badge cleanly (matching the additional step flow).
+ */
 export async function executeFoundationCalculation({
   foundationType,
   squareCaisson,
   roundCaisson,
 }) {
-  // Ensure foundation type exists before processing
   if (!foundationType?.type) {
     throw new Error("Foundation type is required");
   }
 
-  // Initialize base payload with foundation type
-  let payload = { foundationType };
-
-  // Extend payload based on selected foundation type
-  switch (foundationType.type) {
-    case "square-caisson":
-      payload = { ...payload, ...squareCaisson };
-      break;
-
-    case "round-caisson":
-      payload = { ...payload, ...roundCaisson };
-      break;
-
-    // Handle invalid or unsupported foundation types
-    default:
-      throw new Error("Invalid foundation type");
+  const normalizedType = String(foundationType.type).trim();
+  if (
+    normalizedType !== "square-caisson" &&
+    normalizedType !== "round-caisson"
+  ) {
+    throw new Error("Invalid foundation type");
   }
 
-  // Execute API call with prepared payload
-  return await calculateFoundation(payload);
+  const inputs =
+    normalizedType === "round-caisson"
+      ? { ...roundCaisson }
+      : { ...squareCaisson };
+
+  return {
+    type: normalizedType,
+    foundationType: { ...foundationType, type: normalizedType },
+    inputs,
+    safetyFactor: null,
+    utilizationRatio: null,
+    limit: 1.0,
+    status: null,
+    calculatedAt: Date.now(),
+  };
 }

@@ -2,9 +2,10 @@
 //
 // Dependency graph:
 //   Structural
-//     ├── Opening   (depends ONLY on Structural)
-//     └── Baseplate (depends ONLY on Structural)
-//            └── Result (requires Structural + Opening [if standard] + Baseplate [if non-embedment standard])
+//     ├── Opening    (depends ONLY on Structural)
+//     ├── Baseplate  (depends ONLY on Structural; non-embedment Standard only)
+//     └── Foundation (depends ONLY on Structural; all Standard modes)
+//            └── Result (requires Structural + Opening [if standard] + Baseplate [if non-embedment standard] + Foundation [if standard])
 //                   └── Report (requires Result + report generated for the CURRENT calculation versions)
 //
 // Editing an input without clicking Calculate never destroys downstream snapshots;
@@ -160,16 +161,57 @@ export function computeBaseplateFingerprint({
   }
 }
 
+export function computeFoundationFingerprint({
+  foundationType,
+  squareCaisson,
+  roundCaisson,
+}) {
+  const type = String(foundationType?.type || "").trim();
+
+  let activeSpec = {};
+  if (type === "square-caisson") {
+    activeSpec = {
+      foundationWidthX: squareCaisson?.foundationWidthX ?? "",
+      foundationWidthY: squareCaisson?.foundationWidthY ?? "",
+      embedmentDepth: squareCaisson?.embedmentDepth ?? "",
+      nValue: squareCaisson?.nValue ?? "",
+      yValue: squareCaisson?.yValue ?? "",
+      ycValue: squareCaisson?.ycValue ?? "",
+      alphaValue: squareCaisson?.alphaValue ?? "",
+    };
+  } else if (type === "round-caisson") {
+    activeSpec = {
+      foundationWidthY: roundCaisson?.foundationWidthY ?? "",
+      embedmentDepth: roundCaisson?.embedmentDepth ?? "",
+      nValue: roundCaisson?.nValue ?? "",
+      yValue: roundCaisson?.yValue ?? "",
+      ycValue: roundCaisson?.ycValue ?? "",
+      alphaValue: roundCaisson?.alphaValue ?? "",
+    };
+  }
+
+  try {
+    return JSON.stringify(
+      normalizeForFingerprint({ type, spec: activeSpec }),
+    );
+  } catch {
+    return "";
+  }
+}
+
 export function clearVersionedProgressKeys(projectType) {
   const pt = projectType || "lighting-project";
   try {
     sessionStorage.removeItem(`${pt}_structuralCalcVersion`);
     sessionStorage.removeItem(`${pt}_openingCalcVersion`);
     sessionStorage.removeItem(`${pt}_baseplateCalcVersion`);
+    sessionStorage.removeItem(`${pt}_foundationCalcVersion`);
     sessionStorage.removeItem(`${pt}_calculatedOpFingerprint`);
     sessionStorage.removeItem(`${pt}_calculatedOpStructuralVersion`);
     sessionStorage.removeItem(`${pt}_calculatedBpFingerprint`);
     sessionStorage.removeItem(`${pt}_calculatedBpStructuralVersion`);
+    sessionStorage.removeItem(`${pt}_calculatedFdFingerprint`);
+    sessionStorage.removeItem(`${pt}_calculatedFdStructuralVersion`);
     sessionStorage.removeItem(`${pt}_reportCalcVersions`);
   } catch {}
 }
@@ -191,6 +233,7 @@ export function getCalculationProgress(projectType) {
     taperStd?.groundPosition === "embedment" ||
     taperStd?.installationPole === "embedment";
   const hasBaseplate = isStandardMode && !isEmbedment;
+  const hasFoundation = isStandardMode;
   const isSavedToDb = Boolean(
     readSessionJson(`${pt}_projectToolsSelection`, null)?.savedToDb ||
       sessionStorage.getItem(`${pt}_salesforceProjectSaved`) === "true",
@@ -278,16 +321,55 @@ export function getCalculationProgress(projectType) {
   }
   const isBaseplateCalculated = isBaseplateUpToDate;
 
-  // ── 4. Tab Unlocking & Result ──
+  // ── 4. Foundation (depends ONLY on Structural — independent of Opening & Baseplate) ──
+  const calculatedFd = readSessionJson(`${pt}_calculatedFoundation`, null);
+  const hasFdResults = Boolean(
+    calculatedFd && Object.keys(calculatedFd).length > 0,
+  );
+  const savedFdFp =
+    sessionStorage.getItem(`${pt}_calculatedFdFingerprint`) || "";
+  const savedFdStructVer =
+    sessionStorage.getItem(`${pt}_calculatedFdStructuralVersion`) || "";
+  const foundationCalcVersion =
+    sessionStorage.getItem(`${pt}_foundationCalcVersion`) || "";
+  const isCalculatedFdFlag =
+    sessionStorage.getItem(`${pt}_isCalculatedFd`) === "true";
+
+  let isFoundationUpToDate = false;
+  if (isSavedToDb && hasFdResults) {
+    isFoundationUpToDate = true;
+  } else if (isStructuralCalculated && hasFdResults) {
+    if (savedFdFp) {
+      const liveFdFp = computeFoundationFingerprint({
+        foundationType: readSessionJson(`${pt}_foundationType`, {}),
+        squareCaisson: readSessionJson(`${pt}_squareCaisson`, {}),
+        roundCaisson: readSessionJson(`${pt}_roundCaisson`, {}),
+      });
+      const structVersionMatches =
+        !structuralCalcVersion || savedFdStructVer === structuralCalcVersion;
+      isFoundationUpToDate = liveFdFp === savedFdFp && structVersionMatches;
+    } else {
+      isFoundationUpToDate = isCalculatedFdFlag;
+    }
+  }
+  const isFoundationCalculated = isFoundationUpToDate;
+
+  // ── 5. Tab Unlocking & Result ──
   const isOpeningUnlocked = isStructuralCalculated;
   const isBaseplateUnlocked = isStructuralCalculated;
+  const isFoundationUnlocked = isStructuralCalculated;
   const isResultEnabled = isStandardMode
     ? hasBaseplate
-      ? isStructuralCalculated && isOpeningCalculated && isBaseplateCalculated
-      : isStructuralCalculated && isOpeningCalculated
+      ? isStructuralCalculated &&
+        isOpeningCalculated &&
+        isBaseplateCalculated &&
+        isFoundationCalculated
+      : isStructuralCalculated &&
+        isOpeningCalculated &&
+        isFoundationCalculated
     : isStructuralCalculated;
 
-  // ── 5. Report ──
+  // ── 6. Report ──
   const hasReportFlag = sessionStorage.getItem(`${pt}_hasReport`) === "true";
   const hasReportSnapshot = Boolean(
     sessionStorage.getItem(`${pt}_reportSnapshot`),
@@ -311,7 +393,11 @@ export function getCalculationProgress(projectType) {
           !hasBaseplate ||
           !baseplateCalcVersion ||
           reportVersions.baseplate === baseplateCalcVersion;
-        isReportUpToDate = structOk && opOk && bpOk;
+        const fdOk =
+          !hasFoundation ||
+          !foundationCalcVersion ||
+          reportVersions.foundation === foundationCalcVersion;
+        isReportUpToDate = structOk && opOk && bpOk && fdOk;
       } else {
         isReportUpToDate = true;
       }
@@ -322,6 +408,7 @@ export function getCalculationProgress(projectType) {
     isStandardMode,
     isEmbedment,
     hasBaseplate,
+    hasFoundation,
     isSavedToDb,
     hasPoleResults,
     isStructuralCalculated,
@@ -334,6 +421,10 @@ export function getCalculationProgress(projectType) {
     isBaseplateUnlocked,
     isBaseplateCalculated,
     baseplateCalcVersion,
+    hasFdResults,
+    isFoundationUnlocked,
+    isFoundationCalculated,
+    foundationCalcVersion,
     isResultEnabled,
     isReportEnabled: isReportUpToDate,
   };

@@ -192,13 +192,13 @@ export function useReport(paramProjectType) {
     roundCaisson,
     calculatedFoundation,
   ) => {
-    const shape = foundationType?.shape;
+    const shape = foundationType?.type || foundationType?.shape;
 
     // Pilih input detail sesuai bentuk pondasi yang dipilih user
     const detailInput =
-      shape === "square"
+      shape === "square" || shape === "square-caisson"
         ? squareCaisson
-        : shape === "round"
+        : shape === "round" || shape === "round-caisson"
           ? roundCaisson
           : {};
 
@@ -217,6 +217,7 @@ export function useReport(paramProjectType) {
     showToast,
     coverOverride = null,
     draftIdOverride = null,
+    reportTemplate = null,
   } = {}) => {
     setIsGeneratingReport(true);
     setReportError(null);
@@ -881,6 +882,7 @@ export function useReport(paramProjectType) {
       ...reportPayload,
       ...(runId ? { runId } : {}),
       ...(officialReport ? { officialReport } : {}),
+      ...(reportTemplate ? { reportTemplate } : {}),
     };
 
     // Persist snapshot & calculation versions so Report tab stays unlocked
@@ -895,6 +897,8 @@ export function useReport(paramProjectType) {
           sessionStorage.getItem(`${projectType}_openingCalcVersion`) || "",
         baseplate:
           sessionStorage.getItem(`${projectType}_baseplateCalcVersion`) || "",
+        foundation:
+          sessionStorage.getItem(`${projectType}_foundationCalcVersion`) || "",
       }),
     );
     sessionStorage.setItem(
@@ -917,7 +921,11 @@ export function useReport(paramProjectType) {
     }
 
     if (isProjectTools) {
-      navigate(`/project-tools/report`, { state: finalReportPayload });
+      const targetUrl =
+        reportTemplate === "new_jil"
+          ? "/project-tools/report?template=new_jil"
+          : "/project-tools/report";
+      navigate(targetUrl, { state: finalReportPayload });
     } else if (activeDraftId) {
       saveWorkingSessionToDraft(projectType, activeDraftId);
       navigate(`/projects/${projectType}/${activeDraftId}/report`, { state: finalReportPayload });

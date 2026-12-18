@@ -46,6 +46,7 @@ import {
   STANDARD_BOX_TYPE,
   STANDARD_BASEPLATE_TYPE,
   STANDARD_FOUR_RIB_TYPE,
+  STANDARD_FOUNDATION_TYPE,
 } from "../constants/standardPoleDefaults";
 import { ToastModal } from "../components/modals/ToastModal";
 import { clearVersionedProgressKeys } from "../utils/calculationFingerprint";
@@ -449,6 +450,8 @@ export default function ProjectToolsPage() {
       sessionStorage.removeItem("lighting-project_squareCaisson");
       sessionStorage.removeItem("lighting-project_roundCaisson");
       sessionStorage.removeItem("lighting-project_calculatedFoundation");
+      sessionStorage.removeItem("lighting-project_isCalculatedFd");
+      sessionStorage.removeItem("lighting-project_showResultsFoundation");
       sessionStorage.removeItem("lighting-project_schematic_data");
       clearVersionedProgressKeys("lighting-project");
     } catch {}
@@ -847,7 +850,7 @@ export default function ProjectToolsPage() {
             groundPosition: groundPositionCondition,
             openingEnabled: true,
             baseplateEnabled: !isEmbedment,
-            foundationEnabled: false,
+            foundationEnabled: true,
           }),
         );
         sessionStorage.setItem(
@@ -958,6 +961,17 @@ export default function ProjectToolsPage() {
           sessionStorage.removeItem("lighting-project_baseplateType");
           sessionStorage.removeItem("lighting-project_fourRibType");
         }
+
+        // Default Foundation state for Standard mode (both Embedment & non-Embedment)
+        sessionStorage.setItem(
+          "lighting-project_foundationType",
+          JSON.stringify(STANDARD_FOUNDATION_TYPE),
+        );
+        sessionStorage.removeItem("lighting-project_squareCaisson");
+        sessionStorage.removeItem("lighting-project_roundCaisson");
+        sessionStorage.removeItem("lighting-project_calculatedFoundation");
+        sessionStorage.removeItem("lighting-project_isCalculatedFd");
+        sessionStorage.removeItem("lighting-project_showResultsFoundation");
 
         // Reset pole calculation state so user MUST recalculate for this selected standard pole
         sessionStorage.removeItem("lighting-project_isCalculatedPole");

@@ -277,10 +277,14 @@ export default function OpeningFormView() {
   // Opens cover modal if this is the last step, otherwise navigates to next.
   const handleNextStep = () => {
     if (isProjectTools) {
-      // Baseplate depends only on Structural (parallel to Opening), so allow
-      // moving to Baseplate freely — matching the unlocked Baseplate tab.
+      // Baseplate and Foundation depend only on Structural (parallel to Opening),
+      // so allow moving to the next sibling tab freely — matching the unlocked tab bar.
       if (hasBaseplate) {
         navigate("/project-tools/baseplate");
+        return;
+      }
+      if (isStandard) {
+        navigate("/project-tools/foundation");
         return;
       }
       if (!isReadOnly && !opening.isCalculated) {
@@ -371,7 +375,9 @@ export default function OpeningFormView() {
   const actionButtonLabel = isProjectTools
     ? hasBaseplate
       ? "Next: Baseplate"
-      : "Next: Result"
+      : isStandard
+        ? "Next: Foundation"
+        : "Next: Result"
     : opening.buttonLabel;
   const hideActionNextButton = isProjectTools ? false : isFinalStepInStandard;
 
@@ -610,11 +616,11 @@ export default function OpeningFormView() {
                         onClick={handleNextStep}
                         disabled={opening.loading}
                         aria-disabled={
-                          !(isProjectTools && hasBaseplate) &&
+                          !(isProjectTools && isStandard) &&
                           !opening.isCalculated
                         }
                         title={
-                          !(isProjectTools && hasBaseplate) &&
+                          !(isProjectTools && isStandard) &&
                           !opening.isCalculated
                             ? 'Click "Calculate" first'
                             : actionButtonLabel
@@ -624,7 +630,7 @@ export default function OpeningFormView() {
                           ${
                             opening.loading
                               ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
-                              : isProjectTools && hasBaseplate && !opening.isCalculated
+                              : isProjectTools && isStandard && !opening.isCalculated
                                 ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm cursor-pointer"
                                 : !opening.isCalculated
                                   ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"

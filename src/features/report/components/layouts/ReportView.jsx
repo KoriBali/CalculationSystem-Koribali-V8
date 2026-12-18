@@ -10,6 +10,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 
 import LightingPoleReport from "../templates/lighting-pole/LightingPoleReport";
+import NewJilReport from "../templates/new-jil/NewJilReport";
 
 import { clearCalculationSession } from "../../../calculations/utils";
 import {
@@ -2101,14 +2102,27 @@ export function ReportView() {
           : null,
     };
 
+    const urlTemplate = new URLSearchParams(location.search).get("template");
+    const isNewJilTemplate =
+      urlTemplate === "new_jil" || reportData?.reportTemplate === "new_jil";
+
     return (
       <div id="report-a4">
-        <LightingPoleReport
-          {...commonProps}
-          calculatedOp={calculatedOp}
-          calculatedBaseplate={calculatedBaseplate}
-          calculatedFoundation={calculatedFoundation}
-        />
+        {isNewJilTemplate ? (
+          <NewJilReport
+            {...commonProps}
+            calculatedOp={calculatedOp}
+            calculatedBaseplate={calculatedBaseplate}
+            calculatedFoundation={calculatedFoundation}
+          />
+        ) : (
+          <LightingPoleReport
+            {...commonProps}
+            calculatedOp={calculatedOp}
+            calculatedBaseplate={calculatedBaseplate}
+            calculatedFoundation={calculatedFoundation}
+          />
+        )}
       </div>
     );
   };
