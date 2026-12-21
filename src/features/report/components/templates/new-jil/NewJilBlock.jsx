@@ -445,715 +445,736 @@ export const createBlocks = (
   }
 
   // ── 1.3 Resolve overhead wires list ──
-  let effectiveOverheadWires =
-    Array.isArray(resultsOhw) && resultsOhw.length > 0 ? resultsOhw : [];
-  if (
-    effectiveOverheadWires.length === 0 &&
-    Array.isArray(poleConfig?.overheadWires) &&
-    poleConfig.overheadWires.length > 0
-  ) {
-    effectiveOverheadWires = poleConfig.overheadWires;
-  }
-  if (effectiveOverheadWires.length === 0) {
-    try {
-      const savedOhw = JSON.parse(
-        sessionStorage.getItem("lighting-project_overheadWires") ||
-        sessionStorage.getItem("overheadWires") ||
-        "[]",
-      );
-      if (Array.isArray(savedOhw) && savedOhw.length > 0) {
-        effectiveOverheadWires = savedOhw;
+  // Prioritize officialReport.geometry.overheadWires when present so stale
+  // sessionStorage OHW entries do not leak into a calculation without OHW.
+  let effectiveOverheadWires = [];
+  if (Array.isArray(officialReport?.geometry?.overheadWires)) {
+    effectiveOverheadWires =
+      officialReport.geometry.overheadWires.length > 0 &&
+      Array.isArray(resultsOhw) &&
+      resultsOhw.length > 0
+        ? resultsOhw
+        : officialReport.geometry.overheadWires;
+  } else {
+    effectiveOverheadWires =
+      Array.isArray(resultsOhw) && resultsOhw.length > 0 ? resultsOhw : [];
+    if (
+      effectiveOverheadWires.length === 0 &&
+      Array.isArray(poleConfig?.overheadWires) &&
+      poleConfig.overheadWires.length > 0
+    ) {
+      effectiveOverheadWires = poleConfig.overheadWires;
+    }
+    if (effectiveOverheadWires.length === 0) {
+      try {
+        const savedOhw = JSON.parse(
+          sessionStorage.getItem("lighting-project_overheadWires") ||
+            sessionStorage.getItem("overheadWires") ||
+            "[]",
+        );
+        if (Array.isArray(savedOhw) && savedOhw.length > 0) {
+          effectiveOverheadWires = savedOhw;
+        }
+      } catch (e) {
+        void e;
       }
-    } catch (e) {
-      void e;
     }
   }
+  const hasOhw = effectiveOverheadWires.length > 0;
 
   // Dynamic counter for sub-sections under 3. 構造概要
   let subCounter = 2;
   const armSubNumber = effectiveArms.length > 0 ? subCounter++ : null;
   const aoSubNumber = effectiveArms.length > 0 ? subCounter++ : null;
   const doSubNumber = effectiveDirectObjects.length > 0 ? subCounter++ : null;
-  const ohwSubNumber = effectiveOverheadWires.length > 0 ? subCounter++ : null;
+  const ohwSubNumber = hasOhw ? subCounter++ : null;
 
-  // ── 2. Block: 3. 構造概要 - (1). 支持柱の仕様 ──
-  blocks.push({
-    id: "overview-poles",
-    ptValue: 40,
-    node: (
-      <section className="pt-[40px]">
-        {/* Main Title: 3. 構造概要 */}
-        <h2 className="page1-title mb-[2px]">
-          <span className="page1-number">3.</span>
-          <span className="page1-text tracking-[0.05em] jp">構造概要</span>
-        </h2>
+  // ── 2. Block: 3. 構造概要 - (1). 支持柱の仕様 (1 blok per Pole agar tidak terpotong) ──
+  const overviewPoleHeading = (
+    <>
+      {/* Main Title: 3. 構造概要 */}
+      <h2 className="page1-title mb-[2px]">
+        <span className="page1-number">3.</span>
+        <span className="page1-text tracking-[0.05em] jp">構造概要</span>
+      </h2>
 
-        {/* Sub Title: (1). 支持柱の仕様 */}
-        <div className="flex justify-start ml-[22px] mb-[4px]">
-          <span className="page1-number">
-            <span className="jp">(</span>1<span className="jp">)</span>.
-          </span>
-          <span className="page1-text tracking-[0.05em] jp ml-1">
-            支持柱の仕様
-          </span>
-        </div>
+      {/* Sub Title: (1). 支持柱の仕様 */}
+      <div className="flex justify-start ml-[22px] mb-[4px]">
+        <span className="page1-number">
+          <span className="jp">(</span>1<span className="jp">)</span>.
+        </span>
+        <span className="page1-text tracking-[0.05em] jp ml-1">
+          支持柱の仕様
+        </span>
+      </div>
+    </>
+  );
 
-        {/* Dynamic Pole entries */}
-        <div className="flex flex-col gap-y-[18px]">
-          {poleResults.map((pole, index) => {
-            const spec = getPoleSpecs(pole, index, poleResults);
-            const desc = getPoleTypeDesc(pole, index, poleResults.length || 1);
-            return (
-              <div key={index} className="ml-[66px]">
-                {/* Line 1: Pole{N} (支柱) : {desc} */}
-                <div className="flex items-baseline text-[9.5pt]">
-                  <span className="w-[80px] inline-block tracking-[0.05em]">
-                    Pole{index + 1} <span className="jp">(支柱)</span>
-                  </span>
-                  <span className="ml-2 mr-4 jp">:</span>
-                  {desc ? (
-                    <span className="tracking-[0.05em] jp">{desc}</span>
-                  ) : null}
-                </div>
-
-                {/* Line 2: φ{dia} × t{thick} (material) */}
-                <div className="ml-[24px] text-[9.5pt] mb-1">
-                  <span className="jp">φ</span>
-                  {toNumFixed(spec.dia, 0)}
-                  {renderTimesSign("mx-[3px]")}
-                  <span className="jp">t</span>
-                  {toNumFixed(spec.thick, 0)}
-                  <span className="ml-1 jp">(</span>
-                  {spec.material}
-                  <span className="jp">)</span>
-                </div>
-
-                {/* 3 Columns Grid for Pole Parameters */}
-                <div className="grid grid-cols-[165px_165px_165px] gap-x-6 text-[9.5pt] ml-[24px] leading-relaxed">
-                  {/* Row 1 */}
-                  <div className="flex items-baseline">
-                    <span className="w-[18px] inline-block">w</span>
-                    <span className="mx-1.5">=</span>
-                    <span className="tabular-nums">
-                      {formatSpecNum(spec.w, 0)} N/m
-                    </span>
-                  </div>
-                  <div className="flex items-baseline">
-                    <span className="w-[18px] inline-block">A</span>
-                    <span className="mx-1.5">=</span>
-                    <span className="tabular-nums">
-                      {formatSpecNum(spec.A, 0)} cm<sup>2</sup>
-                    </span>
-                  </div>
-                  <div className="flex items-baseline">
-                    <span className="w-[24px] inline-block">W</span>
-                    <span className="mx-1.5">=</span>
-                    <span className="tabular-nums">
-                      {formatSpecNum(spec.W, 0)} N
-                    </span>
-                  </div>
-
-                  {/* Row 2 */}
-                  <div className="flex items-baseline">
-                    <span className="w-[18px] inline-block">I</span>
-                    <span className="mx-1.5">=</span>
-                    <span className="tabular-nums">
-                      {formatSpecNum(spec.I, 0)} m<sup>4</sup>
-                    </span>
-                  </div>
-                  <div className="flex items-baseline">
-                    <span className="w-[18px] inline-block">Z</span>
-                    <span className="mx-1.5">=</span>
-                    <span className="tabular-nums">
-                      {formatSpecNum(spec.Z, 0)} m<sup>3</sup>
-                    </span>
-                  </div>
-                  <div className="flex items-baseline">
-                    <span className="w-[24px] inline-block">Ap</span>
-                    <span className="mx-1.5">=</span>
-                    <span className="tabular-nums">
-                      {formatSpecNum(spec.Ap, 3)} m<sup>2</sup>
-                    </span>
-                  </div>
-
-                  {/* Row 3 */}
-                  <div className="flex items-baseline">
-                    <span className="w-[18px] inline-block">i</span>
-                    <span className="mx-1.5">=</span>
-                    <span className="tabular-nums">
-                      {toNumFixed(spec.i, 2)} cm
-                    </span>
-                  </div>
-                  <div className="flex items-baseline">
-                    <span className="w-[18px] inline-block">L</span>
-                    <span className="mx-1.5">=</span>
-                    <span className="tabular-nums">
-                      {formatSpecNum(spec.L, 0)} mm
-                    </span>
-                  </div>
-                  <div></div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-    ),
-  });
-
-  // ── 3. Block: ({armSubNumber}). アームの仕様 (only when arms exist) ──
-  if (effectiveArms.length > 0) {
+  if (poleResults.length === 0) {
     blocks.push({
-      id: "overview-arms",
-      node: (
-        <section className="pt-[18px]">
-          {/* Sub Title: ({armSubNumber}). アームの仕様 */}
-          <div className="flex justify-start ml-[22px] mb-[4px]">
-            <span className="page1-number">
-              <span className="jp">(</span>
-              {armSubNumber}
-              <span className="jp">)</span>.
-            </span>
-            <span className="page1-text tracking-[0.05em] jp ml-1">
-              アームの仕様
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-y-[18px]">
-            {effectiveArms.map((arm, index) => {
-              const spec = getArmSpecs(arm, index);
-              return (
-                <div key={index} className="ml-[66px]">
-                  {/* Line 1: Arm{N} (name) : φD × tT (material) */}
-                  <div className="flex items-baseline text-[9.5pt] mb-1">
-                    <span className="min-w-[158px] inline-block tracking-[0.05em]">
-                      Arm{index + 1} <span className="jp">({spec.name})</span>
-                    </span>
-                    <span className="ml-2 mr-4 jp">:</span>
-                    <span className="tracking-[0.05em]">
-                      <span className="jp">φ</span>
-                      {toNumFixed(spec.dia, 1)}
-                      {renderTimesSign("mx-[3px]")}
-                      <span className="jp">t</span>
-                      {toNumFixed(spec.thick, 1)}
-                      <span className="ml-1 jp">(</span>
-                      {spec.material}
-                      <span className="jp">)</span>
-                    </span>
-                  </div>
-
-                  {/* 3 Columns Grid for Arm Parameters */}
-                  <div className="grid grid-cols-[165px_165px_165px] gap-x-6 text-[9.5pt] ml-[24px] leading-relaxed">
-                    {/* Row 1 */}
-                    <div className="flex items-baseline">
-                      <span className="w-[18px] inline-block">w</span>
-                      <span className="mx-1.5">=</span>
-                      <span className="tabular-nums">
-                        {formatSpecNum(spec.w, 1)} N/m
-                      </span>
-                    </div>
-                    <div className="flex items-baseline">
-                      <span className="w-[18px] inline-block">Z</span>
-                      <span className="mx-1.5">=</span>
-                      <span className="tabular-nums">
-                        {formatSpecNum(spec.Z, 0)} m<sup>3</sup>
-                      </span>
-                    </div>
-                    <div className="flex items-baseline">
-                      <span className="w-[24px] inline-block">Af</span>
-                      <span className="mx-1.5">=</span>
-                      <span className="tabular-nums">
-                        {formatSpecNum(spec.Af, 4)} m<sup>2</sup>
-                      </span>
-                    </div>
-
-                    {/* Row 2 */}
-                    <div className="flex items-baseline">
-                      <span className="w-[18px] inline-block">I</span>
-                      <span className="mx-1.5">=</span>
-                      <span className="tabular-nums">
-                        {formatSpecNum(spec.I, 0)} cm<sup>4</sup>
-                      </span>
-                    </div>
-                    <div className="flex items-baseline">
-                      <span className="w-[18px] inline-block">L</span>
-                      <span className="mx-1.5">=</span>
-                      <span className="tabular-nums">
-                        {formatSpecNum(spec.L, 0)} mm
-                      </span>
-                    </div>
-                    <div></div>
-
-                    {/* Row 3 */}
-                    <div className="flex items-baseline">
-                      <span className="w-[18px] inline-block">i</span>
-                      <span className="mx-1.5">=</span>
-                      <span className="tabular-nums">
-                        {toNumFixed(spec.i, 2)} cm
-                      </span>
-                    </div>
-                    <div className="flex items-baseline">
-                      <span className="w-[18px] inline-block">H</span>
-                      <span className="mx-1.5">=</span>
-                      <span className="tabular-nums">
-                        {formatSpecNum(spec.H, 0)} mm
-                      </span>
-                    </div>
-                    <div></div>
-
-                    {/* Row 4 */}
-                    <div className="flex items-baseline">
-                      <span className="w-[18px] inline-block">A</span>
-                      <span className="mx-1.5">=</span>
-                      <span className="tabular-nums">
-                        {formatSpecNum(spec.A, 1)} cm<sup>2</sup>
-                      </span>
-                    </div>
-                    <div className="flex items-baseline">
-                      <span className="w-[18px] inline-block">W</span>
-                      <span className="mx-1.5">=</span>
-                      <span className="tabular-nums">
-                        {formatSpecNum(spec.W, 1)} N
-                      </span>
-                    </div>
-                    <div></div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ),
+      id: "overview-pole-0",
+      ptValue: 40,
+      node: <section className="pt-[40px]">{overviewPoleHeading}</section>,
     });
-
-    // ── 3.5 Block: ({aoSubNumber}). Arm Object (AO) (only when arms exist) ──
-    blocks.push({
-      id: "overview-arm-objects",
-      node: (
-        <section className="pt-[18px]">
-          {/* Sub Title: ({aoSubNumber}). Arm Object (AO) */}
-          <div className="flex justify-start ml-[22px] mb-[4px]">
-            <span className="page1-number">
-              <span className="jp">(</span>
-              {aoSubNumber}
-              <span className="jp">)</span>.
+  } else {
+    poleResults.forEach((pole, index) => {
+      const spec = getPoleSpecs(pole, index, poleResults);
+      const desc = getPoleTypeDesc(pole, index, poleResults.length || 1);
+      const isFirst = index === 0;
+      const poleEntry = (
+        <div className="ml-[66px]">
+          {/* Line 1: Pole{N} (支柱) : {desc} */}
+          <div className="flex items-baseline text-[9.5pt]">
+            <span className="w-[80px] inline-block tracking-[0.05em]">
+              Pole{index + 1} <span className="jp">(支柱)</span>
             </span>
-            <span className="page1-text tracking-[0.05em] ml-1">
-              Arm Object <span className="jp">(</span>AO
+            <span className="ml-2 mr-4 jp">:</span>
+            {desc ? (
+              <span className="tracking-[0.05em] jp">{desc}</span>
+            ) : null}
+          </div>
+
+          {/* Line 2: φ{dia} × t{thick} (material) */}
+          <div className="ml-[24px] text-[9.5pt] mb-1">
+            <span className="jp">φ</span>
+            {toNumFixed(spec.dia, 0)}
+            {renderTimesSign("mx-[3px]")}
+            <span className="jp">t</span>
+            {toNumFixed(spec.thick, 0)}
+            <span className="ml-1 jp">(</span>
+            {spec.material}
+            <span className="jp">)</span>
+          </div>
+
+          {/* 3 Columns Grid for Pole Parameters */}
+          <div className="grid grid-cols-[165px_165px_165px] gap-x-6 text-[9.5pt] ml-[24px] leading-relaxed">
+            {/* Row 1 */}
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">w</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.w, 0)} N/m
+              </span>
+            </div>
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">A</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.A, 0)} cm<sup>2</sup>
+              </span>
+            </div>
+            <div className="flex items-baseline">
+              <span className="w-[24px] inline-block">W</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.W, 0)} N
+              </span>
+            </div>
+
+            {/* Row 2 */}
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">I</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.I, 0)} m<sup>4</sup>
+              </span>
+            </div>
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">Z</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.Z, 0)} m<sup>3</sup>
+              </span>
+            </div>
+            <div className="flex items-baseline">
+              <span className="w-[24px] inline-block">Ap</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.Ap, 3)} m<sup>2</sup>
+              </span>
+            </div>
+
+            {/* Row 3 */}
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">i</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {toNumFixed(spec.i, 2)} cm
+              </span>
+            </div>
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">L</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.L, 0)} mm
+              </span>
+            </div>
+            <div></div>
+          </div>
+        </div>
+      );
+
+      blocks.push({
+        id: `overview-pole-${index}`,
+        ptValue: isFirst ? 40 : 18,
+        node: (
+          <section className={isFirst ? "pt-[40px]" : "pt-[18px]"}>
+            {isFirst && overviewPoleHeading}
+            {poleEntry}
+          </section>
+        ),
+      });
+    });
+  }
+
+  // ── 3. Block: ({armSubNumber}). アームの仕様 (1 blok per Arm agar mengisi sisa halaman & tidak terpotong) ──
+  if (effectiveArms.length > 0) {
+    effectiveArms.forEach((arm, index) => {
+      const spec = getArmSpecs(arm, index);
+      const isFirst = index === 0;
+      const armEntry = (
+        <div className="ml-[66px]">
+          {/* Line 1: Arm{N} (name) : φD × tT (material) */}
+          <div className="flex items-baseline text-[9.5pt] mb-1">
+            <span className="min-w-[158px] inline-block tracking-[0.05em]">
+              Arm{index + 1} <span className="jp">({spec.name})</span>
+            </span>
+            <span className="ml-2 mr-4 jp">:</span>
+            <span className="tracking-[0.05em]">
+              <span className="jp">φ</span>
+              {toNumFixed(spec.dia, 1)}
+              {renderTimesSign("mx-[3px]")}
+              <span className="jp">t</span>
+              {toNumFixed(spec.thick, 1)}
+              <span className="ml-1 jp">(</span>
+              {spec.material}
               <span className="jp">)</span>
             </span>
           </div>
 
-          <div className="flex flex-col gap-y-[18px]">
-            {effectiveArms.map((arm, aIdx) => {
-              const armSpec = getArmSpecs(arm, aIdx);
-              const armName = arm?.name || `アーム${aIdx + 1}`;
-              const armDia = Number(arm?.diameter || armSpec?.dia || 0);
-              const armLen = Number(arm?.length || armSpec?.L || 0);
-              const armCalcAf = (armDia / 1000) * (armLen / 1000);
-              const armFrontArea =
-                arm?.frontArea ??
-                arm?.Af ??
-                (armDia && armLen ? armCalcAf : null);
-              const armSideArea = arm?.sideArea ?? 0;
-              const armWeight =
-                arm?.massa ??
-                arm?.weight ??
-                (armSpec?.W ? Number(armSpec.W) / 9.80665 : null);
-              const armHdist = arm?.hDistance ?? (armLen ? armLen / 2 : null);
+          {/* 3 Columns Grid for Arm Parameters */}
+          <div className="grid grid-cols-[165px_165px_165px] gap-x-6 text-[9.5pt] ml-[24px] leading-relaxed">
+            {/* Row 1 */}
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">w</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.w, 1)} N/m
+              </span>
+            </div>
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">Z</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.Z, 0)} m<sup>3</sup>
+              </span>
+            </div>
+            <div className="flex items-baseline">
+              <span className="w-[24px] inline-block">Af</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.Af, 4)} m<sup>2</sup>
+              </span>
+            </div>
 
-              const armObjs =
-                Array.isArray(arm?.armObjects) && arm.armObjects.length > 0
-                  ? arm.armObjects
-                  : Array.isArray(poleConfig?.arms?.[aIdx]?.armObjects) &&
-                    poleConfig.arms[aIdx].armObjects.length > 0
-                    ? poleConfig.arms[aIdx].armObjects
-                    : [];
+            {/* Row 2 */}
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">I</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.I, 0)} cm<sup>4</sup>
+              </span>
+            </div>
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">L</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.L, 0)} mm
+              </span>
+            </div>
+            <div></div>
 
-              const items = [
-                {
-                  name: armName,
-                  frontArea: formatAoArea(armFrontArea, 3),
-                  sideArea: formatAoArea(armSideArea, 0),
-                  weight: formatAoWeight(armWeight, 1),
-                  hDistance: formatAoDist(armHdist),
-                  isArm: true,
-                },
-              ];
+            {/* Row 3 */}
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">i</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {toNumFixed(spec.i, 2)} cm
+              </span>
+            </div>
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">H</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.H, 0)} mm
+              </span>
+            </div>
+            <div></div>
 
-              armObjs.forEach((ao, oIdx) => {
-                const slotNum = oIdx + 2;
-                const defaultName = `AO${slotNum}`;
-                items.push({
-                  name: ao?.name || defaultName,
-                  frontArea: formatAoArea(ao?.frontArea, 4),
-                  sideArea: formatAoArea(ao?.sideArea, 4),
-                  weight: formatAoWeight(ao?.weight, 2),
-                  hDistance: formatAoDist(ao?.hDistance ?? ao?.zHeight),
-                  isArm: false,
-                });
-              });
+            {/* Row 4 */}
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">A</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.A, 1)} cm<sup>2</sup>
+              </span>
+            </div>
+            <div className="flex items-baseline">
+              <span className="w-[18px] inline-block">W</span>
+              <span className="mx-1.5">=</span>
+              <span className="tabular-nums">
+                {formatSpecNum(spec.W, 1)} N
+              </span>
+            </div>
+            <div></div>
+          </div>
+        </div>
+      );
 
-              return (
-                <div key={aIdx} className="ml-[66px]">
-                  {/* Bold header: Arm{N} */}
+      blocks.push({
+        id: `overview-arm-${index}`,
+        ptValue: 18,
+        node: (
+          <section className="pt-[18px]">
+            {isFirst && (
+              <div className="flex justify-start ml-[22px] mb-[4px]">
+                <span className="page1-number">
+                  <span className="jp">(</span>
+                  {armSubNumber}
+                  <span className="jp">)</span>.
+                </span>
+                <span className="page1-text tracking-[0.05em] jp ml-1">
+                  アームの仕様
+                </span>
+              </div>
+            )}
+            {armEntry}
+          </section>
+        ),
+      });
+    });
+
+    // ── 3.5 Block: ({aoSubNumber}). Arm Object (AO) (Option B: 1 blok per baris item; header Arm menempel ke baris pertama) ──
+    effectiveArms.forEach((arm, aIdx) => {
+      const armSpec = getArmSpecs(arm, aIdx);
+      const armName = arm?.name || `アーム${aIdx + 1}`;
+      const armDia = Number(arm?.diameter || armSpec?.dia || 0);
+      const armLen = Number(arm?.length || armSpec?.L || 0);
+      const armCalcAf = (armDia / 1000) * (armLen / 1000);
+      const armFrontArea =
+        arm?.frontArea ?? arm?.Af ?? (armDia && armLen ? armCalcAf : null);
+      const armSideArea = arm?.sideArea ?? 0;
+      const armWeight =
+        arm?.massa ??
+        arm?.weight ??
+        (armSpec?.W ? Number(armSpec.W) / 9.80665 : null);
+      const armHdist = arm?.hDistance ?? (armLen ? armLen / 2 : null);
+
+      const armObjs =
+        Array.isArray(arm?.armObjects) && arm.armObjects.length > 0
+          ? arm.armObjects
+          : Array.isArray(poleConfig?.arms?.[aIdx]?.armObjects) &&
+              poleConfig.arms[aIdx].armObjects.length > 0
+            ? poleConfig.arms[aIdx].armObjects
+            : [];
+
+      const items = [
+        {
+          name: armName,
+          frontArea: formatAoArea(armFrontArea, 3),
+          sideArea: formatAoArea(armSideArea, 0),
+          weight: formatAoWeight(armWeight, 1),
+          hDistance: formatAoDist(armHdist),
+          isArm: true,
+        },
+      ];
+
+      armObjs.forEach((ao, oIdx) => {
+        const slotNum = oIdx + 2;
+        const defaultName = `AO${slotNum}`;
+        items.push({
+          name: ao?.name || defaultName,
+          frontArea: formatAoArea(ao?.frontArea, 4),
+          sideArea: formatAoArea(ao?.sideArea, 4),
+          weight: formatAoWeight(ao?.weight, 2),
+          hDistance: formatAoDist(ao?.hDistance ?? ao?.zHeight),
+          isArm: false,
+        });
+      });
+
+      const isFirstArm = aIdx === 0;
+      items.forEach((item, iIdx) => {
+        const isFirstItemInArm = iIdx === 0;
+        const isVeryFirst = isFirstArm && isFirstItemInArm;
+        const ptValue = isFirstItemInArm ? 18 : 12;
+
+        blocks.push({
+          id: `overview-ao-${aIdx}-${iIdx}`,
+          ptValue,
+          node: (
+            <section className={isFirstItemInArm ? "pt-[18px]" : "pt-[12px]"}>
+              {isVeryFirst && (
+                <div className="flex justify-start ml-[22px] mb-[4px]">
+                  <span className="page1-number">
+                    <span className="jp">(</span>
+                    {aoSubNumber}
+                    <span className="jp">)</span>.
+                  </span>
+                  <span className="page1-text tracking-[0.05em] ml-1">
+                    Arm Object <span className="jp">(</span>AO
+                    <span className="jp">)</span>
+                  </span>
+                </div>
+              )}
+
+              <div className="ml-[66px]">
+                {isFirstItemInArm && (
                   <div className="font-bold text-[9.5pt] mb-[4px]">
                     Arm{aIdx + 1}
                   </div>
+                )}
 
-                  {/* List of Arm + Attached Objects */}
-                  <div className="flex flex-col gap-y-[12px]">
-                    {items.map((item, iIdx) => (
-                      <div
-                        key={iIdx}
-                        className="flex items-start text-[9.5pt] leading-tight"
-                      >
-                        {/* Col 1: Name */}
-                        <div className="w-[185px] tracking-[0.05em] jp shrink-0">
-                          {renderJpText(item.name)}
-                        </div>
-
-                        {/* Col 2: Front Area & Side Area */}
-                        <div className="w-[195px] shrink-0">
-                          <div className="flex items-baseline">
-                            <span className="w-[72px] inline-block jp shrink-0">
-                              正面面積：
-                            </span>
-                            <span className="w-[58px] inline-block tabular-nums shrink-0">
-                              {item.frontArea}
-                            </span>
-                            <span>
-                              m<sup>2</sup>
-                            </span>
-                          </div>
-                          <div className="flex items-baseline">
-                            <span className="w-[72px] inline-block jp shrink-0">
-                              側面面積：
-                            </span>
-                            <span className="w-[58px] inline-block tabular-nums shrink-0">
-                              {item.sideArea}
-                            </span>
-                            <span>
-                              m<sup>2</sup>
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Col 3: Weight & H-dist */}
-                        <div className="w-[180px] shrink-0">
-                          <div className="flex items-baseline">
-                            <span className="w-[56px] inline-block jp shrink-0">
-                              重量：
-                            </span>
-                            <span className="w-[50px] inline-block tabular-nums shrink-0">
-                              {item.weight}
-                            </span>
-                            <span>kg</span>
-                          </div>
-                          <div className="flex items-baseline">
-                            <span className="w-[56px] inline-block shrink-0">
-                              H-dist.
-                            </span>
-                            <span className="w-[50px] inline-block tabular-nums shrink-0">
-                              {item.hDistance}
-                            </span>
-                            <span>mm</span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                <div className="flex items-start text-[9.5pt] leading-tight">
+                  {/* Col 1: Name */}
+                  <div className="w-[185px] tracking-[0.05em] jp shrink-0">
+                    {renderJpText(item.name)}
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ),
-    });
-  }
 
-  // ── 3.6 Block: ({doSubNumber}). Direct Object (DO) ──
-  if (effectiveDirectObjects.length > 0) {
-    blocks.push({
-      id: "overview-direct-objects",
-      node: (
-        <section className="pt-[18px]">
-          {/* Sub Title: ({doSubNumber}). Direct Object (DO) */}
-          <div className="flex justify-start ml-[22px] mb-[4px]">
-            <span className="page1-number">
-              <span className="jp">(</span>
-              {doSubNumber}
-              <span className="jp">)</span>.
-            </span>
-            <span className="page1-text tracking-[0.05em] ml-1">
-              Direct Object <span className="jp">(</span>DO
-              <span className="jp">)</span>
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-y-[12px] ml-[66px]">
-            {effectiveDirectObjects.map((doItem, doIdx) => (
-              <div
-                key={doIdx}
-                className="flex items-start text-[9.5pt] leading-tight"
-              >
-                {/* Col 1: Name */}
-                <div className="w-[185px] tracking-[0.05em] jp shrink-0">
-                  {renderJpText(doItem?.name || "灯具")}
-                </div>
-
-                {/* Col 2: Front Area & Side Area */}
-                <div className="w-[195px] shrink-0">
-                  <div className="flex items-baseline">
-                    <span className="w-[72px] inline-block jp shrink-0">
-                      正面面積：
-                    </span>
-                    <span className="w-[58px] inline-block tabular-nums shrink-0">
-                      {formatAoArea(doItem?.frontArea, 3)}
-                    </span>
-                    <span>
-                      m<sup>2</sup>
-                    </span>
+                  {/* Col 2: Front Area & Side Area */}
+                  <div className="w-[195px] shrink-0">
+                    <div className="flex items-baseline">
+                      <span className="w-[72px] inline-block jp shrink-0">
+                        正面面積：
+                      </span>
+                      <span className="w-[58px] inline-block tabular-nums shrink-0">
+                        {item.frontArea}
+                      </span>
+                      <span>
+                        m<sup>2</sup>
+                      </span>
+                    </div>
+                    <div className="flex items-baseline">
+                      <span className="w-[72px] inline-block jp shrink-0">
+                        側面面積：
+                      </span>
+                      <span className="w-[58px] inline-block tabular-nums shrink-0">
+                        {item.sideArea}
+                      </span>
+                      <span>
+                        m<sup>2</sup>
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-baseline">
-                    <span className="w-[72px] inline-block jp shrink-0">
-                      側面面積：
-                    </span>
-                    <span className="w-[58px] inline-block tabular-nums shrink-0">
-                      {formatAoArea(doItem?.sideArea, 3)}
-                    </span>
-                    <span>
-                      m<sup>2</sup>
-                    </span>
-                  </div>
-                </div>
 
-                {/* Col 3: Weight & Height */}
-                <div className="w-[180px] shrink-0">
-                  <div className="flex items-baseline">
-                    <span className="w-[56px] inline-block jp shrink-0">
-                      重量：
-                    </span>
-                    <span className="w-[50px] inline-block tabular-nums shrink-0">
-                      {formatAoWeight(doItem?.weight, 1)}
-                    </span>
-                    <span>kg</span>
-                  </div>
-                  <div className="flex items-baseline">
-                    <span className="w-[56px] inline-block shrink-0">
-                      Height:
-                    </span>
-                    <span className="w-[50px] inline-block tabular-nums shrink-0">
-                      {doItem?.zHeight !== undefined &&
-                        doItem?.zHeight !== null &&
-                        doItem?.zHeight !== ""
-                        ? formatAoDist(normalizeMm(doItem.zHeight))
-                        : ""}
-                    </span>
-                    <span>mm</span>
+                  {/* Col 3: Weight & H-dist */}
+                  <div className="w-[180px] shrink-0">
+                    <div className="flex items-baseline">
+                      <span className="w-[56px] inline-block jp shrink-0">
+                        重量：
+                      </span>
+                      <span className="w-[50px] inline-block tabular-nums shrink-0">
+                        {item.weight}
+                      </span>
+                      <span>kg</span>
+                    </div>
+                    <div className="flex items-baseline">
+                      <span className="w-[56px] inline-block shrink-0">
+                        H-dist.
+                      </span>
+                      <span className="w-[50px] inline-block tabular-nums shrink-0">
+                        {item.hDistance}
+                      </span>
+                      <span>mm</span>
+                    </div>
                   </div>
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
-      ),
+            </section>
+          ),
+        });
+      });
     });
   }
 
-  // ── 3.7 Block: ({ohwSubNumber}). 架空線の仕様 ──
+  // ── 3.6 Block: ({doSubNumber}). Direct Object (DO) (1 blok per item) ──
+  if (effectiveDirectObjects.length > 0) {
+    effectiveDirectObjects.forEach((doItem, doIdx) => {
+      const isFirst = doIdx === 0;
+      blocks.push({
+        id: `overview-do-${doIdx}`,
+        ptValue: isFirst ? 18 : 12,
+        node: (
+          <section className={isFirst ? "pt-[18px]" : "pt-[12px]"}>
+            {isFirst && (
+              <div className="flex justify-start ml-[22px] mb-[4px]">
+                <span className="page1-number">
+                  <span className="jp">(</span>
+                  {doSubNumber}
+                  <span className="jp">)</span>.
+                </span>
+                <span className="page1-text tracking-[0.05em] ml-1">
+                  Direct Object <span className="jp">(</span>DO
+                  <span className="jp">)</span>
+                </span>
+              </div>
+            )}
+
+            <div className="flex items-start text-[9.5pt] leading-tight ml-[66px]">
+              {/* Col 1: Name */}
+              <div className="w-[185px] tracking-[0.05em] jp shrink-0">
+                {renderJpText(doItem?.name || "灯具")}
+              </div>
+
+              {/* Col 2: Front Area & Side Area */}
+              <div className="w-[195px] shrink-0">
+                <div className="flex items-baseline">
+                  <span className="w-[72px] inline-block jp shrink-0">
+                    正面面積：
+                  </span>
+                  <span className="w-[58px] inline-block tabular-nums shrink-0">
+                    {formatAoArea(doItem?.frontArea, 3)}
+                  </span>
+                  <span>
+                    m<sup>2</sup>
+                  </span>
+                </div>
+                <div className="flex items-baseline">
+                  <span className="w-[72px] inline-block jp shrink-0">
+                    側面面積：
+                  </span>
+                  <span className="w-[58px] inline-block tabular-nums shrink-0">
+                    {formatAoArea(doItem?.sideArea, 3)}
+                  </span>
+                  <span>
+                    m<sup>2</sup>
+                  </span>
+                </div>
+              </div>
+
+              {/* Col 3: Weight & Height */}
+              <div className="w-[180px] shrink-0">
+                <div className="flex items-baseline">
+                  <span className="w-[56px] inline-block jp shrink-0">
+                    重量：
+                  </span>
+                  <span className="w-[50px] inline-block tabular-nums shrink-0">
+                    {formatAoWeight(doItem?.weight, 1)}
+                  </span>
+                  <span>kg</span>
+                </div>
+                <div className="flex items-baseline">
+                  <span className="w-[56px] inline-block shrink-0">
+                    Height:
+                  </span>
+                  <span className="w-[50px] inline-block tabular-nums shrink-0">
+                    {doItem?.zHeight !== undefined &&
+                    doItem?.zHeight !== null &&
+                    doItem?.zHeight !== ""
+                      ? formatAoDist(normalizeMm(doItem.zHeight))
+                      : ""}
+                  </span>
+                  <span>mm</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        ),
+      });
+    });
+  }
+
+  // ── 3.7 Block: ({ohwSubNumber}). 架空線の仕様 (1 blok per item) ──
   if (effectiveOverheadWires.length > 0) {
-    blocks.push({
-      id: "overview-overhead-wires",
-      node: (
-        <section className="pt-[18px]">
-          {/* Sub Title: ({ohwSubNumber}). 架空線の仕様 */}
-          <div className="flex justify-start ml-[22px] mb-[4px]">
-            <span className="page1-number">
-              <span className="jp">(</span>
-              {ohwSubNumber}
-              <span className="jp">)</span>.
-            </span>
-            <span className="page1-text tracking-[0.05em] jp ml-1">
-              架空線の仕様
-            </span>
-          </div>
+    effectiveOverheadWires.forEach((wire, wIdx) => {
+      const spanVal =
+        wire?.span !== undefined &&
+        wire?.span !== null &&
+        wire?.span !== ""
+          ? formatSpecNum(wire.span, 2)
+          : "";
+      const unitWeightVal =
+        wire?.weight !== undefined &&
+        wire?.weight !== null &&
+        wire?.weight !== ""
+          ? formatSpecNum(wire.weight, 3)
+          : wire?.unitWeight !== undefined &&
+              wire?.unitWeight !== null &&
+              wire?.unitWeight !== ""
+            ? formatSpecNum(wire.unitWeight, 3)
+            : "";
+      const diaVal =
+        wire?.diameter !== undefined &&
+        wire?.diameter !== null &&
+        wire?.diameter !== ""
+          ? formatSpecNum(wire.diameter, 1)
+          : wire?.calcDia !== undefined &&
+              wire?.calcDia !== null &&
+              wire?.calcDia !== ""
+            ? formatSpecNum(wire.calcDia, 1)
+            : "";
+      const zVal =
+        wire?.zHeight !== undefined &&
+        wire?.zHeight !== null &&
+        wire?.zHeight !== ""
+          ? formatSpecNum(normalizeMm(wire.zHeight), 0)
+          : wire?.Z !== undefined && wire?.Z !== null && wire?.Z !== ""
+            ? formatSpecNum(normalizeMm(wire.Z), 0)
+            : "";
 
-          <div className="flex flex-col gap-y-[14px] ml-[66px]">
-            {effectiveOverheadWires.map((wire, wIdx) => {
-              const spanVal =
-                wire?.span !== undefined &&
-                  wire?.span !== null &&
-                  wire?.span !== ""
-                  ? formatSpecNum(wire.span, 2)
-                  : "";
-              const unitWeightVal =
-                wire?.weight !== undefined &&
-                  wire?.weight !== null &&
-                  wire?.weight !== ""
-                  ? formatSpecNum(wire.weight, 3)
-                  : wire?.unitWeight !== undefined &&
-                    wire?.unitWeight !== null &&
-                    wire?.unitWeight !== ""
-                    ? formatSpecNum(wire.unitWeight, 3)
-                    : "";
-              const diaVal =
-                wire?.diameter !== undefined &&
-                  wire?.diameter !== null &&
-                  wire?.diameter !== ""
-                  ? formatSpecNum(wire.diameter, 1)
-                  : wire?.calcDia !== undefined &&
-                    wire?.calcDia !== null &&
-                    wire?.calcDia !== ""
-                    ? formatSpecNum(wire.calcDia, 1)
-                    : "";
-              const zVal =
-                wire?.zHeight !== undefined &&
-                  wire?.zHeight !== null &&
-                  wire?.zHeight !== ""
-                  ? formatSpecNum(normalizeMm(wire.zHeight), 0)
-                  : wire?.Z !== undefined && wire?.Z !== null && wire?.Z !== ""
-                    ? formatSpecNum(normalizeMm(wire.Z), 0)
-                    : "";
+      // Total weight m in kg
+      let weightTotalVal = "";
+      if (
+        wire?.fixLoadKg !== undefined &&
+        wire?.fixLoadKg !== null &&
+        wire?.fixLoadKg !== ""
+      ) {
+        weightTotalVal = formatSpecNum(wire.fixLoadKg, 1);
+      } else if (
+        wire?.flOhwKg !== undefined &&
+        wire?.flOhwKg !== null &&
+        wire?.flOhwKg !== ""
+      ) {
+        weightTotalVal = formatSpecNum(wire.flOhwKg, 1);
+      } else if (
+        wire?.m !== undefined &&
+        wire?.m !== null &&
+        wire?.m !== ""
+      ) {
+        weightTotalVal = formatSpecNum(wire.m, 1);
+      } else if (wire?.weight && wire?.span) {
+        weightTotalVal = formatSpecNum(
+          Number(wire.weight) * Number(wire.span),
+          1,
+        );
+      }
 
-              // Total weight m in kg
-              let weightTotalVal = "";
-              if (
-                wire?.fixLoadKg !== undefined &&
-                wire?.fixLoadKg !== null &&
-                wire?.fixLoadKg !== ""
-              ) {
-                weightTotalVal = formatSpecNum(wire.fixLoadKg, 1);
-              } else if (
-                wire?.flOhwKg !== undefined &&
-                wire?.flOhwKg !== null &&
-                wire?.flOhwKg !== ""
-              ) {
-                weightTotalVal = formatSpecNum(wire.flOhwKg, 1);
-              } else if (
-                wire?.m !== undefined &&
-                wire?.m !== null &&
-                wire?.m !== ""
-              ) {
-                weightTotalVal = formatSpecNum(wire.m, 1);
-              } else if (wire?.weight && wire?.span) {
-                weightTotalVal = formatSpecNum(
-                  Number(wire.weight) * Number(wire.span),
-                  1,
-                );
-              }
+      // Area A in m2
+      let areaVal = "";
+      if (
+        wire?.Area !== undefined &&
+        wire?.Area !== null &&
+        wire?.Area !== ""
+      ) {
+        areaVal = formatSpecNum(wire.Area, 4);
+      } else if (
+        wire?.area !== undefined &&
+        wire?.area !== null &&
+        wire?.area !== ""
+      ) {
+        areaVal = formatSpecNum(wire.area, 4);
+      } else if (
+        wire?.A !== undefined &&
+        wire?.A !== null &&
+        wire?.A !== ""
+      ) {
+        areaVal = formatSpecNum(wire.A, 4);
+      } else if (wire?.diameter && wire?.span) {
+        areaVal = formatSpecNum(
+          (Number(wire.diameter) / 1000) * Number(wire.span),
+          4,
+        );
+      }
 
-              // Area A in m2
-              let areaVal = "";
-              if (
-                wire?.Area !== undefined &&
-                wire?.Area !== null &&
-                wire?.Area !== ""
-              ) {
-                areaVal = formatSpecNum(wire.Area, 4);
-              } else if (
-                wire?.area !== undefined &&
-                wire?.area !== null &&
-                wire?.area !== ""
-              ) {
-                areaVal = formatSpecNum(wire.area, 4);
-              } else if (
-                wire?.A !== undefined &&
-                wire?.A !== null &&
-                wire?.A !== ""
-              ) {
-                areaVal = formatSpecNum(wire.A, 4);
-              } else if (wire?.diameter && wire?.span) {
-                areaVal = formatSpecNum(
-                  (Number(wire.diameter) / 1000) * Number(wire.span),
-                  4,
-                );
-              }
+      const isFirst = wIdx === 0;
+      blocks.push({
+        id: `overview-ohw-${wIdx}`,
+        ptValue: isFirst ? 18 : 14,
+        node: (
+          <section className={isFirst ? "pt-[18px]" : "pt-[14px]"}>
+            {isFirst && (
+              <div className="flex justify-start ml-[22px] mb-[4px]">
+                <span className="page1-number">
+                  <span className="jp">(</span>
+                  {ohwSubNumber}
+                  <span className="jp">)</span>.
+                </span>
+                <span className="page1-text tracking-[0.05em] jp ml-1">
+                  架空線の仕様
+                </span>
+              </div>
+            )}
 
-              return (
-                <div key={wIdx}>
-                  {/* Header: 架空線{N} : */}
-                  <div className="text-[9.5pt] mb-[2px] tracking-[0.05em]">
-                    <span className="jp">架空線</span>
-                    {wIdx + 1} <span className="jp">:</span>
+            <div className="ml-[66px]">
+              {/* Header: 架空線{N} : */}
+              <div className="text-[9.5pt] mb-[2px] tracking-[0.05em]">
+                <span className="jp">架空線</span>
+                {wIdx + 1} <span className="jp">:</span>
+              </div>
+
+              {/* 3 Columns Grid matching Arm & DO column widths */}
+              <div className="grid grid-cols-[185px_195px_180px] text-[9.5pt] leading-relaxed">
+                {/* Col 1 */}
+                <div>
+                  <div className="flex items-baseline">
+                    <span className="tracking-[0.05em]">
+                      <span className="jp">スパン</span>S
+                    </span>
+                    <span className="mx-1.5">=</span>
+                    <span className="min-w-[28px] tabular-nums text-center">
+                      {spanVal}
+                    </span>
+                    <span className="ml-1">m</span>
                   </div>
-
-                  {/* 3 Columns Grid matching Arm & DO column widths */}
-                  <div className="grid grid-cols-[185px_195px_180px] text-[9.5pt] leading-relaxed">
-                    {/* Col 1 */}
-                    <div>
-                      <div className="flex items-baseline">
-                        <span className="tracking-[0.05em]">
-                          <span className="jp">スパン</span>S
-                        </span>
-                        <span className="mx-1.5">=</span>
-                        <span className="min-w-[28px] tabular-nums text-center">
-                          {spanVal}
-                        </span>
-                        <span className="ml-1">m</span>
-                      </div>
-                      <div className="flex items-baseline">
-                        <span className="tracking-[0.05em]">
-                          <span className="jp">重量</span> m
-                        </span>
-                        <span className="mx-1.5">=</span>
-                        <span className="min-w-[28px] tabular-nums text-center">
-                          {weightTotalVal}
-                        </span>
-                        <span className="ml-1">kg</span>
-                      </div>
-                    </div>
-
-                    {/* Col 2 */}
-                    <div>
-                      <div className="flex items-baseline">
-                        <span className="tracking-[0.05em] jp">計算外径φ</span>
-                        <span className="mx-1.5">=</span>
-                        <span className="min-w-[28px] tabular-nums text-center">
-                          {diaVal}
-                        </span>
-                        <span className="ml-1">mm</span>
-                      </div>
-                      <div className="flex items-baseline">
-                        <span className="tracking-[0.05em]">Z</span>
-                        <span className="mx-1.5">=</span>
-                        <span className="min-w-[28px] tabular-nums text-center">
-                          {zVal}
-                        </span>
-                        <span className="ml-1">mm</span>
-                      </div>
-                    </div>
-
-                    {/* Col 3 */}
-                    <div>
-                      <div className="flex items-baseline">
-                        <span className="tracking-[0.05em]">
-                          <span className="jp">単位重量</span> w
-                        </span>
-                        <span className="mx-1.5">=</span>
-                        <span className="min-w-[28px] tabular-nums text-center">
-                          {unitWeightVal}
-                        </span>
-                        <span className="ml-1">kg/m</span>
-                      </div>
-                      <div className="flex items-baseline">
-                        <span className="tracking-[0.05em]">A</span>
-                        <span className="mx-1.5">=</span>
-                        <span className="min-w-[28px] tabular-nums text-center">
-                          {areaVal}
-                        </span>
-                        <span className="ml-1">
-                          m<sup>2</sup>
-                        </span>
-                      </div>
-                    </div>
+                  <div className="flex items-baseline">
+                    <span className="tracking-[0.05em]">
+                      <span className="jp">重量</span> m
+                    </span>
+                    <span className="mx-1.5">=</span>
+                    <span className="min-w-[28px] tabular-nums text-center">
+                      {weightTotalVal}
+                    </span>
+                    <span className="ml-1">kg</span>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </section>
-      ),
+
+                {/* Col 2 */}
+                <div>
+                  <div className="flex items-baseline">
+                    <span className="tracking-[0.05em] jp">計算外径φ</span>
+                    <span className="mx-1.5">=</span>
+                    <span className="min-w-[28px] tabular-nums text-center">
+                      {diaVal}
+                    </span>
+                    <span className="ml-1">mm</span>
+                  </div>
+                  <div className="flex items-baseline">
+                    <span className="tracking-[0.05em]">Z</span>
+                    <span className="mx-1.5">=</span>
+                    <span className="min-w-[28px] tabular-nums text-center">
+                      {zVal}
+                    </span>
+                    <span className="ml-1">mm</span>
+                  </div>
+                </div>
+
+                {/* Col 3 */}
+                <div>
+                  <div className="flex items-baseline">
+                    <span className="tracking-[0.05em]">
+                      <span className="jp">単位重量</span> w
+                    </span>
+                    <span className="mx-1.5">=</span>
+                    <span className="min-w-[28px] tabular-nums text-center">
+                      {unitWeightVal}
+                    </span>
+                    <span className="ml-1">kg/m</span>
+                  </div>
+                  <div className="flex items-baseline">
+                    <span className="tracking-[0.05em]">A</span>
+                    <span className="mx-1.5">=</span>
+                    <span className="min-w-[28px] tabular-nums text-center">
+                      {areaVal}
+                    </span>
+                    <span className="ml-1">
+                      m<sup>2</sup>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        ),
+      });
     });
   }
 
@@ -2992,32 +3013,46 @@ export const createBlocks = (
           </div>
 
           <div className="flex flex-col">
-            {renderSecSubHeader(1, "Fixload", "w-[82%]")}
+            {renderSecSubHeader(1, "Fixload", hasOhw ? "w-[82%]" : "w-[70%]")}
             <div className="ml-[33px] w-[calc(100%-33px)]">
-              <table className="w-[82%] table-fixed border border-black border-collapse text-[9pt] leading-tight">
+              <table
+                className={`${hasOhw ? "w-[82%]" : "w-[70%]"} table-fixed border border-black border-collapse text-[9pt] leading-tight`}
+              >
                 <thead>
                   <tr className="bg-white">
-                    <th className="w-[14%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[14%]" : "w-[17%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div className="jp">検討断面高</div>
                       <div>X(mm)</div>
                     </th>
-                    <th className="w-[15%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[15%]" : "w-[18%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Pole</div>
                       <div>Wpp (N)</div>
                     </th>
-                    <th className="w-[16%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[16%]" : "w-[19%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Direct Obj</div>
                       <div>Wpd (N)</div>
                     </th>
-                    <th className="w-[15%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[15%]" : "w-[18%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Arm Part</div>
                       <div>Wpa (N)</div>
                     </th>
-                    <th className="w-[15%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
-                      <div>OHW</div>
-                      <div>Wpw (N)</div>
-                    </th>
-                    <th className="w-[25%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    {hasOhw && (
+                      <th className="w-[15%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                        <div>OHW</div>
+                        <div>Wpw (N)</div>
+                      </th>
+                    )}
+                    <th
+                      className={`${hasOhw ? "w-[25%]" : "w-[28%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>ΣFixload Total</div>
                       <div>ΣWp (N)</div>
                     </th>
@@ -3038,9 +3073,11 @@ export const createBlocks = (
                       <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                         {formatWindLoadNum(row.wpa)}
                       </td>
-                      <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
-                        {formatWindLoadNum(row.wpw)}
-                      </td>
+                      {hasOhw && (
+                        <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
+                          {formatWindLoadNum(row.wpw)}
+                        </td>
+                      )}
                       <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                         {formatWindLoadNum(row.totalWp)}
                       </td>
@@ -3048,8 +3085,10 @@ export const createBlocks = (
                   ))}
                 </tbody>
               </table>
-              <div className="w-[82%] text-right text-[8.5pt] mt-[2px]">
-                ΣWp = Wpp+Wpd+Wpa+Wpc
+              <div
+                className={`${hasOhw ? "w-[82%]" : "w-[70%]"} text-right text-[8.5pt] mt-[2px]`}
+              >
+                {hasOhw ? "ΣWp = Wpp+Wpd+Wpa+Wpc" : "ΣWp = Wpp+Wpd+Wpa"}
               </div>
             </div>
           </div>
@@ -3069,35 +3108,51 @@ export const createBlocks = (
               <table className="w-full table-fixed border border-black border-collapse text-[9pt] leading-tight">
                 <thead>
                   <tr className="bg-white">
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[12.5%]" : "w-[14%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div className="jp">検討断面高</div>
                       <div>X(mm)</div>
                     </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[12.5%]" : "w-[16%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Pole</div>
                       <div>Ppp (N)</div>
                     </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[12.5%]" : "w-[17%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Direct Obj</div>
                       <div>Ppd (N)</div>
                     </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[12.5%]" : "w-[16%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Arm Part</div>
                       <div>Ppa (N)</div>
                     </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
-                      <div>OHW</div>
-                      <div>Ppw (N)</div>
-                    </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    {hasOhw && (
+                      <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                        <div>OHW</div>
+                        <div>Ppw (N)</div>
+                      </th>
+                    )}
+                    <th
+                      className={`${hasOhw ? "w-[12.5%]" : "w-[18%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Σtotal WL</div>
                       <div>ΣPp (N)</div>
                     </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
-                      <div>Tension</div>
-                      <div>ΣT (N)</div>
-                    </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    {hasOhw && (
+                      <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                        <div>Tension</div>
+                        <div>ΣT (N)</div>
+                      </th>
+                    )}
+                    <th
+                      className={`${hasOhw ? "w-[12.5%]" : "w-[19%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>※Resultan</div>
                       <div>ΣRP (N)</div>
                     </th>
@@ -3108,7 +3163,7 @@ export const createBlocks = (
                     <React.Fragment key={wc.key}>
                       <tr className="h-[22px]">
                         <td
-                          colSpan={8}
+                          colSpan={hasOhw ? 8 : 6}
                           className="border border-black text-center align-middle py-[2px] jp"
                         >
                           {wc.label}
@@ -3128,15 +3183,19 @@ export const createBlocks = (
                           <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                             {formatWindLoadNum(row.ppa)}
                           </td>
-                          <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
-                            {formatWindLoadNum(row.ppw)}
-                          </td>
+                          {hasOhw && (
+                            <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
+                              {formatWindLoadNum(row.ppw)}
+                            </td>
+                          )}
                           <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                             {formatWindLoadNum(row.totalPp)}
                           </td>
-                          <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
-                            {formatWindLoadNum(row.sigmaT)}
-                          </td>
+                          {hasOhw && (
+                            <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
+                              {formatWindLoadNum(row.sigmaT)}
+                            </td>
+                          )}
                           <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                             {formatWindLoadNum(row.totalRp)}
                           </td>
@@ -3147,8 +3206,8 @@ export const createBlocks = (
                 </tbody>
               </table>
               <div className="w-full text-right text-[8.5pt] mt-[2px] leading-snug">
-                <div>ΣPp = Ppp+Ppd+Ppa+Ppc</div>
-                <div>ΣRP = ΣPp+ΣT</div>
+                <div>{hasOhw ? "ΣPp = Ppp+Ppd+Ppa+Ppc" : "ΣPp = Ppp+Ppd+Ppa"}</div>
+                {hasOhw && <div>ΣRP = ΣPp+ΣT</div>}
               </div>
             </div>
           </div>
@@ -3168,41 +3227,57 @@ export const createBlocks = (
               <table className="w-full table-fixed border border-black border-collapse text-[9pt] leading-tight">
                 <thead>
                   <tr className="bg-white">
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[12.5%]" : "w-[14%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div className="jp">検討断面高</div>
                       <div>X(mm)</div>
                     </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[12.5%]" : "w-[17%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div className="jp">風荷重</div>
                       <div>ΣPpx (N)</div>
                       <div className="jp">X-軸</div>
                     </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[12.5%]" : "w-[17%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div className="jp">風荷重</div>
                       <div>ΣPpy (N)</div>
                       <div className="jp">Y-軸</div>
                     </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
-                      <div className="jp">架空線張力</div>
-                      <div>ΣTx(N)</div>
-                      <div className="jp">X-軸</div>
-                    </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
-                      <div className="jp">架空線張力</div>
-                      <div>ΣTy(N)</div>
-                      <div className="jp">Y-軸</div>
-                    </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    {hasOhw && (
+                      <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                        <div className="jp">架空線張力</div>
+                        <div>ΣTx(N)</div>
+                        <div className="jp">X-軸</div>
+                      </th>
+                    )}
+                    {hasOhw && (
+                      <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                        <div className="jp">架空線張力</div>
+                        <div>ΣTy(N)</div>
+                        <div className="jp">Y-軸</div>
+                      </th>
+                    )}
+                    <th
+                      className={`${hasOhw ? "w-[12.5%]" : "w-[17%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div className="jp">水平荷重</div>
                       <div>ΣPx(N)</div>
                       <div className="jp">X-軸</div>
                     </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[12.5%]" : "w-[17%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div className="jp">水平荷重</div>
                       <div>ΣPy(N)</div>
                       <div className="jp">Y-軸</div>
                     </th>
-                    <th className="w-[12.5%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[12.5%]" : "w-[18%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>※Resultan</div>
                       <div>ΣRP (N)</div>
                     </th>
@@ -3213,7 +3288,7 @@ export const createBlocks = (
                     <React.Fragment key={wc.key}>
                       <tr className="h-[22px]">
                         <td
-                          colSpan={8}
+                          colSpan={hasOhw ? 8 : 6}
                           className="border border-black text-center align-middle py-[2px] jp"
                         >
                           {wc.label}
@@ -3230,12 +3305,16 @@ export const createBlocks = (
                           <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                             {formatWindLoadNum(row.sigmaPpy)}
                           </td>
-                          <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
-                            {formatWindLoadNum(row.sigmaTx)}
-                          </td>
-                          <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
-                            {formatWindLoadNum(row.sigmaTy)}
-                          </td>
+                          {hasOhw && (
+                            <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
+                              {formatWindLoadNum(row.sigmaTx)}
+                            </td>
+                          )}
+                          {hasOhw && (
+                            <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
+                              {formatWindLoadNum(row.sigmaTy)}
+                            </td>
+                          )}
                           <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                             {formatWindLoadNum(row.sigmaPx)}
                           </td>
@@ -3252,8 +3331,8 @@ export const createBlocks = (
                 </tbody>
               </table>
               <div className="w-full text-right text-[8.5pt] mt-[2px] leading-snug">
-                <div>ΣPx = ΣPpx+ΣTx</div>
-                <div>ΣPy = ΣPpy+ΣTy</div>
+                <div>{hasOhw ? "ΣPx = ΣPpx+ΣTx" : "ΣPx = ΣPpx"}</div>
+                <div>{hasOhw ? "ΣPy = ΣPpy+ΣTy" : "ΣPy = ΣPpy"}</div>
                 <div>
                   ΣRP = (ΣPx<sup>2</sup>+ΣPy<sup>2</sup>)<sup>0.5</sup>
                 </div>
@@ -3370,33 +3449,47 @@ export const createBlocks = (
             {renderSecSubHeader(
               5,
               "Calculation of bending moment due to Windload",
-              "w-[90%]",
+              hasOhw ? "w-[90%]" : "w-[78%]",
             )}
             <div className="ml-[33px] w-[calc(100%-33px)]">
-              <table className="w-[90%] table-fixed border border-black border-collapse text-[9pt] leading-tight">
+              <table
+                className={`${hasOhw ? "w-[90%]" : "w-[78%]"} table-fixed border border-black border-collapse text-[9pt] leading-tight`}
+              >
                 <thead>
                   <tr className="bg-white">
-                    <th className="w-[14%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[14%]" : "w-[16%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div className="jp">検討断面高</div>
                       <div>X(mm)</div>
                     </th>
-                    <th className="w-[17%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[17%]" : "w-[20%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Pole</div>
                       <div>Mpp (N・mm)</div>
                     </th>
-                    <th className="w-[17%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[17%]" : "w-[20%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Direct Obj</div>
                       <div>Mpd (N・mm)</div>
                     </th>
-                    <th className="w-[17%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[17%]" : "w-[20%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Arm Part</div>
                       <div>Mpa (N・mm)</div>
                     </th>
-                    <th className="w-[16%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
-                      <div>OHW</div>
-                      <div>Mpw (N・mm)</div>
-                    </th>
-                    <th className="w-[19%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    {hasOhw && (
+                      <th className="w-[16%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                        <div>OHW</div>
+                        <div>Mpw (N・mm)</div>
+                      </th>
+                    )}
+                    <th
+                      className={`${hasOhw ? "w-[19%]" : "w-[24%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>※Total Moment</div>
                       <div>ΣMp (N・mm)</div>
                     </th>
@@ -3407,7 +3500,7 @@ export const createBlocks = (
                     <React.Fragment key={wc.key}>
                       <tr className="h-[22px]">
                         <td
-                          colSpan={6}
+                          colSpan={hasOhw ? 6 : 5}
                           className="border border-black text-center align-middle py-[2px] jp"
                         >
                           {wc.label}
@@ -3427,9 +3520,11 @@ export const createBlocks = (
                           <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                             {formatMomentInt(row.mpa)}
                           </td>
-                          <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
-                            {formatMomentInt(row.mpw)}
-                          </td>
+                          {hasOhw && (
+                            <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
+                              {formatMomentInt(row.mpw)}
+                            </td>
+                          )}
                           <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                             {formatMomentInt(row.totalMp)}
                           </td>
@@ -3439,8 +3534,10 @@ export const createBlocks = (
                   ))}
                 </tbody>
               </table>
-              <div className="w-[90%] text-right text-[8.5pt] mt-[2px]">
-                ΣMp = Mpp+Mpd+Mpa+Mpw
+              <div
+                className={`${hasOhw ? "w-[90%]" : "w-[78%]"} text-right text-[8.5pt] mt-[2px]`}
+              >
+                {hasOhw ? "ΣMp = Mpp+Mpd+Mpa+Mpw" : "ΣMp = Mpp+Mpd+Mpa"}
               </div>
             </div>
           </div>
@@ -3498,29 +3595,41 @@ export const createBlocks = (
             {renderSecSubHeader(
               6,
               "Calculation of Combined Bending Moment",
-              "w-[90%]",
+              hasOhw ? "w-[90%]" : "w-[74%]",
             )}
             <div className="ml-[33px] w-[calc(100%-33px)]">
-              <table className="w-[90%] table-fixed border border-black border-collapse text-[9pt] leading-tight">
+              <table
+                className={`${hasOhw ? "w-[90%]" : "w-[74%]"} table-fixed border border-black border-collapse text-[9pt] leading-tight`}
+              >
                 <thead>
                   <tr className="bg-white">
-                    <th className="w-[14%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[14%]" : "w-[18%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div className="jp">検討断面高</div>
                       <div>X(mm)</div>
                     </th>
-                    <th className="w-[21%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[21%]" : "w-[26%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Fixload Moment</div>
                       <div>ΣMFl (N・mm)</div>
                     </th>
-                    <th className="w-[22%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[22%]" : "w-[28%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Windload Moment</div>
                       <div>ΣMp (N・mm)</div>
                     </th>
-                    <th className="w-[21%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
-                      <div>Tension Moment</div>
-                      <div>ΣMTp (N・mm)</div>
-                    </th>
-                    <th className="w-[22%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    {hasOhw && (
+                      <th className="w-[21%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                        <div>Tension Moment</div>
+                        <div>ΣMTp (N・mm)</div>
+                      </th>
+                    )}
+                    <th
+                      className={`${hasOhw ? "w-[22%]" : "w-[28%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>※Combined Moment</div>
                       <div>ΣMpmax (N・mm)</div>
                     </th>
@@ -3531,7 +3640,7 @@ export const createBlocks = (
                     <React.Fragment key={wc.key}>
                       <tr className="h-[22px]">
                         <td
-                          colSpan={5}
+                          colSpan={hasOhw ? 5 : 4}
                           className="border border-black text-center align-middle py-[2px] jp"
                         >
                           {wc.label}
@@ -3548,9 +3657,11 @@ export const createBlocks = (
                           <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                             {formatMomentInt(row.totalMp)}
                           </td>
-                          <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
-                            {formatMomentInt(row.sigmaMtp)}
-                          </td>
+                          {hasOhw && (
+                            <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
+                              {formatMomentInt(row.sigmaMtp)}
+                            </td>
+                          )}
                           <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                             {formatMomentInt(row.combinedMpMax)}
                           </td>
@@ -3560,8 +3671,10 @@ export const createBlocks = (
                   ))}
                 </tbody>
               </table>
-              <div className="w-[90%] text-right text-[8.5pt] mt-[2px]">
-                ΣMpmax = MFl+Mp+MTp
+              <div
+                className={`${hasOhw ? "w-[90%]" : "w-[74%]"} text-right text-[8.5pt] mt-[2px]`}
+              >
+                {hasOhw ? "ΣMpmax = MFl+Mp+MTp" : "ΣMpmax = MFl+Mp"}
               </div>
             </div>
           </div>
@@ -4776,32 +4889,50 @@ export const createBlocks = (
           </div>
 
           <div className="flex flex-col">
-            {renderEqSecSubHeader(1, "Seismic Load", "w-[86%]")}
+            {renderEqSecSubHeader(
+              1,
+              "Seismic Load",
+              hasOhw ? "w-[86%]" : "w-[74%]",
+            )}
             <div className="ml-[33px] w-[calc(100%-33px)]">
-              <table className="w-[86%] table-fixed border border-black border-collapse text-[9pt] leading-tight">
+              <table
+                className={`${hasOhw ? "w-[86%]" : "w-[74%]"} table-fixed border border-black border-collapse text-[9pt] leading-tight`}
+              >
                 <thead>
                   <tr className="bg-white">
-                    <th className="w-[15%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[15%]" : "w-[17%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div className="jp">検討断面高</div>
                       <div>X(mm)</div>
                     </th>
-                    <th className="w-[16%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[16%]" : "w-[19%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Pole</div>
                       <div>ELp (N)</div>
                     </th>
-                    <th className="w-[17%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[17%]" : "w-[20%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Direct Obj</div>
                       <div>ELd (N)</div>
                     </th>
-                    <th className="w-[17%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[17%]" : "w-[20%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Arm Part</div>
                       <div>ELa (N)</div>
                     </th>
-                    <th className="w-[16%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
-                      <div>OHW</div>
-                      <div>ELw (N)</div>
-                    </th>
-                    <th className="w-[19%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    {hasOhw && (
+                      <th className="w-[16%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                        <div>OHW</div>
+                        <div>ELw (N)</div>
+                      </th>
+                    )}
+                    <th
+                      className={`${hasOhw ? "w-[19%]" : "w-[24%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Σtotal EL</div>
                       <div>ΣEL (N)</div>
                     </th>
@@ -4822,9 +4953,11 @@ export const createBlocks = (
                       <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                         {formatWindLoadNum(row.ela)}
                       </td>
-                      <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
-                        {formatWindLoadNum(row.elw)}
-                      </td>
+                      {hasOhw && (
+                        <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
+                          {formatWindLoadNum(row.elw)}
+                        </td>
+                      )}
                       <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                         {formatWindLoadNum(row.totalEl)}
                       </td>
@@ -4832,8 +4965,10 @@ export const createBlocks = (
                   ))}
                 </tbody>
               </table>
-              <div className="w-[86%] text-right text-[8.5pt] mt-[2px]">
-                ΣEL = ELp+ELd+ELa+ELc
+              <div
+                className={`${hasOhw ? "w-[86%]" : "w-[74%]"} text-right text-[8.5pt] mt-[2px]`}
+              >
+                {hasOhw ? "ΣEL = ELp+ELd+ELa+ELc" : "ΣEL = ELp+ELd+ELa"}
               </div>
             </div>
           </div>
@@ -4848,24 +4983,38 @@ export const createBlocks = (
       node: (
         <section className="pt-[16px]">
           <div className="flex flex-col">
-            {renderEqSecSubHeader(2, "Seismic Load Total", "w-[60%]")}
+            {renderEqSecSubHeader(
+              2,
+              "Seismic Load Total",
+              hasOhw ? "w-[60%]" : "w-[48%]",
+            )}
             <div className="ml-[33px] w-[calc(100%-33px)]">
-              <table className="w-[60%] table-fixed border border-black border-collapse text-[9pt] leading-tight">
+              <table
+                className={`${hasOhw ? "w-[60%]" : "w-[48%]"} table-fixed border border-black border-collapse text-[9pt] leading-tight`}
+              >
                 <thead>
                   <tr className="bg-white">
-                    <th className="w-[24%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[24%]" : "w-[30%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div className="jp">検討断面高</div>
                       <div>X(mm)</div>
                     </th>
-                    <th className="w-[26%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[26%]" : "w-[35%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Σtotal EL</div>
                       <div>ΣEL (N)</div>
                     </th>
-                    <th className="w-[24%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
-                      <div>Tension</div>
-                      <div>(N)</div>
-                    </th>
-                    <th className="w-[26%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    {hasOhw && (
+                      <th className="w-[24%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                        <div>Tension</div>
+                        <div>(N)</div>
+                      </th>
+                    )}
+                    <th
+                      className={`${hasOhw ? "w-[26%]" : "w-[35%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>※Resultan</div>
                       <div>ΣRE (N)</div>
                     </th>
@@ -4876,7 +5025,7 @@ export const createBlocks = (
                     <React.Fragment key={ec.key}>
                       <tr className="h-[22px]">
                         <td
-                          colSpan={4}
+                          colSpan={hasOhw ? 4 : 3}
                           className="border border-black text-center align-middle py-[2px] jp"
                         >
                           {ec.label}
@@ -4890,9 +5039,11 @@ export const createBlocks = (
                           <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                             {formatWindLoadNum(row.totalEl)}
                           </td>
-                          <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
-                            {formatWindLoadNum(row.sigmaT)}
-                          </td>
+                          {hasOhw && (
+                            <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
+                              {formatWindLoadNum(row.sigmaT)}
+                            </td>
+                          )}
                           <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                             {formatWindLoadNum(row.totalRe)}
                           </td>
@@ -4902,9 +5053,11 @@ export const createBlocks = (
                   ))}
                 </tbody>
               </table>
-              <div className="w-[60%] text-right text-[8.5pt] mt-[2px]">
-                ΣRE = ΣEL+ΣT
-              </div>
+              {hasOhw && (
+                <div className="w-[60%] text-right text-[8.5pt] mt-[2px]">
+                  ΣRE = ΣEL+ΣT
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -4921,33 +5074,47 @@ export const createBlocks = (
             {renderEqSecSubHeader(
               3,
               "Calculation of bending moment due to SeismicLoad",
-              "w-[90%]",
+              hasOhw ? "w-[90%]" : "w-[78%]",
             )}
             <div className="ml-[33px] w-[calc(100%-33px)]">
-              <table className="w-[90%] table-fixed border border-black border-collapse text-[9pt] leading-tight">
+              <table
+                className={`${hasOhw ? "w-[90%]" : "w-[78%]"} table-fixed border border-black border-collapse text-[9pt] leading-tight`}
+              >
                 <thead>
                   <tr className="bg-white">
-                    <th className="w-[14%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[14%]" : "w-[16%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div className="jp">検討断面高</div>
                       <div>X(mm)</div>
                     </th>
-                    <th className="w-[17%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[17%]" : "w-[20%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Pole</div>
                       <div>Mep (N・mm)</div>
                     </th>
-                    <th className="w-[17%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[17%]" : "w-[20%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Direct Obj</div>
                       <div>Med (N・mm)</div>
                     </th>
-                    <th className="w-[17%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[17%]" : "w-[20%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Arm Part</div>
                       <div>Mea (N・mm)</div>
                     </th>
-                    <th className="w-[16%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
-                      <div>OHW</div>
-                      <div>Mew(N・mm)</div>
-                    </th>
-                    <th className="w-[19%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    {hasOhw && (
+                      <th className="w-[16%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                        <div>OHW</div>
+                        <div>Mew(N・mm)</div>
+                      </th>
+                    )}
+                    <th
+                      className={`${hasOhw ? "w-[19%]" : "w-[24%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>※Total Moment</div>
                       <div>ΣMe (N・mm)</div>
                     </th>
@@ -4968,9 +5135,11 @@ export const createBlocks = (
                       <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                         {formatMomentInt(row.mea)}
                       </td>
-                      <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
-                        {formatMomentInt(row.mew)}
-                      </td>
+                      {hasOhw && (
+                        <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
+                          {formatMomentInt(row.mew)}
+                        </td>
+                      )}
                       <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                         {formatMomentInt(row.totalMe)}
                       </td>
@@ -4978,8 +5147,10 @@ export const createBlocks = (
                   ))}
                 </tbody>
               </table>
-              <div className="w-[90%] text-right text-[8.5pt] mt-[2px]">
-                ΣMe = Mep+Med+Mea+MTw
+              <div
+                className={`${hasOhw ? "w-[90%]" : "w-[78%]"} text-right text-[8.5pt] mt-[2px]`}
+              >
+                {hasOhw ? "ΣMe = Mep+Med+Mea+MTw" : "ΣMe = Mep+Med+Mea"}
               </div>
             </div>
           </div>
@@ -4997,29 +5168,41 @@ export const createBlocks = (
             {renderEqSecSubHeader(
               4,
               "Calculation of Combined Bending Moment",
-              "w-[90%]",
+              hasOhw ? "w-[90%]" : "w-[74%]",
             )}
             <div className="ml-[33px] w-[calc(100%-33px)]">
-              <table className="w-[90%] table-fixed border border-black border-collapse text-[9pt] leading-tight">
+              <table
+                className={`${hasOhw ? "w-[90%]" : "w-[74%]"} table-fixed border border-black border-collapse text-[9pt] leading-tight`}
+              >
                 <thead>
                   <tr className="bg-white">
-                    <th className="w-[14%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[14%]" : "w-[18%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div className="jp">検討断面高</div>
                       <div>X(mm)</div>
                     </th>
-                    <th className="w-[21%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[21%]" : "w-[26%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Fixload Moment</div>
                       <div>ΣMFl (N・mm)</div>
                     </th>
-                    <th className="w-[22%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    <th
+                      className={`${hasOhw ? "w-[22%]" : "w-[28%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>Seismicload Moment</div>
                       <div>ΣMe (N・mm)</div>
                     </th>
-                    <th className="w-[21%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
-                      <div>Tension Moment</div>
-                      <div>ΣMTw (N・mm)</div>
-                    </th>
-                    <th className="w-[22%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                    {hasOhw && (
+                      <th className="w-[21%] border border-black text-center align-middle font-normal py-[4px] leading-snug">
+                        <div>Tension Moment</div>
+                        <div>ΣMTw (N・mm)</div>
+                      </th>
+                    )}
+                    <th
+                      className={`${hasOhw ? "w-[22%]" : "w-[28%]"} border border-black text-center align-middle font-normal py-[4px] leading-snug`}
+                    >
                       <div>※Combined Moment</div>
                       <div>ΣMemax (N・mm)</div>
                     </th>
@@ -5030,7 +5213,7 @@ export const createBlocks = (
                     <React.Fragment key={ec.key}>
                       <tr className="h-[22px]">
                         <td
-                          colSpan={5}
+                          colSpan={hasOhw ? 5 : 4}
                           className="border border-black text-center align-middle py-[2px] jp"
                         >
                           {ec.label}
@@ -5047,9 +5230,11 @@ export const createBlocks = (
                           <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                             {formatMomentInt(row.totalMe)}
                           </td>
-                          <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
-                            {formatMomentInt(row.sigmaMtw)}
-                          </td>
+                          {hasOhw && (
+                            <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
+                              {formatMomentInt(row.sigmaMtw)}
+                            </td>
+                          )}
                           <td className="border border-black text-right px-2 align-middle py-[2px] tabular-nums">
                             {formatMomentInt(row.combinedMemax)}
                           </td>

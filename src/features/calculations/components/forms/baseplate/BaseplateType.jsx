@@ -25,7 +25,7 @@ export function BaseplateType({
       <div
         role="radiogroup"
         aria-label="Baseplate Type"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 max-w-5xl"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-w-4xl"
       >
         {BASEPLATE_TYPE_OPTIONS.map((opt) => {
           const isSelected = baseplateType?.type === opt.value;
