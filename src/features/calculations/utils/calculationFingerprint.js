@@ -161,7 +161,32 @@ export function computeBaseplateFingerprint({
   }
 }
 
-export function computeFoundationFingerprint({
+export function computeFoundationSoilFingerprint({
+  foundationType,
+  squareCaisson,
+  roundCaisson,
+}) {
+  const type = String(foundationType?.type || "").trim();
+  const src = type === "round-caisson" ? roundCaisson : squareCaisson;
+  const soilSpec =
+    type === "square-caisson" || type === "round-caisson"
+      ? {
+          nValue: src?.nValue ?? "",
+          yValue: src?.yValue ?? "",
+          ycValue: src?.ycValue ?? "",
+          alphaValue: src?.alphaValue ?? "",
+        }
+      : {};
+  try {
+    return JSON.stringify(
+      normalizeForFingerprint({ type, soilSpec }),
+    );
+  } catch {
+    return "";
+  }
+}
+
+export function computeFoundationManualFingerprint({
   foundationType,
   squareCaisson,
   roundCaisson,
@@ -197,6 +222,28 @@ export function computeFoundationFingerprint({
   } catch {
     return "";
   }
+}
+
+export function computeFoundationFingerprint({
+  foundationType,
+  squareCaisson,
+  roundCaisson,
+  selectedSource = null,
+}) {
+  // Both manual and system recommendation depend on the same manual + soil payload
+  const manualFp = computeFoundationManualFingerprint({
+    foundationType,
+    squareCaisson,
+    roundCaisson,
+  });
+  if (!manualFp) return "";
+  if (selectedSource === "recommendation") {
+    return `recommendation:${manualFp}`;
+  }
+  if (selectedSource === "manual") {
+    return `manual:${manualFp}`;
+  }
+  return "";
 }
 
 export function clearVersionedProgressKeys(projectType) {
@@ -338,16 +385,23 @@ export function getCalculationProgress(projectType) {
   let isFoundationUpToDate = false;
   if (isSavedToDb && hasFdResults) {
     isFoundationUpToDate = true;
-  } else if (isStructuralCalculated && hasFdResults) {
+  } else if (
+    isStructuralCalculated &&
+    hasFdResults &&
+    (calculatedFd?.selectedSource === "manual" ||
+      calculatedFd?.selectedSource === "recommendation")
+  ) {
     if (savedFdFp) {
       const liveFdFp = computeFoundationFingerprint({
         foundationType: readSessionJson(`${pt}_foundationType`, {}),
         squareCaisson: readSessionJson(`${pt}_squareCaisson`, {}),
         roundCaisson: readSessionJson(`${pt}_roundCaisson`, {}),
+        selectedSource: calculatedFd.selectedSource,
       });
       const structVersionMatches =
         !structuralCalcVersion || savedFdStructVer === structuralCalcVersion;
-      isFoundationUpToDate = liveFdFp === savedFdFp && structVersionMatches;
+      isFoundationUpToDate =
+        Boolean(liveFdFp) && liveFdFp === savedFdFp && structVersionMatches;
     } else {
       isFoundationUpToDate = isCalculatedFdFlag;
     }
@@ -383,19 +437,19 @@ export function getCalculationProgress(projectType) {
     } else if (hasReportFlag) {
       if (reportVersions && typeof reportVersions === "object") {
         const structOk =
-          !structuralCalcVersion ||
+          (!reportVersions.structural && !structuralCalcVersion) ||
           reportVersions.structural === structuralCalcVersion;
         const opOk =
           !isStandardMode ||
-          !openingCalcVersion ||
+          (!reportVersions.opening && !openingCalcVersion) ||
           reportVersions.opening === openingCalcVersion;
         const bpOk =
           !hasBaseplate ||
-          !baseplateCalcVersion ||
+          (!reportVersions.baseplate && !baseplateCalcVersion) ||
           reportVersions.baseplate === baseplateCalcVersion;
         const fdOk =
           !hasFoundation ||
-          !foundationCalcVersion ||
+          (!reportVersions.foundation && !foundationCalcVersion) ||
           reportVersions.foundation === foundationCalcVersion;
         isReportUpToDate = structOk && opOk && bpOk && fdOk;
       } else {

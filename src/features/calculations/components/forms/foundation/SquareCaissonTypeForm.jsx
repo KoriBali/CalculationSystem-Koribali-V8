@@ -1,6 +1,7 @@
 import { FieldErrorHint } from "../../../../../shared/components/FieldErrorHint";
 import { useIsMobileDiagramViewport } from "../../../../../shared/hooks/useMediaQuery";
 import { MobileSpecFormLayout } from "../common/MobileSpecFormLayout";
+import { FoundationSourceCardFooter } from "./FoundationSourceCardFooter";
 
 const SQUARE_CAISSON_DIAGRAM_VIEWS = [
   {
@@ -14,7 +15,7 @@ const SQUARE_CAISSON_DIAGRAM_VIEWS = [
       {
         code: "A",
         fieldKey: "foundationWidthX",
-        label: "Foundation Width (X)",
+        label: "Width (X)",
         unit: "mm",
         x: 56,
         y: 12,
@@ -22,7 +23,7 @@ const SQUARE_CAISSON_DIAGRAM_VIEWS = [
       {
         code: "B",
         fieldKey: "foundationWidthY",
-        label: "Foundation Width (Y)",
+        label: "Width (Y)",
         unit: "mm",
         x: 12,
         y: 62,
@@ -52,26 +53,26 @@ const SQUARE_CAISSON_DIAGRAM_VIEWS = [
 const SQUARE_CAISSON_MOBILE_SECTIONS = [
   {
     id: "top-view",
-    title: "Top View Dimensions",
+    title: "Manual Input Size — Top View",
     diagramViewId: "top-view",
     fields: [
       {
         id: "foundationWidthX",
         code: "A",
-        label: "Foundation Width (X)",
+        label: "Width (X)",
         unit: "mm",
       },
       {
         id: "foundationWidthY",
         code: "B",
-        label: "Foundation Width (Y)",
+        label: "Width (Y)",
         unit: "mm",
       },
     ],
   },
   {
     id: "side-view",
-    title: "Side View Dimensions",
+    title: "Manual Input Size — Side View",
     diagramViewId: "side-view",
     fields: [
       {
@@ -82,37 +83,208 @@ const SQUARE_CAISSON_MOBILE_SECTIONS = [
       },
     ],
   },
-  {
-    id: "soil-parameters",
-    title: "",
-    fields: [
-      { id: "nValue", label: "N Value", unit: "" },
-      { id: "yValue", label: "γ", unit: "kN/m³" },
-      { id: "ycValue", label: "γc", unit: "kN/m³" },
-      { id: "alphaValue", label: "α", unit: "" },
-    ],
-  },
 ];
 
-/**
- * HELPER FUNCTIONS
- */
-const inputStyle = (hasError, readOnly = false) =>
-  `h-10 px-2 sm:px-3 xl:px-4 rounded-md outline-none transition-all text-xs md:text-sm border
-  ${
-    readOnly
-      ? "border-gray-200 bg-gray-50 text-gray-500 cursor-not-allowed"
-      : hasError
-        ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
-        : "border-gray-300 bg-white text-slate-900 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
+const inputStyle = (hasError, disabled = false) =>
+  `h-10 px-2 sm:px-3 xl:px-4 rounded-md outline-none transition-all text-xs md:text-sm border tabular-nums
+  ${disabled
+    ? "border-gray-200 bg-gray-50 text-gray-500 cursor-not-allowed"
+    : hasError
+      ? "border-red-500 bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+      : "border-gray-300 bg-white text-slate-900 focus:border-[#3399cc] focus:ring-1 focus:ring-[#3399cc]"
   }`;
+
+const isFilled = (val) =>
+  val !== undefined && val !== null && String(val).trim() !== "";
+
+/**
+ * Reusable stacked SVG diagram panel (Top View above Side View with aligned centerlines)
+ * used for both Manual Input Size and Recommended Size cards.
+ */
+function SquareCaissonDiagramCard({
+  title,
+  values = {},
+  errors = {},
+  onChangeField,
+  isRec = false,
+  isActive = false,
+  isRequired = false,
+  readOnly = false,
+  headerAction = null,
+  footer = null,
+}) {
+  const fieldDisabled = isRec || readOnly;
+  const idPrefix = isRec ? "rec_" : "";
+
+  return (
+    <div
+      className={`bg-white rounded border transition-colors flex flex-col overflow-hidden ${isActive ? "border-blue-500 ring-1 ring-blue-100" : "border-gray-200"
+        }`}
+    >
+      {/* Card Header */}
+      <div className="px-4 py-2.5 min-h-[48px] border-b border-gray-100 flex items-center justify-between gap-2">
+        <span className="text-xs md:text-sm font-medium text-gray-800">
+          {title}
+        </span>
+        {headerAction}
+      </div>
+
+      {/* Stacked SVG Views (Top View above Side View) */}
+      <div className="p-4 pt-14 pb-6 overflow-x-auto flex-1 flex flex-col items-center justify-center">
+        <div className="flex flex-col items-center gap-6 px-[68px] sm:px-[76px] xl:px-[64px] 2xl:px-[76px]">
+          {/* ================= TOP VIEW SVG ================= */}
+          <div className="relative w-fit -translate-x-[11.84%]">
+            <img
+              src="/images/SquareCaisson-TopView (10).svg"
+              alt={`Square Caisson Top View (${isRec ? "Recommended" : "Manual"})`}
+              className="w-auto h-[165px] sm:h-[185px] xl:h-[160px] 2xl:h-[190px] block select-none"
+            />
+
+            {/* Width (X) — centered on top blue arrow */}
+            <div className="absolute -top-8 xl:-top-8 left-[61.9%] -translate-x-1/2 w-[120px] xl:w-[126px] 2xl:w-[140px] flex flex-col items-center">
+              <label
+                htmlFor={`${idPrefix}foundationWidthX`}
+                className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap text-center"
+              >
+                Foundation Width (X)
+                {!isRec && isRequired && (
+                  <span className="text-red-500 ml-1 font-semibold">*</span>
+                )}
+              </label>
+              <div className="relative w-full">
+                <input
+                  id={`${idPrefix}foundationWidthX`}
+                  type="number"
+                  step="any"
+                  min={0}
+                  disabled={fieldDisabled}
+                  readOnly={isRec}
+                  placeholder={isRec ? "-" : ""}
+                  value={values.foundationWidthX ?? ""}
+                  onChange={
+                    isRec ? undefined : onChangeField("foundationWidthX")
+                  }
+                  onWheel={(e) => e.target.blur()}
+                  title={
+                    !isRec ? errors.foundationWidthX || undefined : undefined
+                  }
+                  className={`${inputStyle(!isRec && errors.foundationWidthX, fieldDisabled)} pr-6 sm:pr-9 xl:pr-9 w-full`}
+                />
+                {!isRec && <FieldErrorHint message={errors.foundationWidthX} />}
+                <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
+                  mm
+                </span>
+              </div>
+            </div>
+
+            {/* Width (Y) — left of blue arrow, label right-aligned */}
+            <div className="absolute top-[64.4%] left-[-8%] -translate-x-1/2 -translate-y-1/2 w-[120px] xl:w-[126px] 2xl:w-[140px] flex flex-col items-end">
+              <label
+                htmlFor={`${idPrefix}foundationWidthY`}
+                className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap text-right"
+              >
+                Foundation Width (Y)
+                {!isRec && isRequired && (
+                  <span className="text-red-500 ml-1 font-semibold">*</span>
+                )}
+              </label>
+              <div className="relative w-full">
+                <input
+                  id={`${idPrefix}foundationWidthY`}
+                  type="number"
+                  step="any"
+                  min={0}
+                  disabled={fieldDisabled}
+                  readOnly={isRec}
+                  placeholder={isRec ? "-" : ""}
+                  value={values.foundationWidthY ?? ""}
+                  onChange={
+                    isRec ? undefined : onChangeField("foundationWidthY")
+                  }
+                  onWheel={(e) => e.target.blur()}
+                  title={
+                    !isRec ? errors.foundationWidthY || undefined : undefined
+                  }
+                  className={`${inputStyle(!isRec && errors.foundationWidthY, fieldDisabled)} pr-6 sm:pr-9 xl:pr-9 w-full`}
+                />
+                {!isRec && <FieldErrorHint message={errors.foundationWidthY} />}
+                <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
+                  mm
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* ================= SIDE VIEW SVG ================= */}
+          <div className="relative w-fit translate-x-[11.66%]">
+            <img
+              src="/images/SquareCaisson-SideView (4).svg"
+              alt={`Square Caisson Side View (${isRec ? "Recommended" : "Manual"})`}
+              className="w-auto h-[165px] sm:h-[185px] xl:h-[160px] 2xl:h-[190px] block select-none"
+            />
+
+            {/* Embedment Depth — right of blue arrow, label left-aligned */}
+            <div className="absolute top-[64%] left-[109%] -translate-x-1/2 -translate-y-1/2 w-[120px] xl:w-[126px] 2xl:w-[140px] flex flex-col items-start">
+              <label
+                htmlFor={`${idPrefix}embedmentDepth`}
+                className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap text-left"
+              >
+                Embedment Depth
+                {!isRec && isRequired && (
+                  <span className="text-red-500 ml-1 font-semibold">*</span>
+                )}
+              </label>
+              <div className="relative w-full">
+                <input
+                  id={`${idPrefix}embedmentDepth`}
+                  type="number"
+                  step="any"
+                  min={0}
+                  disabled={fieldDisabled}
+                  readOnly={isRec}
+                  placeholder={isRec ? "-" : ""}
+                  value={values.embedmentDepth ?? ""}
+                  onChange={isRec ? undefined : onChangeField("embedmentDepth")}
+                  onWheel={(e) => e.target.blur()}
+                  title={
+                    !isRec ? errors.embedmentDepth || undefined : undefined
+                  }
+                  className={`${inputStyle(!isRec && errors.embedmentDepth, fieldDisabled)} pr-6 sm:pr-9 xl:pr-9 w-full`}
+                />
+                {!isRec && <FieldErrorHint message={errors.embedmentDepth} />}
+                <span className="absolute right-2 sm:right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
+                  mm
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {footer}
+    </div>
+  );
+}
 
 /**
  * MAIN COMPONENT: SquareCaissonTypeForm
- * Matches Opening & Baseplate form styling (clean card, no internal footer buttons, mobile diagram modal).
+ * Side-by-side Manual Input Size (required) & Recommended Size SVG cards on xl+,
+ * stacked vertically on smaller screens. Only Manual Input Size has a Calculate button;
+ * Recommended Size values and result populate from the API `recommendation` object.
  */
 export function SquareCaissonTypeForm({
+  foundationType,
   squareCaisson,
+  recommendedInputs = {},
+  manualResult = null,
+  recommendedResult = null,
+  hasManualResults = false,
+  hasRecommendedResults = false,
+  isManualCalculated = false,
+  isRecommendedCalculated = false,
+  loading = false,
+  onCalculate,
+  activeSource = null,
   onUpdate,
   errors,
   readOnly = false,
@@ -121,17 +293,87 @@ export function SquareCaissonTypeForm({
   const isMobile = useIsMobileDiagramViewport();
 
   if (isMobile) {
+    const mobileSections = SQUARE_CAISSON_MOBILE_SECTIONS.map((sec) => ({
+      ...sec,
+      fields: sec.fields.map((f) => ({
+        ...f,
+        required: true,
+      })),
+    }));
     return (
-      <MobileSpecFormLayout
-        diagramTitle="Square Caisson Foundation — Reference Diagram"
-        diagramViews={SQUARE_CAISSON_DIAGRAM_VIEWS}
-        sections={SQUARE_CAISSON_MOBILE_SECTIONS}
-        values={squareCaisson}
-        errors={errors}
-        onUpdate={onUpdate}
-        readOnly={readOnly}
-        extraContent={extraContent}
-      />
+      <div className="space-y-4">
+        <MobileSpecFormLayout
+          diagramTitle="Square Caisson Foundation — Reference Diagram"
+          diagramViews={SQUARE_CAISSON_DIAGRAM_VIEWS}
+          sections={mobileSections}
+          values={squareCaisson}
+          errors={errors}
+          onUpdate={onUpdate}
+          readOnly={readOnly}
+          extraContent={
+            <div className="mt-4 rounded border border-gray-200 overflow-hidden bg-white">
+              <FoundationSourceCardFooter
+                foundationType={foundationType}
+                resultData={manualResult}
+                isCalculated={isManualCalculated}
+                showResults={hasManualResults}
+                loading={loading}
+                onCalculate={onCalculate}
+                readOnly={readOnly}
+                showCalculateButton
+                resultId="results-foundation-manual"
+              />
+            </div>
+          }
+        />
+
+        {/* Recommended Size read-only card on mobile */}
+        <div
+          className={`bg-white rounded border overflow-hidden ${activeSource === "recommendation"
+            ? "border-blue-500 ring-1 ring-blue-100"
+            : "border-gray-200"
+            }`}
+        >
+          <div className="p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="text-xs font-medium text-gray-800">
+                Recommended Size
+              </h4>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              {[
+                { label: "Width (X)", val: recommendedInputs.foundationWidthX },
+                { label: "Width (Y)", val: recommendedInputs.foundationWidthY },
+                { label: "Depth", val: recommendedInputs.embedmentDepth },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded border border-gray-200 bg-gray-50 px-2.5 py-2"
+                >
+                  <div className="text-[10px] text-gray-500">{item.label}</div>
+                  <div className="font-medium text-gray-700 tabular-nums mt-0.5">
+                    {isFilled(item.val) ? `${item.val} mm` : "-"}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <FoundationSourceCardFooter
+            foundationType={foundationType}
+            resultData={recommendedResult}
+            isCalculated={isRecommendedCalculated}
+            showResults={hasRecommendedResults}
+            readOnly={readOnly}
+            showCalculateButton={false}
+            hasAttemptedCalculation={hasManualResults}
+            emptyMessage="No recommended size available from system."
+            resultId="results-foundation-recommended"
+          />
+        </div>
+
+        {extraContent}
+      </div>
     );
   }
 
@@ -141,223 +383,54 @@ export function SquareCaissonTypeForm({
   };
 
   return (
-    <div className="bg-white rounded border border-gray-200">
-      {/* ================= DIMENSION INPUT ================= */}
-      <div className="p-4 md:p-6 pb-8 overflow-x-auto">
-        <div className="flex justify-center pt-7 xl:pt-8 pb-4 px-[108px] xl:px-0">
-          <div className="flex flex-col items-center gap-7 xl:gap-12 xl:flex-row xl:items-center 2xl:gap-16">
-            {/* ================= TOP VIEW SVG + POSITIONED INPUTS ================= */}
-            <div className="flex justify-center items-center xl:pl-[104px]">
-              <div className="relative w-fit -translate-x-[11.84%] xl:translate-x-0">
-                <img
-                  src="/images/SquareCaisson-TopView (10).svg"
-                  alt="Square Caisson Top View"
-                  className="w-auto h-[230px] xl:h-[250px] 2xl:h-[270px] block select-none"
-                />
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+        {/* Left Card: Manual Input Size (required) */}
+        <SquareCaissonDiagramCard
+          title="Manual Input Size"
+          values={squareCaisson}
+          errors={errors}
+          onChangeField={handleChange}
+          isRec={false}
+          isActive={activeSource === "manual"}
+          isRequired
+          readOnly={readOnly}
+          footer={
+            <FoundationSourceCardFooter
+              foundationType={foundationType}
+              resultData={manualResult}
+              isCalculated={isManualCalculated}
+              showResults={hasManualResults}
+              loading={loading}
+              onCalculate={onCalculate}
+              readOnly={readOnly}
+              showCalculateButton
+              resultId="results-foundation-manual"
+            />
+          }
+        />
 
-                {/* Foundation Width X — centered horizontally on top blue arrow (left 61.9%) */}
-                <div className="absolute -top-6 xl:-top-5 left-[61.9%] -translate-x-1/2 w-[120px] xl:w-[140px] flex flex-col items-center">
-                  <label className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap text-center">
-                    Foundation Width (X){" "}
-                    <span className="text-red-500 ml-1 font-semibold">*</span>
-                  </label>
-                  <div className="relative w-full">
-                    <input
-                      id="foundationWidthX"
-                      type="number"
-                      step="any"
-                      min={0}
-                      disabled={readOnly}
-                      value={squareCaisson.foundationWidthX ?? ""}
-                      onChange={handleChange("foundationWidthX")}
-                      onWheel={(e) => e.target.blur()}
-                      title={errors.foundationWidthX || undefined}
-                      className={`${inputStyle(errors.foundationWidthX, readOnly)} pr-9 w-full`}
-                    />
-                    <FieldErrorHint message={errors.foundationWidthX} />
-                    <span className="absolute right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                      mm
-                    </span>
-                  </div>
-                </div>
-
-                {/* Foundation Width Y — shifted slightly left of blue arrow, label right-aligned to input */}
-                <div className="absolute top-[64.4%] 2xl:top-[64.5%] left-[-2%] -translate-x-1/2 -translate-y-1/2 w-[120px] xl:w-[140px] flex flex-col items-end">
-                  <label className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap text-right">
-                    Foundation Width (Y){" "}
-                    <span className="text-red-500 ml-1 font-semibold">*</span>
-                  </label>
-                  <div className="relative w-full">
-                    <input
-                      id="foundationWidthY"
-                      type="number"
-                      step="any"
-                      min={0}
-                      disabled={readOnly}
-                      value={squareCaisson.foundationWidthY ?? ""}
-                      onChange={handleChange("foundationWidthY")}
-                      onWheel={(e) => e.target.blur()}
-                      title={errors.foundationWidthY || undefined}
-                      className={`${inputStyle(errors.foundationWidthY, readOnly)} pr-9 w-full`}
-                    />
-                    <FieldErrorHint message={errors.foundationWidthY} />
-                    <span className="absolute right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                      mm
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* ================= SIDE VIEW SVG + POSITIONED INPUT ================= */}
-            <div className="flex justify-center items-center xl:pr-[104px]">
-              <div className="relative w-fit translate-x-[11.66%] xl:translate-x-0">
-                <img
-                  src="/images/SquareCaisson-SideView (4).svg"
-                  alt="Square Caisson Side View"
-                  className="w-auto h-[230px] xl:h-[250px] 2xl:h-[270px] block select-none"
-                />
-
-                {/* Embedment Depth — shifted slightly right of blue arrow, label left-aligned to input */}
-                <div className="absolute top-[64%] 2xl:top-[64.1%] left-[102%] -translate-x-1/2 -translate-y-1/2 w-[120px] xl:w-[140px] flex flex-col items-start">
-                  <label className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap text-left">
-                    Embedment Depth{" "}
-                    <span className="text-red-500 ml-1 font-semibold">*</span>
-                  </label>
-                  <div className="relative w-full">
-                    <input
-                      id="embedmentDepth"
-                      type="number"
-                      step="any"
-                      min={0}
-                      disabled={readOnly}
-                      value={squareCaisson.embedmentDepth ?? ""}
-                      onChange={handleChange("embedmentDepth")}
-                      onWheel={(e) => e.target.blur()}
-                      title={errors.embedmentDepth || undefined}
-                      className={`${inputStyle(errors.embedmentDepth, readOnly)} pr-9 w-full`}
-                    />
-                    <FieldErrorHint message={errors.embedmentDepth} />
-                    <span className="absolute right-3 xl:right-4 top-1/2 -translate-y-1/2 text-xs md:text-sm text-gray-500 pointer-events-none">
-                      mm
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ================= SOIL PARAMETERS ================= */}
-      <div className="border-t mx-4 md:mx-6 border-gray-200 pt-5 pb-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 max-w-4xl">
-          {/* N Value */}
-          <div className="relative">
-            <label
-              htmlFor="nValue"
-              className="block text-xs md:text-sm text-gray-700 mb-1.5"
-            >
-              N Value <span className="text-red-500 ml-0.5 font-semibold">*</span>
-            </label>
-            <div className="relative">
-              <input
-                id="nValue"
-                type="number"
-                step="any"
-                min={0}
-                disabled={readOnly}
-                value={squareCaisson.nValue ?? ""}
-                onChange={handleChange("nValue")}
-                onWheel={(e) => e.target.blur()}
-                title={errors.nValue || undefined}
-                className={`${inputStyle(errors.nValue, readOnly)} w-full`}
-              />
-              <FieldErrorHint message={errors.nValue} />
-            </div>
-          </div>
-
-          {/* γ */}
-          <div className="relative">
-            <label
-              htmlFor="yValue"
-              className="block text-xs md:text-sm text-gray-700 mb-1.5"
-            >
-              γ <span className="text-red-500 ml-0.5 font-semibold">*</span>
-            </label>
-            <div className="relative">
-              <input
-                id="yValue"
-                type="number"
-                step="any"
-                min={0}
-                disabled={readOnly}
-                value={squareCaisson.yValue ?? ""}
-                onChange={handleChange("yValue")}
-                onWheel={(e) => e.target.blur()}
-                title={errors.yValue || undefined}
-                className={`${inputStyle(errors.yValue, readOnly)} w-full !pr-12 sm:!pr-14`}
-              />
-              <FieldErrorHint message={errors.yValue} />
-              <span className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 pointer-events-none">
-                kN/m<sup>3</sup>
-              </span>
-            </div>
-          </div>
-
-          {/* γc */}
-          <div className="relative">
-            <label
-              htmlFor="ycValue"
-              className="block text-xs md:text-sm text-gray-700 mb-1.5"
-            >
-              γc <span className="text-red-500 ml-0.5 font-semibold">*</span>
-            </label>
-            <div className="relative">
-              <input
-                id="ycValue"
-                type="number"
-                step="any"
-                min={0}
-                disabled={readOnly}
-                value={squareCaisson.ycValue ?? ""}
-                onChange={handleChange("ycValue")}
-                onWheel={(e) => e.target.blur()}
-                title={errors.ycValue || undefined}
-                className={`${inputStyle(errors.ycValue, readOnly)} w-full !pr-12 sm:!pr-14`}
-              />
-              <FieldErrorHint message={errors.ycValue} />
-              <span className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 pointer-events-none">
-                kN/m<sup>3</sup>
-              </span>
-            </div>
-          </div>
-
-          {/* α */}
-          <div className="relative">
-            <label
-              htmlFor="alphaValue"
-              className="block text-xs md:text-sm text-gray-700 mb-1.5"
-            >
-              α <span className="text-red-500 ml-0.5 font-semibold">*</span>
-            </label>
-            <div className="relative">
-              <input
-                id="alphaValue"
-                type="number"
-                step="any"
-                min={0}
-                disabled={readOnly}
-                value={squareCaisson.alphaValue ?? ""}
-                onChange={handleChange("alphaValue")}
-                onWheel={(e) => e.target.blur()}
-                title={errors.alphaValue || undefined}
-                className={`${inputStyle(errors.alphaValue, readOnly)} w-full`}
-              />
-              <FieldErrorHint message={errors.alphaValue} />
-            </div>
-          </div>
-        </div>
+        {/* Right Card: Recommended Size (read-only, populated from API response) */}
+        <SquareCaissonDiagramCard
+          title="Recommended Size"
+          values={recommendedInputs}
+          isRec
+          isActive={activeSource === "recommendation"}
+          readOnly={readOnly}
+          footer={
+            <FoundationSourceCardFooter
+              foundationType={foundationType}
+              resultData={recommendedResult}
+              isCalculated={isRecommendedCalculated}
+              showResults={hasRecommendedResults}
+              readOnly={readOnly}
+              showCalculateButton={false}
+              hasAttemptedCalculation={hasManualResults}
+              emptyMessage="No recommended size available from system."
+              resultId="results-foundation-recommended"
+            />
+          }
+        />
       </div>
 
       {extraContent}

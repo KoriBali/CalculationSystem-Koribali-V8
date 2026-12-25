@@ -1,6 +1,6 @@
 import * as yup from "yup";
 
-const numberField = (label) =>
+const requiredNumberField = (label) =>
   yup
     .number()
     .transform((_, val) => (val === "" ? undefined : Number(val)))
@@ -8,12 +8,22 @@ const numberField = (label) =>
     .required(`${label} is required`)
     .min(0, `${label} must be positive`);
 
+const optionalNumberField = (label) =>
+  yup
+    .number()
+    .transform((_, val) =>
+      val === "" || val === null || val === undefined ? undefined : Number(val),
+    )
+    .typeError(`${label} must be a number`)
+    .min(0, `${label} must be positive`)
+    .optional();
+
 export const SquareCaissonTypeSchema = yup.object({
-  foundationWidthX: numberField("Foundation Width (X)"),
-  foundationWidthY: numberField("Foundation Width (Y)"),
-  embedmentDepth: numberField("Embedment Depth"),
-  nValue: numberField("N Value"),
-  yValue: numberField("γ Value"),
-  ycValue: numberField("γc Value"),
-  alphaValue: numberField("α Value"),
+  foundationWidthX: optionalNumberField("Foundation Width (X)"),
+  foundationWidthY: optionalNumberField("Foundation Width (Y)"),
+  embedmentDepth: optionalNumberField("Embedment Depth"),
+  nValue: requiredNumberField("N Value"),
+  yValue: requiredNumberField("γ Value"),
+  ycValue: requiredNumberField("γc Value"),
+  alphaValue: requiredNumberField("α Value"),
 });

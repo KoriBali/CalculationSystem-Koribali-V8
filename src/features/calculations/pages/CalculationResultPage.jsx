@@ -54,7 +54,7 @@ import { mapInputToSchematicParameters } from "../utils/standardPoleSchematicMap
 import { getCalculationProgress } from "../utils/calculationFingerprint";
 
 // DEV TOGGLE: Ubah ke `false` untuk menyembunyikan tombol preview Report New JIL sebelum share/demo
-const SHOW_NEW_JIL_REPORT_DEV_BUTTON = true;
+const SHOW_NEW_JIL_REPORT_DEV_BUTTON = false;
 
 const readSessionJson = (key, fallback = null) => {
   try {
@@ -202,7 +202,29 @@ export default function CalculationResultPage() {
               sessionSnapshot.calculatedBaseplate.governing.utilizationRatio,
             ) >= 1)),
     );
-    return isStructuralNG || isOpeningNG || isBaseplateNG;
+    const isFoundationNG = Boolean(
+      isStandardMode &&
+        sessionSnapshot.calculatedFoundation &&
+        (String(
+          sessionSnapshot.calculatedFoundation.status || "",
+        ).toUpperCase() === "NG" ||
+          (Array.isArray(sessionSnapshot.calculatedFoundation.items) &&
+            sessionSnapshot.calculatedFoundation.items.some(
+              (item) =>
+                String(item?.status || "").toUpperCase() === "NG" ||
+                (item?.utilizationRatio != null &&
+                  Number(item.utilizationRatio) >= (item?.limit ?? 1)),
+            )) ||
+          (sessionSnapshot.calculatedFoundation.governing?.utilizationRatio !=
+            null &&
+            Number(
+              sessionSnapshot.calculatedFoundation.governing.utilizationRatio,
+            ) >= 1) ||
+          (sessionSnapshot.calculatedFoundation.utilizationRatio != null &&
+            Number(sessionSnapshot.calculatedFoundation.utilizationRatio) >=
+              1)),
+    );
+    return isStructuralNG || isOpeningNG || isBaseplateNG || isFoundationNG;
   }, [
     effectiveStructuralResults,
     effectiveStructuralDisplay,
@@ -210,6 +232,7 @@ export default function CalculationResultPage() {
     hasBaseplate,
     sessionSnapshot.calculatedOp,
     sessionSnapshot.calculatedBaseplate,
+    sessionSnapshot.calculatedFoundation,
   ]);
 
   // ─── 2. SALESFORCE PROJECT INFORMATION & REPORT COVER STATE ─────────────────

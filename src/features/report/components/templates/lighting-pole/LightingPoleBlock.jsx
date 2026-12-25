@@ -47,6 +47,31 @@ const toFixed3 = (val, fallback = "") => {
   return formatLeadingMinus(Number.isNaN(n) ? String(val) : n.toFixed(3));
 };
 
+const toFixedN = (val, decimals, fallback = "") => {
+  if (val === undefined || val === null || val === "") return fallback;
+  const n = Number(val);
+  return formatLeadingMinus(
+    Number.isNaN(n) ? String(val) : n.toFixed(decimals),
+  );
+};
+
+const toRoundedInt = (val, fallback = "") => {
+  if (val === undefined || val === null || val === "") return fallback;
+  const n = Number(val);
+  return formatLeadingMinus(
+    Number.isNaN(n) ? String(val) : String(Math.round(n)),
+  );
+};
+
+const formatCompactNum = (val, fallback = "") => {
+  if (val === undefined || val === null || val === "") return fallback;
+  const n = Number(val);
+  if (Number.isNaN(n)) return formatLeadingMinus(String(val));
+  return formatLeadingMinus(
+    Number.isInteger(n) ? String(Math.trunc(n)) : String(n),
+  );
+};
+
 /**
  * Format koefisien bentuk angin (C): jika integer tampil 1 desimal (1 -> "1.0"),
  * selain itu pertahankan presisi asli (0.7 -> "0.7", 1.2 -> "1.2", 0.75 -> "0.75").
@@ -2759,46 +2784,62 @@ const createBaseplateDedicatedBlocks = (officialReport = null) => {
     .filter(Boolean);
 };
 
+const extractFoundationSoilValues = (caisson = null) => {
+  const sc = caisson?.soilCoefficients || {};
+  return {
+    kh: toFixed1(sc.horizontalGroundReactionCoefficientNCm3),
+    kho: toFixed1(sc.horizontalBaseCoefficientNCm3),
+    eo: toFixed1(sc.deformationModulusNCm2),
+    bh: toFixed1(sc.horizontalReferenceWidthCm),
+    kv: toFixed1(sc.verticalGroundReactionCoefficientNCm3),
+    kvo: toFixed1(sc.verticalBaseCoefficientNCm3),
+    bv: toFixed1(sc.verticalReferenceWidthCm),
+  };
+};
+
+const resolveFoundationStabilityStatus = (caisson = null) => {
+  if (!caisson) return null;
+  if (caisson.status != null && caisson.status !== "") {
+    return String(caisson.status).trim().toLowerCase() === "ok";
+  }
+  if (caisson.stabilityDemand != null && caisson.stabilityCapacity != null) {
+    const d = Number(caisson.stabilityDemand);
+    const c = Number(caisson.stabilityCapacity);
+    if (!Number.isNaN(d) && !Number.isNaN(c)) {
+      return d <= c;
+    }
+  }
+  return null;
+};
+
 /**
  * Dedicated standalone A4 page 1: Caisson Foundation Spec & Conditions (■ケーソン基礎の検討)
- * Mendukung tipe `round` (Round Caisson) dan `square` (Square Caisson).
- * Sementara menggunakan data dummy referensi sampai endpoint calculation & report BE ready.
+ * Mendukung tipe `round` (Round Caisson) dan `square` (Square Caisson) dari `officialReport.foundationCaissons`.
  */
-const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
+const createFoundationCaissonSpecDedicatedBlock = (
+  variant = "round",
+  caisson = null,
+  index = 0,
+) => {
   const isSquare = variant === "square";
-  const dummy = isSquare
-    ? {
-        dim2a: "500",
-        dim2b: "500",
-        horizontalLoadP: "2187.8",
-        bendingMomentM: "6503.2",
-        embedmentL: "1500",
-        nValue: "10",
-        soilUnitWeight: "17",
-        kp: "3.53",
-        phiDeg: "27.2",
-        phiRad: "0.476",
-        deltaRad: "\u22120.159",
-        alphaSlope: "0",
-        concreteUnitWeight: "23",
-        subgradeAlpha: "2",
-      }
-    : {
-        dim2a: "500",
-        dim2b: "500",
-        horizontalLoadP: "1883.6",
-        bendingMomentM: "7273.4",
-        embedmentL: "1600",
-        nValue: "10",
-        soilUnitWeight: "17",
-        kp: "3.53",
-        phiDeg: "27.2",
-        phiRad: "0.476",
-        deltaRad: "\u22120.159",
-        alphaSlope: "0",
-        concreteUnitWeight: "23",
-        subgradeAlpha: "1",
-      };
+  const sc = caisson?.soilCoefficients || {};
+
+  const values = {
+    dim2a: toRoundedInt(caisson?.widthAMm),
+    dim2b: toRoundedInt(caisson?.widthBMm),
+    horizontalLoadP: toFixed1(caisson?.horizontalLoadN),
+    bendingMomentM: toFixed1(caisson?.combinedMomentNm),
+    embedmentL: toRoundedInt(caisson?.depthMm),
+    nValue: formatCompactNum(caisson?.soilNValue),
+    soilUnitWeight: formatCompactNum(caisson?.soilUnitWeightKnM3),
+    kp: toFixed2(sc.passiveEarthPressureCoefficient),
+    phiDeg: toFixed1(sc.internalFrictionAngleDeg),
+    phiRad: toFixed3(sc.internalFrictionAngleRad),
+    deltaRad: toFixed3(sc.wallFrictionAngleRad),
+    alphaSlope: formatCompactNum(sc.passivePressureAngleRad),
+    concreteUnitWeight: formatCompactNum(caisson?.foundationUnitWeightKnM3),
+    subgradeAlpha: formatCompactNum(caisson?.groundReactionCoefficientFactor),
+  };
 
   const diagram = isSquare
     ? {
@@ -2823,7 +2864,7 @@ const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
       };
 
   return {
-    id: `foundation-${variant}-caisson-page-0`,
+    id: `foundation-${variant}-caisson-${index}-page-0`,
     dedicatedPage: true,
     renderPage: ({ pageNumber, cover }) => (
       <div className="page-preview">
@@ -2879,17 +2920,17 @@ const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
                       fontSize="19.84"
                       fontFamily='"ReportTimesNumbers", "IPAex Mincho", serif'
                     >
-                      {/* Top horizontal dimension: 2a = 500 */}
+                      {/* Top horizontal dimension: 2a */}
                       <text
                         x="227"
                         y="-12"
                         textAnchor="middle"
                         dominantBaseline="central"
                       >
-                        2a = {dummy.dim2a}
+                        {values.dim2a ? `2a = ${values.dim2a}` : "2a ="}
                       </text>
 
-                      {/* Right vertical top-view dimension: 2b = 500 */}
+                      {/* Right vertical top-view dimension: 2b */}
                       <text
                         x="472"
                         y={diagram.y2b}
@@ -2897,7 +2938,7 @@ const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
                         dominantBaseline="central"
                         transform={`rotate(-90 472 ${diagram.y2b})`}
                       >
-                        2b = {dummy.dim2b}
+                        {values.dim2b ? `2b = ${values.dim2b}` : "2b ="}
                       </text>
 
                       {/* Side view horizontal load: P */}
@@ -2907,7 +2948,9 @@ const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
                         textAnchor="middle"
                         dominantBaseline="central"
                       >
-                        P = {dummy.horizontalLoadP} N
+                        {values.horizontalLoadP
+                          ? `P = ${values.horizontalLoadP} N`
+                          : "P = N"}
                       </text>
 
                       {/* Side view bending moment: M */}
@@ -2917,7 +2960,9 @@ const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
                         textAnchor="start"
                         dominantBaseline="central"
                       >
-                        M = {dummy.bendingMomentM} N・m
+                        {values.bendingMomentM
+                          ? `M = ${values.bendingMomentM} N・m`
+                          : "M = N・m"}
                       </text>
 
                       {/* Bottom right vertical embedment dimension: L */}
@@ -2928,7 +2973,7 @@ const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
                         dominantBaseline="central"
                         transform={`rotate(-90 472 ${diagram.yL})`}
                       >
-                        L = {dummy.embedmentL}
+                        {values.embedmentL ? `L = ${values.embedmentL}` : "L ="}
                       </text>
                     </g>
                   </svg>
@@ -2967,7 +3012,7 @@ const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
                   <div className="flex items-start">
                     <span className="w-[26px] shrink-0">3).</span>
                     <span className="jp tracking-[0.04em]">
-                      基礎周辺の地盤は、N値 {dummy.nValue}{" "}
+                      基礎周辺の地盤は、N値 {values.nValue}{" "}
                       程度の砂質地盤とする。
                     </span>
                   </div>
@@ -2977,8 +3022,8 @@ const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
                     <div className="flex items-start">
                       <span className="w-[26px] shrink-0">4).</span>
                       <span className="jp tracking-[0.04em]">
-                        土の単位体積重量は、γ = {dummy.soilUnitWeight} KN/m
-                        <sup>3</sup> とし、受働土圧係数は、Kp = {dummy.kp}{" "}
+                        土の単位体積重量は、γ = {values.soilUnitWeight} KN/m
+                        <sup>3</sup> とし、受働土圧係数は、Kp = {values.kp}{" "}
                         とする。
                       </span>
                     </div>
@@ -2993,20 +3038,22 @@ const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
                           <span>
                             φ = 15 + (15
                             <ReportTimesSign className="mx-[2px]" />
-                            N)<sup>0.5</sup> = {dummy.phiDeg}° = {dummy.phiRad}{" "}
-                            rad
+                            N)<sup>0.5</sup> ={" "}
+                            {values.phiDeg ? `${values.phiDeg}°` : ""} ={" "}
+                            {values.phiRad} rad
                           </span>
                         </div>
                         <div>
                           Kp = (cos φ)<sup>2</sup> / (cos δ・[1 {"\u2212"} {"{"}
                           sin(φ {"\u2212"} δ)・sin(φ + α) / (cos δ・cos α){"}"}
-                          <sup>0.5</sup>]<sup>2</sup>) = {dummy.kp}
+                          <sup>0.5</sup>]<sup>2</sup>) = {values.kp}
                         </div>
                         <div className="ml-[36px]">
                           <span className="jp mr-[6px]">ここで</span>
                           <span>
-                            δ = {"\u2212"}φ/3 = {dummy.deltaRad} rad , α ={" "}
-                            {dummy.alphaSlope}
+                            δ = {"\u2212"}φ/3 ={" "}
+                            {values.deltaRad ? `${values.deltaRad} rad` : "rad"}{" "}
+                            , α = {values.alphaSlope}
                           </span>
                         </div>
                       </div>
@@ -3018,7 +3065,7 @@ const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
                     <span className="w-[26px] shrink-0">5).</span>
                     <span className="jp tracking-[0.04em]">
                       基礎本体(コンクリート)の単位体積重量は、γc ={" "}
-                      {dummy.concreteUnitWeight} KN/m<sup>3</sup> とする。
+                      {values.concreteUnitWeight} KN/m<sup>3</sup> とする。
                     </span>
                   </div>
 
@@ -3026,7 +3073,7 @@ const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
                   <div className="flex items-start">
                     <span className="w-[26px] shrink-0">6).</span>
                     <span className="jp tracking-[0.04em]">
-                      地盤反力係数の推定に用いる係数 α = {dummy.subgradeAlpha}
+                      地盤反力係数の推定に用いる係数 α = {values.subgradeAlpha}
                     </span>
                   </div>
                 </div>
@@ -3040,63 +3087,44 @@ const createFoundationCaissonSpecDedicatedBlock = (variant = "round") => {
 };
 
 /**
- * Dedicated standalone A4 page 2 (variant 1): Caisson Foundation Examination — βの算定 (4. 基礎の検討)
- * Mendukung tipe `round` (Round Caisson) dan `square` (Square Caisson).
+ * Dedicated standalone A4 page 2 (variant: triangular): Caisson Foundation Examination — βの算定 (4. 基礎の検討)
  */
-const createFoundationCaissonBetaCheckDedicatedBlock = (variant = "round") => {
+const createFoundationCaissonBetaCheckDedicatedBlock = (
+  variant = "round",
+  caisson = null,
+  index = 0,
+) => {
   const isSquare = variant === "square";
-  const dummy = isSquare
-    ? {
-        kh: "101.1",
-        kho: "224.0",
-        eo: "2800.0",
-        bh: "86.6",
-        kv: "127.3",
-        kvo: "186.7",
-        bv: "50.0",
-        lhsWeight: "8.625",
-        betaDeg: "57.7",
-        betaRad: "1.00664",
-        ratioN: "1",
-        nu1: "2.6659",
-        nu2: "1.2150",
-        k1: "379125",
-        k2: "37912500",
-        k3: "4325572561",
-        theta: "0.001627",
-        rhsCheck: "8.6249",
-        betaAccuracyPct: "0.00",
-        betaStatus: "O.K!",
-        hTheta: "0.00168",
-        allowLimit: "0.00214",
-      }
-    : {
-        kh: "49.4",
-        kho: "112.0",
-        eo: "2800.0",
-        bh: "89.4",
-        kv: "63.6",
-        kvo: "93.3",
-        bv: "50.0",
-        lhsWeight: "7.2257",
-        betaDeg: "42.3",
-        betaRad: "0.73784",
-        ratioN: "1",
-        nu1: "2.3498",
-        nu2: "0.7629",
-        k1: "197600",
-        k2: "21077333",
-        k3: "2548233604",
-        theta: "0.003094",
-        rhsCheck: "7.2257",
-        betaAccuracyPct: "0.00",
-        betaStatus: "O.K!",
-        hTheta: "0.00340",
-        allowLimit: "0.00467",
-      };
+  const bs = caisson?.betaSolver || null;
+  const cv = caisson?.calculationValues || {};
+  const soil = extractFoundationSoilValues(caisson);
+  const isOk = resolveFoundationStabilityStatus(caisson);
+
+  const values = {
+    ...soil,
+    lhsWeight: toFixedN(cv.foundationWeightLeftValueKn, 4),
+    betaDeg: toFixed1(bs?.betaDeg),
+    betaRad: toFixedN(bs?.betaRad, 5),
+    ratioN: formatCompactNum(cv.halfWidthRatioN),
+    nu1: toFixedN(cv.betaV1, 4),
+    nu2: toFixedN(cv.betaV2, 4),
+    k1: toRoundedInt(cv.k1),
+    k2: toRoundedInt(cv.k2),
+    k3: toRoundedInt(cv.k3),
+    theta: toFixedN(cv.rotationAngleRad, 6),
+    rhsCheck: toFixedN(cv.betaEquationRightValueKn, 4),
+    betaAccuracyPct:
+      bs?.relativeError != null && bs.relativeError !== ""
+        ? toFixed2(Math.abs(Number(bs.relativeError) * 100))
+        : "",
+    betaStatus:
+      bs?.converged === true ? "O.K!" : bs?.converged === false ? "N.G!" : "",
+    hTheta: toFixedN(caisson?.stabilityDemand, 5),
+    allowLimit: toFixedN(caisson?.stabilityCapacity, 5),
+  };
 
   return {
-    id: `foundation-${variant}-caisson-page-1`,
+    id: `foundation-${variant}-caisson-${index}-page-1`,
     dedicatedPage: true,
     renderPage: ({ pageNumber, cover }) => (
       <div className="page-preview">
@@ -3130,7 +3158,7 @@ const createFoundationCaissonBetaCheckDedicatedBlock = (variant = "round") => {
 
                   <div className="ml-[26px] mt-[2px]">
                     <div>
-                      KH = KHo・(BH/30)<sup>{"\u2212"}3/4</sup> = {dummy.kh}{" "}
+                      KH = KHo・(BH/30)<sup>{"\u2212"}3/4</sup> = {values.kh}{" "}
                       N/cm<sup>3</sup>
                     </div>
 
@@ -3139,17 +3167,17 @@ const createFoundationCaissonBetaCheckDedicatedBlock = (variant = "round") => {
                       <div className="ml-[28px] grid grid-cols-[auto_auto] gap-x-[5px] w-fit">
                         <span className="text-right">KHo = α・Eo・1.2/30</span>
                         <span>
-                          = {dummy.kho} N/cm<sup>3</sup>
+                          = {values.kho} N/cm<sup>3</sup>
                         </span>
                         <span className="text-right">Eo = 280・N</span>
                         <span>
-                          = {dummy.eo} N/cm<sup>2</sup>
+                          = {values.eo} N/cm<sup>2</sup>
                         </span>
                       </div>
                     </div>
 
                     <div className="ml-[56px] mt-[2px]">
-                      BH = (2b・L)<sup>0.5</sup> = {dummy.bh} cm
+                      BH = (2b・L)<sup>0.5</sup> = {values.bh} cm
                     </div>
                   </div>
                 </div>
@@ -3165,7 +3193,7 @@ const createFoundationCaissonBetaCheckDedicatedBlock = (variant = "round") => {
 
                   <div className="ml-[26px] mt-[2px]">
                     <div>
-                      KV = KVo・(BV/30)<sup>{"\u2212"}3/4</sup> = {dummy.kv}{" "}
+                      KV = KVo・(BV/30)<sup>{"\u2212"}3/4</sup> = {values.kv}{" "}
                       N/cm<sup>3</sup>
                     </div>
 
@@ -3174,17 +3202,17 @@ const createFoundationCaissonBetaCheckDedicatedBlock = (variant = "round") => {
                       <div className="ml-[28px] grid grid-cols-[auto_auto] gap-x-[5px] w-fit">
                         <span className="text-right">KVo = α・Eo・1.0/30</span>
                         <span>
-                          = {dummy.kvo} N/cm<sup>3</sup>
+                          = {values.kvo} N/cm<sup>3</sup>
                         </span>
                         <span className="text-right">Eo = 280・N</span>
                         <span>
-                          = {dummy.eo} N/cm<sup>2</sup>
+                          = {values.eo} N/cm<sup>2</sup>
                         </span>
                       </div>
                     </div>
 
                     <div className="ml-[56px] mt-[2px]">
-                      BV = (2a・2b)<sup>0.5</sup> = {dummy.bv} cm
+                      BV = (2a・2b)<sup>0.5</sup> = {values.bv} cm
                     </div>
                   </div>
                 </div>
@@ -3203,7 +3231,7 @@ const createFoundationCaissonBetaCheckDedicatedBlock = (variant = "round") => {
                           2a・2b・L・γc = KV・a<sup>3</sup>・θ・ν1
                           <span className="jp">となるためのβを定める。</span>
                         </div>
-                        <div>2a・2b・L・γc = {dummy.lhsWeight}</div>
+                        <div>2a・2b・L・γc = {values.lhsWeight}</div>
                       </>
                     ) : (
                       <>
@@ -3212,30 +3240,32 @@ const createFoundationCaissonBetaCheckDedicatedBlock = (variant = "round") => {
                           <span className="jp">となるためのβを定める。</span>
                         </div>
                         <div>
-                          a<sup>2</sup>・π・L・γc = {dummy.lhsWeight}
+                          a<sup>2</sup>・π・L・γc = {values.lhsWeight}
                         </div>
                       </>
                     )}
                     <div className="ml-[28px]">
                       <span>
-                        β = {dummy.betaDeg}°{" "}
+                        β = {values.betaDeg ? `${values.betaDeg}°` : ""}{" "}
                         <span className="jp">と仮定する。</span>
                       </span>
                       <span className="ml-[28px]">
-                        ( β = {dummy.betaRad} rad )
+                        ( β = {values.betaRad} rad )
                       </span>
                     </div>
-                    <div className="ml-[28px]">n = 2b/2a = {dummy.ratioN}</div>
+                    <div className="ml-[28px]">
+                      n = 2b/2a = {values.ratioN}
+                    </div>
 
                     <div className="mt-[14px]">
                       {isSquare ? (
                         <>
                           <div>
-                            ν1 = n・(1 + n・cot β)<sup>2</sup> = {dummy.nu1}
+                            ν1 = n・(1 + n・cot β)<sup>2</sup> = {values.nu1}
                           </div>
                           <div>
                             ν2 = n/3・(2 {"\u2212"} n・cot β)(1 + n・cot β)
-                            <sup>2</sup> = {dummy.nu2}
+                            <sup>2</sup> = {values.nu2}
                           </div>
                         </>
                       ) : (
@@ -3243,38 +3273,38 @@ const createFoundationCaissonBetaCheckDedicatedBlock = (variant = "round") => {
                           <div>
                             ν1 = 2/3・(sin β)<sup>3</sup> + sin β・(cos β)
                             <sup>2</sup> + (π {"\u2212"} β)・cos β ={" "}
-                            {dummy.nu1}
+                            {values.nu1}
                           </div>
                           <div>
                             ν2 = 2/3・(sin β)<sup>3</sup>・cos β + 1/4・(π{" "}
-                            {"\u2212"} β) + 1/16・sin(4・β) = {dummy.nu2}
+                            {"\u2212"} β) + 1/16・sin(4・β) = {values.nu2}
                           </div>
                         </>
                       )}
-                      <div>K1 = b・KH・L = {dummy.k1}</div>
+                      <div>K1 = b・KH・L = {values.k1}</div>
                       <div>
-                        K2 = 2/3・b・KH・L<sup>2</sup> = {dummy.k2}
+                        K2 = 2/3・b・KH・L<sup>2</sup> = {values.k2}
                       </div>
                       <div>
                         K3 = 1/2・b・KH・L<sup>3</sup> + KV・a<sup>4</sup>・ν2 ={" "}
-                        {dummy.k3}
+                        {values.k3}
                       </div>
                     </div>
 
                     <div className="mt-[14px]">
                       <div>
                         θ = (M・K1 + P・K2) / (K1・K3 {"\u2212"} K2<sup>2</sup>)
-                        = {dummy.theta}
+                        = {values.theta}
                       </div>
                       <div className="flex items-baseline flex-wrap gap-x-[24px]">
                         <span>
-                          KV・a<sup>3</sup>・θ・ν1 = {dummy.rhsCheck}
+                          KV・a<sup>3</sup>・θ・ν1 = {values.rhsCheck}
                         </span>
                         <span>
                           <span className="jp">β値精度(仮定値の確認)</span> ={" "}
-                          {dummy.betaAccuracyPct} %
+                          {values.betaAccuracyPct ? `${values.betaAccuracyPct} %` : "%"}
                         </span>
-                        <span>{dummy.betaStatus}</span>
+                        <span>{values.betaStatus}</span>
                       </div>
                     </div>
                   </div>
@@ -3301,20 +3331,26 @@ const createFoundationCaissonBetaCheckDedicatedBlock = (variant = "round") => {
                       <span className="w-[42px] shrink-0 jp">故に</span>
                       <div className="grid grid-cols-[auto_auto] gap-x-[5px] w-fit">
                         <span>h・θ = (M・K2 + P・K3) / (M・K1 + P・K2)・θ</span>
-                        <span>= {dummy.hTheta}</span>
+                        <span>= {values.hTheta}</span>
                         <span className="text-right">2.4・L・γ・(Kp/KH)</span>
-                        <span>= {dummy.allowLimit}</span>
+                        <span>= {values.allowLimit}</span>
                       </div>
                     </div>
 
-                    <div className="ml-[42px] mt-[14px]">
-                      <span>h・θ</span>
-                      <span className="mx-[8px]">≦</span>
-                      <span>2.4・L・γ・(Kp/KH)</span>
-                      <span className="jp ml-[4px]">
-                        が成立しこの基礎で安全である。
-                      </span>
-                    </div>
+                    {isOk !== null && (
+                      <div className="ml-[42px] mt-[14px]">
+                        <span>h・θ</span>
+                        <span className="mx-[8px]">
+                          {isOk ? "≦" : ">"}
+                        </span>
+                        <span>2.4・L・γ・(Kp/KH)</span>
+                        <span className="jp ml-[4px]">
+                          {isOk
+                            ? "が成立しこの基礎で安全である。"
+                            : "となりこの基礎では安全でない。"}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -3327,48 +3363,38 @@ const createFoundationCaissonBetaCheckDedicatedBlock = (variant = "round") => {
 };
 
 /**
- * Dedicated standalone A4 page 3 (variant 2): Caisson Foundation Examination — θの算定 (4. 基礎の検討)
- * Mendukung tipe `round` (Round Caisson) dan `square` (Square Caisson).
- * Sementara ditampilkan bersamaan setelah variant βの算定 sampai BE menentukan variant aktif.
+ * Dedicated standalone A4 page 2 (variant: trapezoidal): Caisson Foundation Examination — θの算定 (4. 基礎の検討)
  */
-const createFoundationCaissonThetaCheckDedicatedBlock = (variant = "round") => {
-  const isSquare = variant === "square";
-  const dummy = isSquare
-    ? {
-        kh: "101.1",
-        kho: "224.0",
-        eo: "2800.0",
-        bh: "86.6",
-        kv: "127.3",
-        kvo: "186.7",
-        bv: "50.0",
-        k1: "379125",
-        k2: "37912500",
-        k3: "4331458333",
-        shapeAlpha: "1",
-        theta: "0.0016088",
-        hTheta: "0.00167",
-        allowLimit: "0.00214",
-      }
-    : {
-        kh: "78.0",
-        kho: "224.0",
-        eo: "2800.0",
-        bh: "122.5",
-        kv: "75.7",
-        kvo: "186.7",
-        bv: "100.0",
-        k1: "585000",
-        k2: "58500000",
-        k3: "6952810833",
-        shapeAlpha: "0.589",
-        theta: "0.0026039",
-        hTheta: "0.00269",
-        allowLimit: "0.00277",
-      };
+const createFoundationCaissonThetaCheckDedicatedBlock = (
+  variant = "round",
+  caisson = null,
+  index = 0,
+) => {
+  const cv = caisson?.calculationValues || {};
+  const soil = extractFoundationSoilValues(caisson);
+  const isOk = resolveFoundationStabilityStatus(caisson);
+
+  const rawShapeAlpha = cv.trapezoidalShapeFactor;
+  const shapeAlpha =
+    rawShapeAlpha != null && rawShapeAlpha !== ""
+      ? Number.isInteger(Number(rawShapeAlpha))
+        ? String(Math.trunc(Number(rawShapeAlpha)))
+        : toFixed3(rawShapeAlpha)
+      : "";
+
+  const values = {
+    ...soil,
+    k1: toRoundedInt(cv.k1),
+    k2: toRoundedInt(cv.k2),
+    k3: toRoundedInt(cv.k3),
+    shapeAlpha,
+    theta: toFixedN(cv.rotationAngleRad, 7),
+    hTheta: toFixedN(caisson?.stabilityDemand, 5),
+    allowLimit: toFixedN(caisson?.stabilityCapacity, 5),
+  };
 
   return {
-    id: `foundation-${variant}-caisson-page-2`,
+    id: `foundation-${variant}-caisson-${index}-page-1`,
     dedicatedPage: true,
     renderPage: ({ pageNumber, cover }) => (
       <div className="page-preview">
@@ -3402,7 +3428,7 @@ const createFoundationCaissonThetaCheckDedicatedBlock = (variant = "round") => {
 
                   <div className="ml-[26px] mt-[2px]">
                     <div>
-                      KH = KHo・(BH/30)<sup>{"\u2212"}3/4</sup> = {dummy.kh}{" "}
+                      KH = KHo・(BH/30)<sup>{"\u2212"}3/4</sup> = {values.kh}{" "}
                       N/cm<sup>3</sup>
                     </div>
 
@@ -3411,17 +3437,17 @@ const createFoundationCaissonThetaCheckDedicatedBlock = (variant = "round") => {
                       <div className="ml-[28px] grid grid-cols-[auto_auto] gap-x-[5px] w-fit">
                         <span className="text-right">KHo = α・Eo・1.2/30</span>
                         <span>
-                          = {dummy.kho} N/cm<sup>3</sup>
+                          = {values.kho} N/cm<sup>3</sup>
                         </span>
                         <span className="text-right">Eo = 280・N</span>
                         <span>
-                          = {dummy.eo} N/cm<sup>2</sup>
+                          = {values.eo} N/cm<sup>2</sup>
                         </span>
                       </div>
                     </div>
 
                     <div className="ml-[56px] mt-[2px]">
-                      BH = (2b・L)<sup>0.5</sup> = {dummy.bh} cm
+                      BH = (2b・L)<sup>0.5</sup> = {values.bh} cm
                     </div>
                   </div>
                 </div>
@@ -3437,7 +3463,7 @@ const createFoundationCaissonThetaCheckDedicatedBlock = (variant = "round") => {
 
                   <div className="ml-[26px] mt-[2px]">
                     <div>
-                      KV = KVo・(BV/30)<sup>{"\u2212"}3/4</sup> = {dummy.kv}{" "}
+                      KV = KVo・(BV/30)<sup>{"\u2212"}3/4</sup> = {values.kv}{" "}
                       N/cm<sup>3</sup>
                     </div>
 
@@ -3446,17 +3472,17 @@ const createFoundationCaissonThetaCheckDedicatedBlock = (variant = "round") => {
                       <div className="ml-[28px] grid grid-cols-[auto_auto] gap-x-[5px] w-fit">
                         <span className="text-right">KVo = α・Eo・1.0/30</span>
                         <span>
-                          = {dummy.kvo} N/cm<sup>3</sup>
+                          = {values.kvo} N/cm<sup>3</sup>
                         </span>
                         <span className="text-right">Eo = 280・N</span>
                         <span>
-                          = {dummy.eo} N/cm<sup>2</sup>
+                          = {values.eo} N/cm<sup>2</sup>
                         </span>
                       </div>
                     </div>
 
                     <div className="ml-[56px] mt-[2px]">
-                      BV = (2a・2b)<sup>0.5</sup> = {dummy.bv} cm
+                      BV = (2a・2b)<sup>0.5</sup> = {values.bv} cm
                     </div>
                   </div>
                 </div>
@@ -3469,24 +3495,24 @@ const createFoundationCaissonThetaCheckDedicatedBlock = (variant = "round") => {
                   </div>
 
                   <div className="ml-[26px] mt-[2px]">
-                    <div>K1 = b・KH・L = {dummy.k1}</div>
+                    <div>K1 = b・KH・L = {values.k1}</div>
                     <div>
-                      K2 = 2/3・b・KH・L<sup>2</sup> = {dummy.k2}
+                      K2 = 2/3・b・KH・L<sup>2</sup> = {values.k2}
                     </div>
                     <div className="flex items-baseline flex-wrap gap-x-[24px]">
                       <span>
                         K3 = 1/2・b・KH・L<sup>3</sup> + 4/3・KV・b・a
-                        <sup>3</sup>・α = {dummy.k3}
+                        <sup>3</sup>・α = {values.k3}
                       </span>
                       <span>
                         ( α:<span className="jp">形状係数</span> ={" "}
-                        {dummy.shapeAlpha} )
+                        {values.shapeAlpha} )
                       </span>
                     </div>
 
                     <div className="mt-[14px]">
                       θ = (M・K1 + P・K2) / (K1・K3 {"\u2212"} K2<sup>2</sup>)
-                      = {dummy.theta}
+                      = {values.theta}
                     </div>
                   </div>
                 </div>
@@ -3512,20 +3538,26 @@ const createFoundationCaissonThetaCheckDedicatedBlock = (variant = "round") => {
                       <span className="w-[42px] shrink-0 jp">故に</span>
                       <div className="grid grid-cols-[auto_auto] gap-x-[5px] w-fit">
                         <span>h・θ = (M・K2 + P・K3) / (M・K1 + P・K2)・θ</span>
-                        <span>= {dummy.hTheta}</span>
+                        <span>= {values.hTheta}</span>
                         <span className="text-right">2.4・L・γ・(Kp/KH)</span>
-                        <span>= {dummy.allowLimit}</span>
+                        <span>= {values.allowLimit}</span>
                       </div>
                     </div>
 
-                    <div className="ml-[42px] mt-[14px]">
-                      <span>h・θ</span>
-                      <span className="mx-[8px]">≦</span>
-                      <span>2.4・L・γ・(Kp/KH)</span>
-                      <span className="jp ml-[4px]">
-                        が成立しこの基礎で安全である。
-                      </span>
-                    </div>
+                    {isOk !== null && (
+                      <div className="ml-[42px] mt-[14px]">
+                        <span>h・θ</span>
+                        <span className="mx-[8px]">
+                          {isOk ? "≦" : ">"}
+                        </span>
+                        <span>2.4・L・γ・(Kp/KH)</span>
+                        <span className="jp ml-[4px]">
+                          {isOk
+                            ? "が成立しこの基礎で安全である。"
+                            : "となりこの基礎では安全でない。"}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -3537,51 +3569,109 @@ const createFoundationCaissonThetaCheckDedicatedBlock = (variant = "round") => {
   };
 };
 
+const normalizeCaissonVariant = (rawType = "") => {
+  const s = String(rawType || "")
+    .trim()
+    .toLowerCase();
+  if (
+    s === "round" ||
+    s === "round-caisson" ||
+    s === "round_caisson" ||
+    s === "roundcaisson"
+  ) {
+    return "round";
+  }
+  if (
+    s === "square" ||
+    s === "square-caisson" ||
+    s === "square_caisson" ||
+    s === "squarecaisson"
+  ) {
+    return "square";
+  }
+  return null;
+};
+
 /**
- * Buat halaman dedicated untuk Foundation (setelah Baseplate)
- * Mendukung Round Caisson (`round` / `round-caisson`) dan Square Caisson (`square` / `square-caisson`).
+ * Buat halaman dedicated untuk setiap item di `officialReport.foundationCaissons` (setelah Baseplate).
+ * Memilih halaman pemeriksaan Section 4 berdasarkan `calculationMethod`:
+ * - "triangular" -> βの算定
+ * - "trapezoidal" -> θの算定
  */
 const createFoundationDedicatedBlocks = (
   calculatedFoundation = null,
   officialReport = null,
 ) => {
-  const shape = String(
-    officialReport?.foundations?.[0]?.foundationType ||
-      officialReport?.foundation?.foundationType ||
-      calculatedFoundation?.foundationType?.type ||
+  const caissons =
+    Array.isArray(officialReport?.foundationCaissons) &&
+    officialReport.foundationCaissons.length > 0
+      ? officialReport.foundationCaissons
+      : Array.isArray(officialReport?.foundations) &&
+          officialReport.foundations.length > 0
+        ? officialReport.foundations
+        : [];
+
+  if (caissons.length > 0) {
+    return caissons.flatMap((caisson, idx) => {
+      const variant = normalizeCaissonVariant(
+        caisson?.caissonType ||
+          caisson?.foundationType ||
+          calculatedFoundation?.foundationType?.type ||
+          calculatedFoundation?.type,
+      );
+      if (!variant) return [];
+
+      const method = String(caisson?.calculationMethod || "")
+        .trim()
+        .toLowerCase();
+      const useThetaVariant = method === "trapezoidal";
+
+      return [
+        createFoundationCaissonSpecDedicatedBlock(variant, caisson, idx),
+        useThetaVariant
+          ? createFoundationCaissonThetaCheckDedicatedBlock(
+              variant,
+              caisson,
+              idx,
+            )
+          : createFoundationCaissonBetaCheckDedicatedBlock(
+              variant,
+              caisson,
+              idx,
+            ),
+      ];
+    });
+  }
+
+  // Fallback tanpa dummy jika BE belum mengembalikan foundationCaissons:
+  // tampilkan struktur halaman kosong sesuai tipe yang dipilih user (atau tidak tampil jika belum pilih)
+  const fallbackVariant = normalizeCaissonVariant(
+    calculatedFoundation?.foundationType?.type ||
       calculatedFoundation?.foundationType?.shape ||
       calculatedFoundation?.type ||
-      calculatedFoundation?.shape ||
-      "",
-  )
+      calculatedFoundation?.shape,
+  );
+  if (!fallbackVariant) return [];
+
+  const fallbackMethod = String(calculatedFoundation?.calculationMethod || "")
     .trim()
     .toLowerCase();
+  const useThetaFallback = fallbackMethod === "trapezoidal";
 
-  if (
-    shape === "round" ||
-    shape === "round-caisson" ||
-    shape === "round_caisson" ||
-    shape === "roundcaisson"
-  ) {
-    return [
-      createFoundationCaissonSpecDedicatedBlock("round"),
-      createFoundationCaissonBetaCheckDedicatedBlock("round"),
-      createFoundationCaissonThetaCheckDedicatedBlock("round"),
-    ];
-  }
-  if (
-    shape === "square" ||
-    shape === "square-caisson" ||
-    shape === "square_caisson" ||
-    shape === "squarecaisson"
-  ) {
-    return [
-      createFoundationCaissonSpecDedicatedBlock("square"),
-      createFoundationCaissonBetaCheckDedicatedBlock("square"),
-      createFoundationCaissonThetaCheckDedicatedBlock("square"),
-    ];
-  }
-  return [];
+  return [
+    createFoundationCaissonSpecDedicatedBlock(fallbackVariant, null, 0),
+    useThetaFallback
+      ? createFoundationCaissonThetaCheckDedicatedBlock(
+          fallbackVariant,
+          null,
+          0,
+        )
+      : createFoundationCaissonBetaCheckDedicatedBlock(
+          fallbackVariant,
+          null,
+          0,
+        ),
+  ];
 };
 
 export const createBlocks = (
@@ -4439,13 +4529,41 @@ export const createBlocks = (
     });
   }
 
-  // ── 0.9. SECTION ARM: 照明アーム-1の検討, 照明アーム-2の検討, ... (hanya tampil jika ada data.arms) ──
+  // ── 0.9. SECTION ARM: 照明アームの検討 (jika 1 arm) / 照明アーム-1の検討, 照明アーム-2の検討, ... (jika >1 arm) ──
   const reportArms = Array.isArray(officialReport?.arms)
     ? officialReport.arms
     : [];
   const geometryArms = Array.isArray(officialReport?.geometry?.arms)
     ? officialReport.geometry.arms
     : [];
+  const totalReportArms = Math.max(reportArms.length, geometryArms.length);
+
+  const getArmBaseLabel = (armNumber, armCount = totalReportArms) =>
+    armCount > 1 ? `照明アーム-${armNumber}` : "照明アーム";
+
+  const resolveSectionArmNumber = (rawName, fallbackOrdinal) => {
+    const needle = String(rawName || "").trim().toLowerCase();
+    if (needle) {
+      for (let idx = 0; idx < totalReportArms; idx++) {
+        const candidates = [
+          reportArms[idx]?.name,
+          geometryArms[idx]?.name,
+          reportArms[idx]?.loads?.[0]?.name,
+        ]
+          .map((c) => String(c || "").trim().toLowerCase())
+          .filter(Boolean);
+        if (candidates.includes(needle)) {
+          return idx + 1;
+        }
+      }
+      const numMatch = needle.match(/(\d+)\s*$/);
+      if (numMatch) {
+        const parsed = Number(numMatch[1]);
+        if (parsed >= 1) return parsed;
+      }
+    }
+    return fallbackOrdinal;
+  };
 
   if (reportArms.length > 0) {
     reportArms.forEach((arm, armIndex) => {
@@ -4506,7 +4624,7 @@ export const createBlocks = (
             <h2 className="page1-title">
               <span className="page1-number">{3 + sectionCounter++}.</span>
               <span className="page1-text tracking-[0.1em] jp">
-                照明アームの検討
+                {`${getArmBaseLabel(armSuffix)}の検討`}
               </span>
               <span className="page1-text ml-[18px] tracking-[0.08em] jp">
                 検討部:
@@ -5005,52 +5123,81 @@ export const createBlocks = (
                   </thead>
 
                   <tbody>
-                    {rows.map((row, i) => {
-                      const unitWeightVal =
-                        row.unitWeightN ??
-                        (row.fixLoadN != null && row.quantity
-                          ? Number(row.fixLoadN) / Number(row.quantity)
-                          : "");
+                    {(() => {
+                      let armRowOrdinal = 0;
+                      const sectionArmRowsCount = rows.filter(
+                        (r) => r?.kind === "arm",
+                      ).length;
+                      const effectiveArmCount =
+                        totalReportArms > 0
+                          ? totalReportArms
+                          : sectionArmRowsCount;
 
-                      const areaVal =
-                        row.projectedAreaM2 ?? row.projectedAreaPerUnitM2 ?? "";
+                      return rows.map((row, i) => {
+                        const unitWeightVal =
+                          row.unitWeightN ??
+                          (row.fixLoadN != null && row.quantity
+                            ? Number(row.fixLoadN) / Number(row.quantity)
+                            : "");
 
-                      const unitWindLoadVal =
-                        row.windLoadPerUnitN ??
-                        (row.windLoadN != null && row.quantity
-                          ? Number(row.windLoadN) / Number(row.quantity)
-                          : "");
+                        const areaVal =
+                          row.projectedAreaM2 ??
+                          row.projectedAreaPerUnitM2 ??
+                          "";
 
-                      return (
-                        <tr key={i}>
-                          <td className="col-num">{i + 1}</td>
-                          <td className="col-1 tracking-[0.1em] jp">
-                            {row.name ?? ""}
-                          </td>
-                          <td className="col-left">
-                            {toFixed1(unitWeightVal)}
-                          </td>
-                          <td className="col-left">
-                            {formatRawVal(row.quantity)}
-                          </td>
-                          <td className="col-left">{toFixed1(row.fixLoadN)}</td>
-                          <td className="col-gap"></td>
-                          <td className="col-right">{toFixed3(areaVal)}</td>
-                          <td className="col-right">
-                            {toFixed1(row.windCoefficient)}
-                          </td>
-                          <td className="col-right">
-                            {toFixed1(unitWindLoadVal)}
-                          </td>
-                          <td className="col-right">
-                            {formatRawVal(row.windQuantity ?? row.quantity)}
-                          </td>
-                          <td className="col-right">
-                            {toFixed1(row.windLoadN)}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                        const unitWindLoadVal =
+                          row.windLoadPerUnitN ??
+                          (row.windLoadN != null && row.quantity
+                            ? Number(row.windLoadN) / Number(row.quantity)
+                            : "");
+
+                        const rawName = row.name ?? "";
+                        let displayName = rawName;
+                        if (row.kind === "arm") {
+                          armRowOrdinal += 1;
+                          const matchedArmNumber = resolveSectionArmNumber(
+                            rawName,
+                            armRowOrdinal,
+                          );
+                          displayName = getArmBaseLabel(
+                            matchedArmNumber,
+                            effectiveArmCount,
+                          );
+                        }
+
+                        return (
+                          <tr key={i}>
+                            <td className="col-num">{i + 1}</td>
+                            <td className="col-1 tracking-[0.1em] jp">
+                              {displayName}
+                            </td>
+                            <td className="col-left">
+                              {toFixed1(unitWeightVal)}
+                            </td>
+                            <td className="col-left">
+                              {formatRawVal(row.quantity)}
+                            </td>
+                            <td className="col-left">
+                              {toFixed1(row.fixLoadN)}
+                            </td>
+                            <td className="col-gap"></td>
+                            <td className="col-right">{toFixed3(areaVal)}</td>
+                            <td className="col-right">
+                              {toFixed1(row.windCoefficient)}
+                            </td>
+                            <td className="col-right">
+                              {toFixed1(unitWindLoadVal)}
+                            </td>
+                            <td className="col-right">
+                              {formatRawVal(row.windQuantity ?? row.quantity)}
+                            </td>
+                            <td className="col-right">
+                              {toFixed1(row.windLoadN)}
+                            </td>
+                          </tr>
+                        );
+                      });
+                    })()}
                   </tbody>
 
                   <tfoot>

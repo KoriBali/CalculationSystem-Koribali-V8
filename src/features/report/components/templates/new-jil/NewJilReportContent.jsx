@@ -719,7 +719,10 @@ export default function NewJilReportContent({
           pageItem && !Array.isArray(pageItem) && pageItem.__dedicatedPage;
         const pageContent = isDedicated ? pageItem.node : pageItem;
         return (
-          <div className="page-preview" key={isDedicated ? pageItem.id || i : i}>
+          <div
+            className="page-preview"
+            key={isDedicated ? pageItem.id || i : i}
+          >
             <div className="page-a4">
               <div className="page-header">
                 <span>

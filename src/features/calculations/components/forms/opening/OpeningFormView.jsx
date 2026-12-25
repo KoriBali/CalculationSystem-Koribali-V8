@@ -263,6 +263,14 @@ export default function OpeningFormView() {
     opening.goBack();
   };
 
+  const hasOpeningResults = Boolean(
+    opening.showResultsOp &&
+      opening.calculatedOp &&
+      Object.keys(opening.calculatedOp).length > 0,
+  );
+  const needsRecalculate =
+    hasOpeningResults && !opening.loading && !opening.isCalculated;
+
   const handleCalculate = async () => {
     const ok = await opening.calculate();
     if (ok) {
@@ -570,6 +578,11 @@ export default function OpeningFormView() {
                       type="button"
                       onClick={handleCalculate}
                       disabled={opening.loading}
+                      title={
+                        needsRecalculate
+                          ? "Input values have changed. Click to recalculate results."
+                          : "Calculate opening results"
+                      }
                       className={`flex justify-center items-center gap-2 px-5 py-2.5 hp:px-4 hp:py-2 md:px-6
                         rounded font-medium text-xs md:text-sm transition-colors
                         ${
@@ -584,7 +597,16 @@ export default function OpeningFormView() {
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
                           <span className="hp:text-[11px] whitespace-nowrap">
-                            Calculating...
+                            {hasOpeningResults
+                              ? "Recalculating..."
+                              : "Calculating..."}
+                          </span>
+                        </>
+                      ) : needsRecalculate ? (
+                        <>
+                          <RotateCcw className="w-4 h-4" />
+                          <span className="hp:text-[11px] whitespace-nowrap">
+                            Recalculate
                           </span>
                         </>
                       ) : (

@@ -33,6 +33,7 @@ import {
   mergeEvaluatedPositionsWithOpening,
 } from "../../calculations/logic/opening/openingCalculation";
 import { buildBaseplatesPayload } from "../../calculations/logic/baseplate/baseplateCalculation";
+import { buildFoundationCaissonsPayload } from "../../calculations/logic/foundation/foundationCalculation";
 import { extractCalculationErrorMessage } from "../../calculations/logic/pole/poleCalculation";
 import { notifyCalculationProgressChanged } from "../../calculations/utils/calculationProgressEvent";
 
@@ -185,7 +186,7 @@ export function useReport(paramProjectType) {
     };
   };
 
-  // Foundation: merge foundationType + detail input (squareCaisson atau roundCaisson) + result BE
+  // Foundation: merge foundationType + detail input (prefer selected source inputs) + result BE
   const mergeFoundation = (
     foundationType,
     squareCaisson,
@@ -194,17 +195,22 @@ export function useReport(paramProjectType) {
   ) => {
     const shape = foundationType?.type || foundationType?.shape;
 
-    // Pilih input detail sesuai bentuk pondasi yang dipilih user
-    const detailInput =
+    const fallbackDetailInput =
       shape === "square" || shape === "square-caisson"
         ? squareCaisson
         : shape === "round" || shape === "round-caisson"
           ? roundCaisson
           : {};
 
+    const activeDetailInput =
+      calculatedFoundation?.inputs &&
+      Object.keys(calculatedFoundation.inputs).length > 0
+        ? calculatedFoundation.inputs
+        : fallbackDetailInput;
+
     return {
       foundationType, // tipe pondasi yang dipilih
-      ...detailInput, // field input detail sesuai shape
+      ...activeDetailInput, // dimensi + soil milik opsi yang dipilih user
       ...calculatedFoundation, // hasil kalkulasi dari BE
     };
   };
@@ -471,7 +477,9 @@ export function useReport(paramProjectType) {
             smartType: smartTypeData,
           });
         }
-      } catch {}
+      } catch {
+        // Fallback foundation payload skipped if incomplete
+      }
       return null;
     })();
 
@@ -499,7 +507,45 @@ export function useReport(paramProjectType) {
             roundFourRibFourBoltType: roundFourRibFourBoltTypeData,
           });
         }
-      } catch {}
+      } catch {
+        // Fallback foundation payload skipped if incomplete
+      }
+      return null;
+    })();
+
+    // Resolve foundationCaissons from the user-selected option in Foundation page
+    const foundationCaissonsPayload = (() => {
+      if (!foundationEnabled) return null;
+      if (
+        Array.isArray(calculatedFoundation?.foundationCaissons) &&
+        calculatedFoundation.foundationCaissons.length > 0
+      ) {
+        return calculatedFoundation.foundationCaissons;
+      }
+      try {
+        const fdTypeData = read("foundationType", {});
+        const sqData = read("squareCaisson", {});
+        const rdData = read("roundCaisson", {});
+        const selectedSource = calculatedFoundation?.selectedSource;
+        if (
+          fdTypeData?.type &&
+          (selectedSource === "manual" ||
+            (selectedSource === "recommendation" &&
+              calculatedFoundation?.recommended?.inputs))
+        ) {
+          return buildFoundationCaissonsPayload({
+            foundationType: fdTypeData,
+            squareCaisson: sqData,
+            roundCaisson: rdData,
+            overrideInputs:
+              selectedSource === "recommendation"
+                ? calculatedFoundation.recommended.inputs
+                : null,
+          });
+        }
+      } catch {
+        // Fallback foundation payload skipped if incomplete
+      }
       return null;
     })();
 
@@ -615,6 +661,9 @@ export function useReport(paramProjectType) {
           ...(isStandard && embedmentLengthMm !== null ? { embedmentLengthMm } : {}),
           ...(openingPartsPayload ? { openingParts: openingPartsPayload } : {}),
           ...(baseplatesPayload ? { baseplates: baseplatesPayload } : {}),
+          ...(foundationCaissonsPayload
+            ? { foundationCaissons: foundationCaissonsPayload }
+            : {}),
         });
 
         const resolvedRunId = runResult?.run?.id || runResult?.id;
@@ -828,6 +877,9 @@ export function useReport(paramProjectType) {
                 ...(isStandard && embedmentLengthMm !== null ? { embedmentLengthMm } : {}),
                 ...(openingPartsPayload ? { openingParts: openingPartsPayload } : {}),
                 ...(baseplatesPayload ? { baseplates: baseplatesPayload } : {}),
+                ...(foundationCaissonsPayload
+                  ? { foundationCaissons: foundationCaissonsPayload }
+                  : {}),
               },
             };
 

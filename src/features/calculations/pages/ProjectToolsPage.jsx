@@ -47,6 +47,8 @@ import {
   STANDARD_BASEPLATE_TYPE,
   STANDARD_FOUR_RIB_TYPE,
   STANDARD_FOUNDATION_TYPE,
+  STANDARD_SQUARE_CAISSON,
+  STANDARD_ROUND_CAISSON,
 } from "../constants/standardPoleDefaults";
 import { ToastModal } from "../components/modals/ToastModal";
 import { clearVersionedProgressKeys } from "../utils/calculationFingerprint";
@@ -967,8 +969,14 @@ export default function ProjectToolsPage() {
           "lighting-project_foundationType",
           JSON.stringify(STANDARD_FOUNDATION_TYPE),
         );
-        sessionStorage.removeItem("lighting-project_squareCaisson");
-        sessionStorage.removeItem("lighting-project_roundCaisson");
+        sessionStorage.setItem(
+          "lighting-project_squareCaisson",
+          JSON.stringify(STANDARD_SQUARE_CAISSON),
+        );
+        sessionStorage.setItem(
+          "lighting-project_roundCaisson",
+          JSON.stringify(STANDARD_ROUND_CAISSON),
+        );
         sessionStorage.removeItem("lighting-project_calculatedFoundation");
         sessionStorage.removeItem("lighting-project_isCalculatedFd");
         sessionStorage.removeItem("lighting-project_showResultsFoundation");

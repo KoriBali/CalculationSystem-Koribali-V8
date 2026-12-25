@@ -25,7 +25,7 @@ export function BaseplateType({
       <div
         role="radiogroup"
         aria-label="Baseplate Type"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-w-4xl"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 max-w-4xl xl:max-w-none"
       >
         {BASEPLATE_TYPE_OPTIONS.map((opt) => {
           const isSelected = baseplateType?.type === opt.value;
@@ -40,7 +40,7 @@ export function BaseplateType({
                 if (readOnly || isSelected) return;
                 onUpdate({ type: opt.value });
               }}
-              className={`w-full text-left px-3 xl:px-4 py-2 sm:py-2.5 rounded border text-xs md:text-sm flex items-center justify-between gap-2 transition-colors ${
+              className={`w-full text-left px-3 2xl:px-4 py-2 sm:py-2.5 rounded border text-xs md:text-sm flex items-center justify-between gap-2 transition-colors ${
                 readOnly
                   ? "cursor-not-allowed opacity-70 border-gray-200 bg-gray-50 text-gray-500"
                   : isSelected

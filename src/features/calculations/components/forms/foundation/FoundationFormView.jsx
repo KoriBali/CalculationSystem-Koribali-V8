@@ -11,16 +11,15 @@ import {
   RotateCcw,
   ArrowRight,
   ChevronLeft,
-  Calculator,
-  Lock,
-  Loader2,
+  CheckCircle,
+  Circle,
 } from "lucide-react";
 
 import { HeaderCalculationPage } from "../../layout/HeaderCalculationPage";
 import { FoundationType } from "./FoundationType";
+import { SoilConditionsForm } from "./SoilConditionsForm";
 import { RoundCaissonTypeForm } from "./RoundCaissonTypeForm";
 import { SquareCaissonTypeForm } from "./SquareCaissonTypeForm";
-import { FoundationResultTable } from "../../tables/foundation-result/FoundationResultTable";
 import { ToastModal } from "../../modals/ToastModal";
 import { FinishCalculationModal } from "../../modals/FinishCalculationModal";
 import { ConfirmSaveDatabaseModal } from "../../modals/ConfirmSaveDatabaseModal";
@@ -34,6 +33,7 @@ import {
 import { clearCalculationSession } from "../../../utils";
 
 import { useFoundationForm } from "../../../hooks/useFoundationForm";
+import { getEmptyRecommendedInputs } from "../../../logic/foundation/foundationCalculation";
 import { useReport } from "../../../../report/hooks/useReport";
 import { ReportLoadingModal } from "../../../../report/components/modals/ReportLoadingModal";
 import { ReportErrorModal } from "../../../../report/components/modals/ReportErrorModal";
@@ -104,7 +104,11 @@ export default function FoundationFormView() {
     squareCaissonErrors,
     roundCaissonErrors,
     isCalculated,
-    showResultsFoundation,
+    hasManualResults,
+    hasRecommendedResults,
+    isManualCalculated,
+    isRecommendedCalculated,
+    activeSelectedSource,
     calculatedFoundation,
     buttonLabel,
     toast,
@@ -113,7 +117,8 @@ export default function FoundationFormView() {
     handleFoundationTypeUpdate,
     handleSquareCaissonUpdate,
     handleRoundCaissonUpdate,
-    handleCalculate: runFoundationCalculate,
+    handleSelectSource,
+    handleCalculate,
     handleFinish,
     handleBack: goBackStep,
     setToast,
@@ -141,6 +146,45 @@ export default function FoundationFormView() {
     return <Navigate to="/project-tools/structural" replace />;
   }
 
+  const activeFormValues =
+    foundationType?.type === "round-caisson" ? roundCaisson : squareCaisson;
+  const activeFormErrors =
+    foundationType?.type === "round-caisson"
+      ? roundCaissonErrors
+      : squareCaissonErrors;
+  const activeFormUpdate =
+    foundationType?.type === "round-caisson"
+      ? handleRoundCaissonUpdate
+      : handleSquareCaissonUpdate;
+
+  const currentTypeMatchesCalc =
+    calculatedFoundation?.type === foundationType?.type ||
+    calculatedFoundation?.foundationType?.type === foundationType?.type;
+  const recommendedInputs =
+    hasRecommendedResults && calculatedFoundation?.recommended?.inputs
+      ? calculatedFoundation.recommended.inputs
+      : getEmptyRecommendedInputs();
+
+  const manualResultData =
+    currentTypeMatchesCalc && calculatedFoundation?.manual
+      ? {
+          ...calculatedFoundation.manual,
+          type: foundationType?.type,
+          foundationType,
+          selectedSource: "manual",
+        }
+      : null;
+
+  const recommendedResultData =
+    currentTypeMatchesCalc && calculatedFoundation?.recommended
+      ? {
+          ...calculatedFoundation.recommended,
+          type: foundationType?.type,
+          foundationType,
+          selectedSource: "recommendation",
+        }
+      : null;
+
   const handleBack = () => {
     if (isProjectTools) {
       navigate(
@@ -151,13 +195,13 @@ export default function FoundationFormView() {
     goBackStep();
   };
 
-  const handleCalculate = async () => {
-    const ok = await runFoundationCalculate();
+  const handleCalculateManual = async () => {
+    const ok = await handleCalculate();
     if (ok) {
       setTimeout(() => {
         document
-          .getElementById("results-foundation")
-          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+          .getElementById("results-foundation-manual")
+          ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }, 100);
     }
   };
@@ -166,9 +210,11 @@ export default function FoundationFormView() {
   const handleNextStep = () => {
     if (isProjectTools) {
       if (!isReadOnly && !isCalculated) {
+        const message = !isManualCalculated
+          ? 'Please fill Manual Input Size and click "Calculate" first, then choose the size to use.'
+          : 'Please select "Manual Input Size" or "Recommended Size" under Choose Foundation Size first.';
         setFinishBlockedConfig({
-          message:
-            'Please click "Calculate" on this Foundation page first before proceeding to the Result page.',
+          message,
           actionLabel: null,
           targetPath: null,
         });
@@ -244,6 +290,51 @@ export default function FoundationFormView() {
 
   const actionButtonLabel = isProjectTools ? "Next: Result" : buttonLabel;
 
+  const renderNextResultButton = () => {
+    if (isReadOnly) {
+      return (
+        <button
+          type="button"
+          onClick={handleNextStep}
+          title={actionButtonLabel}
+          className="flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
+            rounded font-medium transition-colors text-xs md:text-sm bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
+        >
+          <span className="hp:hidden">{actionButtonLabel}</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        onClick={handleNextStep}
+        disabled={loading}
+        aria-disabled={!canProceedToResult}
+        title={
+          !isCalculated
+            ? 'Click "Calculate" first'
+            : isStandard && !isOpeningCalculated
+              ? 'Calculate "Opening" first'
+              : hasBaseplate && !isBaseplateCalculated
+                ? 'Calculate "Baseplate" first'
+                : actionButtonLabel
+        }
+        className={`flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
+          rounded font-medium transition-colors text-xs md:text-sm
+          ${
+            !canProceedToResult || loading
+              ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
+              : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
+          }`}
+      >
+        <span className="hp:hidden">{actionButtonLabel}</span>
+        <ArrowRight className="w-4 h-4" />
+      </button>
+    );
+  };
+
   const handleConfirmCover = async (overrideCover) => {
     const success = await report.makeReport({
       isCalculated,
@@ -316,10 +407,10 @@ export default function FoundationFormView() {
           {!isProjectTools && <HeaderCalculationPage />}
 
           <div className="w-full max-w-[1440px] mx-auto pt-0 pb-24 sm:pb-8">
-            {/* ── Foundation configuration (Foundation Type + Detail) ── */}
+            {/* ── Foundation configuration (Type + Soil Conditions + Specifications) ── */}
             <div className="border border-gray-300 rounded bg-white overflow-hidden">
               <div className="p-5 space-y-6">
-                {/* ── Foundation Type selector ── */}
+                {/* ── 1. Foundation Type selector ── */}
                 <div>
                   <h3 className="text-[#0d3b66] mb-3 flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
                     <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
@@ -336,12 +427,30 @@ export default function FoundationFormView() {
                   />
                 </div>
 
-                {/* ── Foundation detail section ── */}
+                {/* ── 2. Soil Conditions (shown above diagrams once type is selected) ── */}
+                {foundationType?.type && (
+                  <div>
+                    <h3 className="text-[#0d3b66] mb-3 flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
+                      <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
+                      <span>
+                        Foundation Conditions{" "}
+                        <span className="text-red-500 font-semibold">*</span>
+                      </span>
+                    </h3>
+                    <SoilConditionsForm
+                      values={activeFormValues}
+                      errors={activeFormErrors}
+                      onUpdate={activeFormUpdate}
+                      readOnly={isReadOnly}
+                    />
+                  </div>
+                )}
+
+                {/* ── 3. Foundation Specifications (Manual Input vs Recommended Size SVGs) ── */}
                 <div>
                   <h3 className="text-[#0d3b66] mb-3 flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
                     <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
-                    Foundation Specifications{" "}
-                    <span className="text-red-500 font-semibold">*</span>
+                    Foundation Specifications
                   </h3>
 
                   {/* Empty state when no type selected */}
@@ -364,7 +473,18 @@ export default function FoundationFormView() {
                   {/* Square Caisson Type form */}
                   {foundationType?.type === "square-caisson" && (
                     <SquareCaissonTypeForm
+                      foundationType={foundationType}
                       squareCaisson={squareCaisson}
+                      recommendedInputs={recommendedInputs}
+                      manualResult={manualResultData}
+                      recommendedResult={recommendedResultData}
+                      hasManualResults={hasManualResults}
+                      hasRecommendedResults={hasRecommendedResults}
+                      isManualCalculated={isManualCalculated}
+                      isRecommendedCalculated={isRecommendedCalculated}
+                      loading={loading}
+                      onCalculate={handleCalculateManual}
+                      activeSource={activeSelectedSource}
                       onUpdate={handleSquareCaissonUpdate}
                       errors={squareCaissonErrors}
                       readOnly={isReadOnly}
@@ -374,7 +494,18 @@ export default function FoundationFormView() {
                   {/* Round Caisson Type form */}
                   {foundationType?.type === "round-caisson" && (
                     <RoundCaissonTypeForm
+                      foundationType={foundationType}
                       roundCaisson={roundCaisson}
+                      recommendedInputs={recommendedInputs}
+                      manualResult={manualResultData}
+                      recommendedResult={recommendedResultData}
+                      hasManualResults={hasManualResults}
+                      hasRecommendedResults={hasRecommendedResults}
+                      isManualCalculated={isManualCalculated}
+                      isRecommendedCalculated={isRecommendedCalculated}
+                      loading={loading}
+                      onCalculate={handleCalculateManual}
+                      activeSource={activeSelectedSource}
                       onUpdate={handleRoundCaissonUpdate}
                       errors={roundCaissonErrors}
                       readOnly={isReadOnly}
@@ -384,142 +515,112 @@ export default function FoundationFormView() {
               </div>
             </div>
 
-            {/* ── Action buttons (outside white card — matches Opening & Baseplate layout) ── */}
+            {/* ── Choose Foundation Size + Action Bar (Back + Reset | Next: Result) ── */}
             {foundationType?.type && (
-              <div className="mt-8 flex flex-wrap items-center justify-between gap-3 pt-[30px] border-t border-gray-200">
-                {/* Left group: Back + Reset */}
-                <div className="flex items-center gap-3 hp:gap-2">
-                  <button
-                    type="button"
-                    onClick={handleBack}
-                    title="Back"
-                    className="flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
-                      rounded font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] text-xs md:text-sm
-                      ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-colors cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                    <span className="hp:hidden">Back</span>
-                  </button>
+              <>
+                <div className="bg-white rounded border border-gray-300 overflow-hidden mt-8 p-5">
+                  <h3 className="text-[#0d3b66] mb-3 flex items-center gap-1.5 md:gap-2 text-xs md:text-sm font-medium">
+                    <span className="w-1 h-4 md:h-5 bg-[#3399cc] rounded-full inline-block shrink-0" />
+                    <span>
+                      Choose Foundation Size{" "}
+                      <span className="text-red-500 font-semibold">*</span>
+                    </span>
+                  </h3>
 
-                  {!isReadOnly && (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className="h-6 w-px bg-gray-300 mx-1 hp:mx-0.5"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowResetModal(true)}
-                        title="Reset"
-                        className="flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
-                          rounded font-medium bg-white hover:bg-red-50 text-red-500 hover:text-red-600 text-xs md:text-sm
-                          border border-red-300 transition-colors cursor-pointer"
-                      >
-                        <RotateCcw className="w-4 h-4" />
-                        <span className="hp:hidden">Reset</span>
-                      </button>
-                    </>
-                  )}
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div
+                      role="radiogroup"
+                      aria-label="Choose Foundation Size"
+                      className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full sm:max-w-md"
+                    >
+                      {[
+                        {
+                          value: "manual",
+                          label: "Manual Input Size",
+                        },
+                        {
+                          value: "recommendation",
+                          label: "Recommended Size",
+                        },
+                      ].map((opt) => {
+                        const isSelected = activeSelectedSource === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            disabled={isReadOnly}
+                            onClick={() => {
+                              if (isReadOnly || isSelected) return;
+                              handleSelectSource(opt.value);
+                            }}
+                            className={`w-full text-left px-3 xl:px-4 py-2 sm:py-2.5 rounded border text-xs md:text-sm flex items-center justify-between gap-2 transition-colors ${
+                              isReadOnly
+                                ? "cursor-not-allowed opacity-70 border-gray-200 bg-gray-50 text-gray-500"
+                                : isSelected
+                                  ? "border-blue-500 bg-blue-50/50 text-blue-900 cursor-pointer"
+                                  : "border-gray-200 hover:border-gray-400 bg-white text-gray-700 cursor-pointer"
+                            }`}
+                          >
+                            <span className="leading-tight whitespace-nowrap">
+                              {opt.label}
+                            </span>
+                            {isSelected ? (
+                              <CheckCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500 shrink-0" />
+                            ) : (
+                              <Circle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-300 shrink-0" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
 
-                {/* Right group: Calculate + Next: Result */}
-                <div className="flex items-center gap-3 hp:gap-2">
-                  {isReadOnly ? (
+                <div className="mt-8 flex flex-wrap items-center justify-between gap-3 pt-[30px] border-t border-gray-200">
+                  {/* Left group: Back + Reset */}
+                  <div className="flex items-center gap-3 hp:gap-2">
                     <button
                       type="button"
-                      disabled
-                      title="Calculations are locked in Read-Only mode"
-                      className="flex justify-center items-center gap-2 px-5 py-2.5 hp:px-4 hp:py-2 md:px-6 rounded font-medium text-xs md:text-sm bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
-                    >
-                      <Lock className="w-4 h-4" />
-                      <span className="hp:text-[11px] whitespace-nowrap">
-                        {isCalculated ? "Results Locked" : "Calculation Locked"}
-                      </span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleCalculate}
-                      disabled={loading}
-                      className={`flex justify-center items-center gap-2 px-5 py-2.5 hp:px-4 hp:py-2 md:px-6
-                        rounded font-medium text-xs md:text-sm transition-colors
-                        ${
-                          loading
-                            ? "bg-[#0d3b66] text-white opacity-60 cursor-not-allowed shadow-sm"
-                            : isCalculated
-                              ? "bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm cursor-pointer"
-                              : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
-                        }`}
-                    >
-                      {loading ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span className="hp:text-[11px] whitespace-nowrap">
-                            Calculating...
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <Calculator className="w-4 h-4" />
-                          <span className="hp:text-[11px] whitespace-nowrap">
-                            Calculate
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  )}
-
-                  {isReadOnly ? (
-                    <button
-                      type="button"
-                      onClick={handleNextStep}
-                      title={actionButtonLabel}
+                      onClick={handleBack}
+                      title="Back"
                       className="flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
-                        rounded font-medium transition-colors text-xs md:text-sm bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
+                        rounded font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] text-xs md:text-sm
+                        ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-colors cursor-pointer"
                     >
-                      <span className="hp:hidden">{actionButtonLabel}</span>
-                      <ArrowRight className="w-4 h-4" />
+                      <ChevronLeft className="w-4 h-4" />
+                      <span className="hp:hidden">Back</span>
                     </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleNextStep}
-                      disabled={loading}
-                      aria-disabled={!canProceedToResult}
-                      title={
-                        !isCalculated
-                          ? 'Click "Calculate" first'
-                          : isStandard && !isOpeningCalculated
-                            ? 'Calculate "Opening" first'
-                            : hasBaseplate && !isBaseplateCalculated
-                              ? 'Calculate "Baseplate" first'
-                              : actionButtonLabel
-                      }
-                      className={`flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
-                        rounded font-medium transition-colors text-xs md:text-sm
-                        ${
-                          !canProceedToResult || loading
-                            ? "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed shadow-none"
-                            : "bg-[#0d3b66] hover:bg-[#0a2e50] text-white shadow-sm cursor-pointer"
-                        }`}
-                    >
-                      <span className="hp:hidden">{actionButtonLabel}</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
 
-            {/* ── Result table ── */}
-            <div id="results-foundation" className="scroll-mt-6">
-              {showResultsFoundation && (
-                <FoundationResultTable
-                  foundationType={calculatedFoundation?.foundationType}
-                  data={calculatedFoundation}
-                />
-              )}
-            </div>
+                    {!isReadOnly && (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="h-6 w-px bg-gray-300 mx-1 hp:mx-0.5"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowResetModal(true)}
+                          title="Reset"
+                          className="flex justify-center items-center gap-2 px-5 py-2.5 hp:px-3 hp:py-2 md:px-6
+                            rounded font-medium bg-white hover:bg-red-50 text-red-500 hover:text-red-600 text-xs md:text-sm
+                            border border-red-300 transition-colors cursor-pointer"
+                        >
+                          <RotateCcw className="w-4 h-4" />
+                          <span className="hp:hidden">Reset</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Right group: Next: Result */}
+                  <div className="flex items-center gap-3 hp:gap-2">
+                    {renderNextResultButton()}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

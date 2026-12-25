@@ -38,3 +38,23 @@ export const STANDARD_FOUR_RIB_TYPE = {
 export const STANDARD_FOUNDATION_TYPE = {
   type: "square-caisson",
 };
+
+export const STANDARD_SQUARE_CAISSON = {
+  foundationWidthX: "500",
+  foundationWidthY: "500",
+  embedmentDepth: "2000",
+  nValue: "10",
+  yValue: "17",
+  ycValue: "23",
+  alphaValue: "1",
+};
+
+export const STANDARD_ROUND_CAISSON = {
+  foundationWidthX: "",
+  foundationWidthY: "500",
+  embedmentDepth: "2000",
+  nValue: "10",
+  yValue: "17",
+  ycValue: "23",
+  alphaValue: "1",
+};

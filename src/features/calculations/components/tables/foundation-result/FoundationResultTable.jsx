@@ -52,37 +52,108 @@ function FoundationStatusBadge({ value, limit, status = null }) {
 }
 
 /**
- * Pure summary table for Foundation calculation results (reused in FoundationFormView and Result page).
- * Matches OpeningSummaryTable and BaseplateSummaryTable visual design.
+ * Compact summary table for Foundation calculation results (reused in FoundationFormView and Result page).
+ * Never stretches full-width unless `showAllSources` is explicitly enabled.
  */
-export function FoundationSummaryTable({ foundationType = null, data = null }) {
+export function FoundationSummaryTable({
+  foundationType = null,
+  data = null,
+  showAllSources = false,
+}) {
   const limitValue = data?.limit ?? 1.0;
   const calculationKey = data?.calculatedAt || 0;
   const resolvedType =
     data?.type || data?.foundationType?.type || foundationType?.type || "";
+  const description = typeLabelMap[resolvedType] || "Foundation";
 
-  const rows = [
-    {
+  const rows = [];
+  if (showAllSources && data?.recommended) {
+    if (data?.hasManual && data?.manual) {
+      rows.push({
+        no: 1,
+        description,
+        source: "Manual Input",
+        safetyFactor:
+          data.manual.utilizationRatio ?? data.manual.safetyFactor ?? null,
+        limit: data.manual.limit ?? limitValue,
+        targetRatio: null,
+        status: data.manual.status ?? null,
+      });
+      rows.push({
+        no: 2,
+        description,
+        source: "Recommended",
+        safetyFactor:
+          data.recommended.utilizationRatio ??
+          data.recommended.safetyFactor ??
+          null,
+        limit: data.recommended.limit ?? limitValue,
+        targetRatio:
+          data.recommended.targetRatio ??
+          data.recommended.items?.[0]?.targetRatio ??
+          null,
+        status: data.recommended.status ?? null,
+      });
+    } else {
+      rows.push({
+        no: 1,
+        description,
+        source: "Recommended",
+        safetyFactor:
+          data.recommended.utilizationRatio ??
+          data.recommended.safetyFactor ??
+          null,
+        limit: data.recommended.limit ?? limitValue,
+        targetRatio:
+          data.recommended.targetRatio ??
+          data.recommended.items?.[0]?.targetRatio ??
+          null,
+        status: data.recommended.status ?? null,
+      });
+    }
+  } else {
+    rows.push({
       no: 1,
-      description: typeLabelMap[resolvedType] || "Foundation",
-      safetyFactor: data?.utilizationRatio ?? data?.safetyFactor ?? null,
-      limit: limitValue,
-      status: data?.status ?? null,
-    },
-  ];
+      description,
+      source:
+        data?.selectedSource === "manual" ? "Manual Input" : "Recommended",
+      safetyFactor:
+        data?.utilizationRatio ??
+        data?.safetyFactor ??
+        data?.governing?.utilizationRatio ??
+        data?.items?.[0]?.utilizationRatio ??
+        null,
+      limit: data?.items?.[0]?.limit ?? limitValue,
+      targetRatio: data?.targetRatio ?? data?.items?.[0]?.targetRatio ?? null,
+      status: data?.status ?? data?.items?.[0]?.status ?? null,
+    });
+  }
 
   return (
-    <div className="w-full sm:w-fit max-w-full overflow-x-auto rounded border border-gray-300 bg-white">
-      <table className="w-full sm:w-auto table-auto text-xs sm:text-sm">
+    <div
+      className={`${
+        showAllSources ? "w-full" : "w-full sm:w-fit max-w-full"
+      } overflow-x-auto rounded border border-gray-300 bg-white`}
+    >
+      <table
+        className={`${
+          showAllSources ? "w-full table-auto" : "w-full sm:w-auto table-auto"
+        } text-xs sm:text-sm`}
+      >
         <thead>
           <tr className="bg-slate-100 border-b border-gray-300 divide-x divide-gray-300">
-            <th className="px-2.5 py-2.5 sm:px-4 sm:py-3 text-center font-semibold text-slate-500 whitespace-nowrap">
+            <th className="w-[56px] px-2.5 py-2.5 sm:px-4 sm:py-3 text-center font-semibold text-slate-500 whitespace-nowrap">
               No
             </th>
-            <th className="w-full sm:w-auto sm:min-w-[240px] md:min-w-[260px] px-3 py-2.5 sm:px-5 sm:py-3 text-left font-semibold text-slate-500 whitespace-nowrap">
+            <th className="w-full sm:w-auto sm:min-w-[200px] md:min-w-[220px] px-3 py-2.5 sm:px-4 sm:py-3 text-left font-semibold text-slate-500 whitespace-nowrap">
               Description
             </th>
-            <th className="px-3 py-2.5 sm:px-5 sm:py-3 text-center font-semibold text-slate-500 whitespace-nowrap">
+            {showAllSources && (
+              <th className="sm:min-w-[150px] px-3 py-2.5 sm:px-4 sm:py-3 text-left font-semibold text-slate-500 whitespace-nowrap">
+                Source
+              </th>
+            )}
+            <th className="px-3 py-2.5 sm:px-4 sm:py-3 text-center font-semibold text-slate-500 whitespace-nowrap">
               Result
             </th>
           </tr>
@@ -91,7 +162,7 @@ export function FoundationSummaryTable({ foundationType = null, data = null }) {
         <tbody>
           {rows.map((row, idx) => (
             <Motion.tr
-              key={`${calculationKey}-${row.no}-${row.description}`}
+              key={`${calculationKey}-${row.no}-${row.source}`}
               initial={{
                 opacity: 0.35,
                 backgroundColor: "rgba(224, 242, 254, 0.5)",
@@ -103,15 +174,25 @@ export function FoundationSummaryTable({ foundationType = null, data = null }) {
               <td className="px-2.5 py-2.5 sm:px-4 sm:py-3 text-center text-slate-500 tabular-nums whitespace-nowrap">
                 {row.no}
               </td>
-              <td className="sm:min-w-[240px] md:min-w-[260px] px-3 py-2.5 sm:px-5 sm:py-3 text-slate-700 font-medium whitespace-normal sm:whitespace-nowrap break-words">
+              <td className="sm:min-w-[200px] md:min-w-[220px] px-3 py-2.5 sm:px-4 sm:py-3 text-slate-700 font-medium whitespace-normal sm:whitespace-nowrap break-words">
                 {row.description}
               </td>
-              <td className="px-3 py-2.5 sm:px-5 sm:py-3 text-center whitespace-nowrap">
+              {showAllSources && (
+                <td className="px-3 py-2.5 sm:px-4 sm:py-3 text-slate-600 whitespace-nowrap">
+                  {row.source}
+                </td>
+              )}
+              <td className="px-3 py-2.5 sm:px-4 sm:py-3 text-center whitespace-nowrap">
                 <FoundationStatusBadge
                   value={row.safetyFactor}
                   limit={row.limit}
                   status={row.status}
                 />
+                {/* {row.targetRatio != null && (
+                  <div className="mt-1 text-[11px] text-slate-500 tabular-nums">
+                    Target Ratio: {row.targetRatio}
+                  </div>
+                )} */}
               </td>
             </Motion.tr>
           ))}
@@ -126,6 +207,7 @@ export function FoundationResultTable({
   foundationType = null,
   data = null,
   title = "Foundation Check",
+  showAllSources = false,
 }) {
   return (
     <div className="bg-white rounded border border-gray-300 overflow-hidden mt-8">
@@ -141,7 +223,11 @@ export function FoundationResultTable({
       </div>
 
       <div className="p-4 sm:p-6">
-        <FoundationSummaryTable foundationType={foundationType} data={data} />
+        <FoundationSummaryTable
+          foundationType={foundationType}
+          data={data}
+          showAllSources={showAllSources}
+        />
       </div>
     </div>
   );

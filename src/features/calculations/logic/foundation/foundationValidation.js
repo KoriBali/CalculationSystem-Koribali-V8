@@ -3,19 +3,34 @@ import { FoundationTypeSchema } from "../../schemas/foundation/FoundationTypeSch
 import { SquareCaissonTypeSchema } from "../../schemas/foundation/SquareCaissonTypeSchema";
 import { RoundCaissonTypeSchema } from "../../schemas/foundation/RoundCaissonTypeSchema";
 
-// Validate all foundation inputs (type + specific detail)
+const isFilled = (val) =>
+  val !== undefined && val !== null && String(val).trim() !== "";
+
+// Require all manual dimension fields for the active caisson type
+function validateRequiredManualFields(values, fields) {
+  const missingErrors = {};
+  fields.forEach((f) => {
+    if (!isFilled(values?.[f.key])) {
+      missingErrors[f.key] = `${f.label} is required`;
+    }
+  });
+  return Object.keys(missingErrors).length > 0 ? missingErrors : null;
+}
+
+/**
+ * Validate all foundation inputs:
+ * Foundation Type + Soil Conditions (N, γ, γc, α) + Manual Input Size fields.
+ */
 export async function validateFoundation({
   foundationType,
   squareCaisson,
   roundCaisson,
 }) {
-  // Validate the main foundation type first
   const { isValid: isTypeValid, errors: typeErrors } = await validateWithYup(
     FoundationTypeSchema,
     foundationType,
   );
 
-  // Return early if foundation type is invalid
   if (!isTypeValid) {
     return {
       isValid: false,
@@ -24,42 +39,48 @@ export async function validateFoundation({
     };
   }
 
-  // Validate Square Caisson Type fields when selected type is "square-caisson"
   if (foundationType.type === "square-caisson") {
     const { isValid, errors } = await validateWithYup(
       SquareCaissonTypeSchema,
       squareCaisson,
     );
+    const manualErrors = validateRequiredManualFields(squareCaisson, [
+      { key: "foundationWidthX", label: "Foundation Width (X)" },
+      { key: "foundationWidthY", label: "Foundation Width (Y)" },
+      { key: "embedmentDepth", label: "Embedment Depth" },
+    ]);
 
-    // Return early if Square Caisson Type validation fails
-    if (!isValid) {
+    if (!isValid || manualErrors) {
       return {
         isValid: false,
-        squareCaissonErrors: errors,
-        message:
-          "Please correct the errors Square Caisson Type Specifications fields.",
+        squareCaissonErrors: { ...(errors || {}), ...(manualErrors || {}) },
+        message: manualErrors
+          ? "Please fill all Manual Input Size fields and Foundation Conditions."
+          : "Please correct the errors in Square Caisson Type fields.",
       };
     }
   }
 
-  // Validate Round Caisson Type fields when selected type is "round-caisson"
   if (foundationType.type === "round-caisson") {
     const { isValid, errors } = await validateWithYup(
       RoundCaissonTypeSchema,
       roundCaisson,
     );
+    const manualErrors = validateRequiredManualFields(roundCaisson, [
+      { key: "foundationWidthY", label: "Foundation Width" },
+      { key: "embedmentDepth", label: "Embedment Depth" },
+    ]);
 
-    // Return early if Round Caisson Type validation fails
-    if (!isValid) {
+    if (!isValid || manualErrors) {
       return {
         isValid: false,
-        roundCaissonErrors: errors,
-        message:
-          "Please correct the errors Round Caisson Type Specifications fields.",
+        roundCaissonErrors: { ...(errors || {}), ...(manualErrors || {}) },
+        message: manualErrors
+          ? "Please fill all Manual Input Size fields and Foundation Conditions."
+          : "Please correct the errors in Round Caisson Type fields.",
       };
     }
   }
 
-  // Return success when all validations pass
   return { isValid: true };
 }

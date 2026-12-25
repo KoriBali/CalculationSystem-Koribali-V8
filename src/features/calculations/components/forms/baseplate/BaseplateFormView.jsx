@@ -225,6 +225,14 @@ export default function BaseplateFormView() {
     goBackStep();
   };
 
+  const hasBaseplateResults = Boolean(
+    showResultsBaseplate &&
+      calculatedBaseplate &&
+      Object.keys(calculatedBaseplate).length > 0,
+  );
+  const needsRecalculate =
+    hasBaseplateResults && !loading && !isCalculated;
+
   const handleCalculate = async () => {
     const ok = await runBaseplateCalculate();
     if (ok) {
@@ -539,6 +547,11 @@ export default function BaseplateFormView() {
                       type="button"
                       onClick={handleCalculate}
                       disabled={loading}
+                      title={
+                        needsRecalculate
+                          ? "Input values have changed. Click to recalculate results."
+                          : "Calculate baseplate results"
+                      }
                       className={`flex justify-center items-center gap-2 px-5 py-2.5 hp:px-4 hp:py-2 md:px-6
                         rounded font-medium text-xs md:text-sm transition-colors
                         ${loading
@@ -552,7 +565,16 @@ export default function BaseplateFormView() {
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
                           <span className="hp:text-[11px] whitespace-nowrap">
-                            Calculating...
+                            {hasBaseplateResults
+                              ? "Recalculating..."
+                              : "Calculating..."}
+                          </span>
+                        </>
+                      ) : needsRecalculate ? (
+                        <>
+                          <RotateCcw className="w-4 h-4" />
+                          <span className="hp:text-[11px] whitespace-nowrap">
+                            Recalculate
                           </span>
                         </>
                       ) : (
