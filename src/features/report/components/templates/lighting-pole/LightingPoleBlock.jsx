@@ -95,6 +95,124 @@ const formatAllowableStress = (val, fallback = "") => {
 };
 
 /**
+ * Ambil ekspresi di kanan tanda "=" dari object equation backend (`equations.fixLoad` / `equations.wind`)
+ * agar simbol kiri (`MwA1`, `MpA1`, `Mp1`, `Mp2`, `Mp3`) tetap mengikuti penomoran section FE.
+ */
+const extractEquationRhs = (eqObj) => {
+  const raw = typeof eqObj?.text === "string" ? eqObj.text.trim() : "";
+  if (!raw) return "";
+  const eqIdx = raw.indexOf("=");
+  return eqIdx !== -1 ? raw.slice(eqIdx + 1).trim() : raw;
+};
+
+/**
+ * Format ekspresi rumus mengikuti tipografi laporan Old JIL:
+ * - Titik kali memakai ・ (\u30FB) fullwidth tanpa spasi tambahan di kiri/kanan
+ * - Operator +, −, / rapat tanpa spasi berlebih (`P1・H1+P2・(H2+H3)/2`)
+ */
+const formatEquationExpression = (expr) =>
+  String(expr || "")
+    .replace(/\s*[·\u00B7]\s*/g, "\u30FB")
+    .replace(/\s*([+\-\u2212])\s*/g, "$1")
+    .replace(/\s*\/\s*/g, "/")
+    .trim();
+
+/**
+ * Pecah penjumlahan tingkat teratas ("+" di luar tanda kurung) agar pembungkusan baris
+ * hanya terjadi sebelum "+", tidak memotong isi tanda kurung seperti `(H2/2+H3+H4−H6)`.
+ */
+const splitTopLevelSumTerms = (expr) => {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (ch === "(" || ch === "{" || ch === "[") {
+      depth += 1;
+    } else if (ch === ")" || ch === "}" || ch === "]") {
+      depth = Math.max(0, depth - 1);
+    } else if (depth === 0 && ch === "+") {
+      parts.push(expr.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (start <= expr.length) {
+    parts.push(expr.slice(start));
+  }
+  return parts.map((p) => p.trim()).filter(Boolean);
+};
+
+const estimateEquationUnits = (str = "") =>
+  Array.from(String(str)).reduce(
+    (sum, ch) => sum + (/[\u3000-\u9FFF\uF900-\uFAFF\u2032]/.test(ch) ? 2 : 1),
+    0,
+  );
+
+/**
+ * Render baris momen (Gaya A):
+ * - Fallback bila `equations` tidak ada: `{lhs} = {hasil} N・m`
+ * - Rumus muat 1 baris: `{lhs} = {rhs} = {hasil} N・m`
+ * - Rumus sangat panjang: `{lhs} = {rhs}` (wrap bersih sebelum `+`), lalu baris berikutnya `= {hasil} N・m` sejajar di bawah `=`.
+ */
+const renderMomentEquation = (
+  lhs,
+  resultDisplay,
+  equationObj = null,
+  unit = "N・m",
+) => {
+  const rhsRaw = extractEquationRhs(equationObj);
+  const rhs = formatEquationExpression(rhsRaw);
+  const resultText = resultDisplay ? `${resultDisplay} ${unit}` : unit;
+
+  if (!rhs) {
+    return (
+      <div className="flex justify-start ml-[44px]">
+        <span className="mr-[4px]">{lhs} =</span>
+        <span>{resultText}</span>
+      </div>
+    );
+  }
+
+  const terms = splitTopLevelSumTerms(rhs);
+  const renderedTerms =
+    terms.length > 1
+      ? terms.map((term, idx) => (
+          <React.Fragment key={idx}>
+            {idx > 0 && <wbr />}
+            <span className={term.length <= 45 ? "inline-block" : undefined}>
+              {idx > 0 ? `+${term}` : term}
+            </span>
+          </React.Fragment>
+        ))
+      : rhs;
+
+  const fitsSingleLine =
+    estimateEquationUnits(`${lhs} = ${rhs} = ${resultText}`) <= 96;
+
+  if (fitsSingleLine) {
+    return (
+      <div className="flex justify-start items-baseline ml-[44px]">
+        <span className="mr-[4px] shrink-0">{lhs} =</span>
+        <span className="min-w-0">
+          {renderedTerms} = {resultText}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="ml-[44px] grid grid-cols-[auto_auto_minmax(0,1fr)] items-baseline">
+      <span className="whitespace-nowrap">{lhs}</span>
+      <span className="mx-[4px] whitespace-nowrap">=</span>
+      <div className="min-w-0 break-words">{renderedTerms}</div>
+      <span />
+      <span className="mx-[4px] whitespace-nowrap">=</span>
+      <span className="whitespace-nowrap">{resultText}</span>
+    </div>
+  );
+};
+
+/**
  * Simbol perkalian × ukuran proporsional & tepat di tengah vertikal terhadap angka (φ 175 × t 4.5),
  * konsisten di dalam flex (.page1-title / items-baseline), inline text, semua OS, dan Print PDF.
  */
@@ -4783,10 +4901,11 @@ export const createBlocks = (
                   固定時曲げモーメント
                 </span>
               </div>
-              <div className="flex justify-start ml-[44px]">
-                <span className="mr-[4px]">Mw{armVarSuffix} =</span>
-                <span>{armMwDisplay ? `${armMwDisplay} N・m` : "N・m"}</span>
-              </div>
+              {renderMomentEquation(
+                `Mw${armVarSuffix}`,
+                armMwDisplay,
+                arm?.equations?.fixLoad,
+              )}
             </div>
           </section>
         ),
@@ -4804,10 +4923,11 @@ export const createBlocks = (
                   風時曲げモーメント
                 </span>
               </div>
-              <div className="flex justify-start ml-[44px]">
-                <span className="mr-[4px]">Mp{armVarSuffix} =</span>
-                <span>{armMpDisplay ? `${armMpDisplay} N・m` : "N・m"}</span>
-              </div>
+              {renderMomentEquation(
+                `Mp${armVarSuffix}`,
+                armMpDisplay,
+                arm?.equations?.wind,
+              )}
             </div>
           </section>
         ),
@@ -5293,10 +5413,7 @@ export const createBlocks = (
                   風時曲げモーメント
                 </span>
               </div>
-              <div className="flex justify-start ml-[44px]">
-                <span className="mr-[4px]">Mp{suffix} =</span>
-                <span>{mpDisplay ? `${mpDisplay} N・m` : "N・m"}</span>
-              </div>
+              {renderMomentEquation(`Mp${suffix}`, mpDisplay, s?.equations?.wind)}
             </div>
           </section>
         ),
