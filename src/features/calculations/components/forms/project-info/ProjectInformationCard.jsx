@@ -22,6 +22,26 @@ const INPUT_CLASS =
 const READONLY_INPUT_CLASS =
   "w-full h-10 px-3 md:px-4 rounded border border-gray-200 bg-gray-100 text-gray-600 placeholder:text-gray-400 text-xs md:text-sm outline-none cursor-not-allowed";
 
+const SALESFORCE_BOX_CLASS =
+  "w-full sm:w-fit max-w-full p-4 sm:p-5 rounded border border-[#E91E63] bg-[#FFF0F5]";
+
+const SALESFORCE_LABEL_CLASS = "block text-xs md:text-sm text-[#AD1457] mb-1.5";
+
+const SALESFORCE_INPUT_CLASS =
+  "w-full h-10 px-3 md:px-4 rounded border border-[#E91E63] bg-white text-[#AD1457] placeholder:text-[#AD1457]/50 text-xs md:text-sm outline-none transition-all focus:border-[#D81B60] focus:ring-1 focus:ring-[#D81B60] disabled:bg-gray-100 disabled:text-gray-600 disabled:border-gray-300 disabled:cursor-not-allowed";
+
+const SALESFORCE_OK_BOX_CLASS =
+  "w-full sm:w-fit max-w-full p-4 sm:p-5 rounded border border-emerald-500 bg-emerald-50";
+
+const SALESFORCE_OK_LABEL_CLASS =
+  "block text-xs md:text-sm text-emerald-800 mb-1.5";
+
+const SALESFORCE_OK_READONLY_INPUT_CLASS =
+  "w-full h-10 px-3 md:px-4 rounded border border-emerald-500 bg-emerald-100/70 text-emerald-800 placeholder:text-emerald-800/50 text-xs md:text-sm outline-none cursor-not-allowed";
+
+const SALESFORCE_ACTION_BTN_CLASS =
+  "h-10 rounded text-xs md:text-sm font-medium bg-white hover:bg-[#eef2f6] text-[#0d3b66] border border-[#d0d7e2] hover:border-[#b8c2d1] shadow-sm transition-all flex items-center justify-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap";
+
 const DEFAULT_PROJECT_NO = "C260217";
 const DEFAULT_HISTORY_NO = "0";
 
@@ -255,17 +275,17 @@ export function ProjectInformationCard({
           }
         />
 
-        {/* ── SECTION 1: SALESFORCE INPUT (Neutral Gray Tone) ── */}
+        {/* ── SECTION 1: SALESFORCE INPUT ── */}
         {!showResultView ? (
           <form
             onSubmit={handleSubmitSearch}
-            className="w-full sm:w-fit max-w-full p-4 sm:p-5 rounded border border-gray-200 bg-gray-50/80 space-y-4"
+            className={`${SALESFORCE_BOX_CLASS} space-y-4`}
           >
             <div className="grid grid-cols-1 sm:grid-cols-[220px_160px_auto] gap-3 sm:gap-4 items-end">
               {/* Input 1: Project No */}
               <div>
-                <label className={LABEL_CLASS}>
-                  PJNO <span className="text-red-500 font-semibold">*</span>
+                <label className={SALESFORCE_LABEL_CLASS}>
+                  PJNO <span className="text-[#D81B60] font-semibold">*</span>
                 </label>
                 <input
                   type="text"
@@ -282,9 +302,9 @@ export function ProjectInformationCard({
                     }
                   }}
                   placeholder="e.g. EPJ100001"
-                  className={`${INPUT_CLASS} ${
+                  className={`${SALESFORCE_INPUT_CLASS} ${
                     searchValidationError.projectNo
-                      ? "!border-red-500 !bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                      ? "!border-[#D81B60] !bg-[#FCE4EC] ring-1 ring-[#D81B60] text-[#AD1457]"
                       : ""
                   }`}
                 />
@@ -292,9 +312,9 @@ export function ProjectInformationCard({
 
               {/* Input 2: History No */}
               <div>
-                <label className={LABEL_CLASS}>
+                <label className={SALESFORCE_LABEL_CLASS}>
                   History No.{" "}
-                  <span className="text-red-500 font-semibold">*</span>
+                  <span className="text-[#D81B60] font-semibold">*</span>
                 </label>
                 <input
                   type="text"
@@ -311,9 +331,9 @@ export function ProjectInformationCard({
                     }
                   }}
                   placeholder="e.g. 0"
-                  className={`${INPUT_CLASS} ${
+                  className={`${SALESFORCE_INPUT_CLASS} ${
                     searchValidationError.historyNo
-                      ? "!border-red-500 !bg-[#fff5f5] ring-1 ring-red-200 text-red-900"
+                      ? "!border-[#D81B60] !bg-[#FCE4EC] ring-1 ring-[#D81B60] text-[#AD1457]"
                       : ""
                   }`}
                 />
@@ -324,9 +344,9 @@ export function ProjectInformationCard({
                 <button
                   type="submit"
                   disabled={isFetching || isSavedToDb}
-                  className={`h-10 px-5 rounded text-xs md:text-sm font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap ${
+                  className={`${SALESFORCE_ACTION_BTN_CLASS} px-5 gap-2 ${
                     highlight
-                      ? "ring-2 !ring-[#3399cc] bg-[#e6f3fb] shadow-md"
+                      ? "ring-2 !border-[#3399cc] ring-[#3399cc]/40 !bg-[#e6f3fb] shadow-md"
                       : ""
                   }`}
                 >
@@ -358,60 +378,54 @@ export function ProjectInformationCard({
             </div>
 
             {combinedPreview && !isSavedToDb && (
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-[#AD1457]">
                 Search query:{" "}
-                <span className="font-mono font-medium text-[#0d3b66]">
+                <span className="font-mono font-medium text-[#AD1457]">
                   {combinedPreview}
                 </span>
               </p>
             )}
 
-            {/* Validation Error */}
-            {searchValidationError.message && (
-              <div className="px-3.5 py-2.5 rounded border border-red-200 bg-red-50 text-red-700 text-xs flex items-center gap-2">
+            {/* Validation / Fetch Error Alert */}
+            {(searchValidationError.message || fetchError) && (
+              <div className="px-3.5 py-2.5 rounded border border-slate-300 bg-white text-slate-800 text-xs flex items-center gap-2 shadow-2xs">
                 <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
-                <span>{searchValidationError.message}</span>
-              </div>
-            )}
-
-            {/* Not Found / Fetch Error Alert */}
-            {fetchError && !searchValidationError.message && (
-              <div className="px-3.5 py-2.5 rounded border border-red-200 bg-red-50 text-red-700 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
-                <span>{fetchError}</span>
+                <span>{searchValidationError.message || fetchError}</span>
               </div>
             )}
           </form>
         ) : (
           <>
-            {/* ── SECTION 1 (READ-ONLY): SALESFORCE INPUT SUMMARY (Neutral Gray Tone) ── */}
-            <div className="w-full sm:w-fit max-w-full p-4 sm:p-5 rounded border border-gray-200 bg-gray-50/80 mb-6">
+            {/* ── SECTION 1 (READ-ONLY): SALESFORCE INPUT SUMMARY (OK / Found State) ── */}
+            <div className={`${SALESFORCE_OK_BOX_CLASS} mb-6`}>
               <div className="grid grid-cols-1 sm:grid-cols-[220px_160px_auto] gap-3 sm:gap-4 items-end">
                 <div>
-                  <label className={LABEL_CLASS}>PJNO</label>
+                  <label className={SALESFORCE_OK_LABEL_CLASS}>PJNO</label>
                   <input
                     type="text"
                     readOnly
                     tabIndex={-1}
                     value={projectInfo?.projectNo || ""}
-                    className={READONLY_INPUT_CLASS}
+                    className={SALESFORCE_OK_READONLY_INPUT_CLASS}
                   />
                 </div>
                 <div>
-                  <label className={LABEL_CLASS}>History No.</label>
+                  <label className={SALESFORCE_OK_LABEL_CLASS}>
+                    History No.
+                  </label>
                   <input
                     type="text"
                     readOnly
                     tabIndex={-1}
                     value={projectInfo?.historyNo || ""}
-                    className={READONLY_INPUT_CLASS}
+                    className={SALESFORCE_OK_READONLY_INPUT_CLASS}
                   />
                 </div>
                 {!isSavedToDb && (
                   <button
                     type="button"
                     onClick={handleStartEdit}
-                    className="h-10 px-4 rounded text-xs md:text-sm font-medium bg-white hover:bg-[#eef2f6] text-[#0d3b66] border border-[#d0d7e2] hover:border-[#b8c2d1] shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className={`${SALESFORCE_ACTION_BTN_CLASS} px-4 gap-1.5`}
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     <span>Edit</span>
