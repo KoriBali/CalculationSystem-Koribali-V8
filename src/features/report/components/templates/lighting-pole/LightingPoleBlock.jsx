@@ -5470,6 +5470,17 @@ export const createBlocks = (
           s.bendingMomentNm !== ""
             ? toFixed1(s.bendingMomentNm)
             : "";
+        const extraMomentTerms = [
+          sectionHasOhw ? `MT${suffix}` : null,
+          sectionHasArm ? `Mw${suffix}` : null,
+        ].filter(Boolean);
+        const useCurlyOuter = sectionHasOhw || extraMomentTerms.length > 1;
+        const openBrace = useCurlyOuter ? "{" : "(";
+        const closeBrace = useCurlyOuter ? "}" : ")";
+        const extraMomentExpr =
+          extraMomentTerms.length > 1
+            ? `(${extraMomentTerms.join("+")})`
+            : extraMomentTerms[0];
 
         blocks.push({
           id: `c2-mmax-${suffix}`,
@@ -5484,31 +5495,11 @@ export const createBlocks = (
                 </div>
                 <div className="flex justify-start ml-[44px]">
                   <span className="mr-[4px]">
-                    Mmax{suffix} ={" "}
-                    {sectionHasArm && sectionHasOhw ? (
-                      <>
-                        {"{"}Mw{suffix}
-                        <sup>2</sup>+Mp{suffix}
-                        <sup>2</sup>+MT{suffix}
-                        <sup>2</sup>
-                        {"}"}
-                        <sup>0.5</sup> =
-                      </>
-                    ) : sectionHasArm ? (
-                      <>
-                        (Mw{suffix}
-                        <sup>2</sup>+Mp{suffix}
-                        <sup>2</sup>)<sup>0.5</sup> =
-                      </>
-                    ) : (
-                      <>
-                        {"{"}Mp{suffix}
-                        <sup>2</sup>+MT{suffix}
-                        <sup>2</sup>
-                        {"}"}
-                        <sup>0.5</sup> =
-                      </>
-                    )}
+                    Mmax{suffix} = {openBrace}Mp{suffix}
+                    <sup>2</sup>+{extraMomentExpr}
+                    <sup>2</sup>
+                    {closeBrace}
+                    <sup>0.5</sup> =
                   </span>
                   <span>{mmaxDisplay ? `${mmaxDisplay} N・m` : "N・m"}</span>
                 </div>
