@@ -168,7 +168,7 @@ const renderMomentEquation = (
     return (
       <div className="flex justify-start ml-[44px]">
         <span className="mr-[4px]">{lhs} =</span>
-        <span>{resultText}</span>
+        <span className="whitespace-nowrap">{resultText}</span>
       </div>
     );
   }
@@ -186,16 +186,22 @@ const renderMomentEquation = (
         ))
       : rhs;
 
+  // Batas 90 unit agar rumus panjang yang masih muat (mis. 7 suku ~88 unit) tetap 1 baris;
+  // bungkus "= hasil satuan" sebagai satu unit whitespace-nowrap supaya nilai & N・m tidak pernah terpisah baris.
   const fitsSingleLine =
-    estimateEquationUnits(`${lhs} = ${rhs} = ${resultText}`) <= 96;
+    estimateEquationUnits(`${lhs} = ${rhs} = ${resultText}`) <= 90;
 
   if (fitsSingleLine) {
     return (
-      <div className="flex justify-start items-baseline ml-[44px]">
-        <span className="mr-[4px] shrink-0">{lhs} =</span>
-        <span className="min-w-0">
-          {renderedTerms} = {resultText}
-        </span>
+      <div className="ml-[44px] grid grid-cols-[auto_auto_minmax(0,1fr)] items-baseline">
+        <span className="whitespace-nowrap">{lhs}</span>
+        <span className="mx-[4px] whitespace-nowrap">=</span>
+        <div className="min-w-0">
+          {renderedTerms}{" "}
+          <span className="inline-block whitespace-nowrap">
+            = {resultText}
+          </span>
+        </div>
       </div>
     );
   }
