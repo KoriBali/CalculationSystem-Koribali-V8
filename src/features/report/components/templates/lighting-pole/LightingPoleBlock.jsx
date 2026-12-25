@@ -5474,9 +5474,6 @@ export const createBlocks = (
           sectionHasOhw ? `MT${suffix}` : null,
           sectionHasArm ? `Mw${suffix}` : null,
         ].filter(Boolean);
-        const useCurlyOuter = sectionHasOhw || extraMomentTerms.length > 1;
-        const openBrace = useCurlyOuter ? "{" : "(";
-        const closeBrace = useCurlyOuter ? "}" : ")";
         const extraMomentExpr =
           extraMomentTerms.length > 1
             ? `(${extraMomentTerms.join("+")})`
@@ -5495,10 +5492,10 @@ export const createBlocks = (
                 </div>
                 <div className="flex justify-start ml-[44px]">
                   <span className="mr-[4px]">
-                    Mmax{suffix} = {openBrace}Mp{suffix}
+                    Mmax{suffix} = {"{"}Mp{suffix}
                     <sup>2</sup>+{extraMomentExpr}
                     <sup>2</sup>
-                    {closeBrace}
+                    {"}"}
                     <sup>0.5</sup> =
                   </span>
                   <span>{mmaxDisplay ? `${mmaxDisplay} N・m` : "N・m"}</span>
