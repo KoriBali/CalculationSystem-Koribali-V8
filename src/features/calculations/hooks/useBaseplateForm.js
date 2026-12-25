@@ -10,6 +10,9 @@ import { computeBaseplateFingerprint } from "../utils/calculationFingerprint";
 import {
   STANDARD_BASEPLATE_TYPE,
   STANDARD_FOUR_RIB_TYPE,
+  STANDARD_EIGHT_RIB_FOUR_BOLT_TYPE,
+  STANDARD_EIGHT_RIB_TYPE,
+  STANDARD_ROUND_FOUR_RIB_TYPE,
 } from "../constants/standardPoleDefaults";
 
 import * as Utils from "../utils";
@@ -81,6 +84,77 @@ export function useBaseplateForm() {
       },
   );
 
+  // 8 Rib 4 Bolt type input state (independent from 8 Rib 8 Bolt)
+  const [eightRibFourBoltType, setEightRibFourBoltType] = useProjectStorage(
+    projectType,
+    "eightRibFourBoltType",
+    isStandard
+      ? STANDARD_EIGHT_RIB_FOUR_BOLT_TYPE
+      : {
+          bpWidthEW: "",
+          bpWidthNS: "",
+          anchorPitchEW: "",
+          anchorPitchNS: "",
+          anchorDia: "",
+          anchorCount: "",
+          anchorCountTension: "",
+          ribAngle: "",
+          bpThickness: "",
+          ribHeight: "",
+          ribScallop: "",
+          weldLeg: "",
+          ribLength: "",
+          ribThickness: "",
+        },
+  );
+
+  // 8 Rib 8 Bolt type input state
+  const [eightRibType, setEightRibType] = useProjectStorage(
+    projectType,
+    "eightRibType",
+    isStandard
+      ? STANDARD_EIGHT_RIB_TYPE
+      : {
+          bpWidthEW: "",
+          bpWidthNS: "",
+          anchorPitchEW: "",
+          anchorPitchNS: "",
+          anchorDia: "",
+          anchorCount: "",
+          anchorCountTension: "",
+          ribAngle: "",
+          bpThickness: "",
+          ribHeight: "",
+          ribScallop: "",
+          weldLeg: "",
+          ribLength: "",
+          ribThickness: "",
+        },
+  );
+
+  // Round 4 Rib 4 Bolt type input state
+  const [roundFourRibFourBoltType, setRoundFourRibFourBoltType] =
+    useProjectStorage(
+      projectType,
+      "roundFourRibFourBoltType",
+      isStandard
+        ? STANDARD_ROUND_FOUR_RIB_TYPE
+        : {
+            bpDiameter: "",
+            anchorPitchEW: "",
+            anchorPitchNS: "",
+            anchorDia: "",
+            anchorCount: "",
+            anchorCountTension: "",
+            bpThickness: "",
+            ribHeight: "",
+            ribScallop: "",
+            weldLeg: "",
+            ribLength: "",
+            ribThickness: "",
+          },
+    );
+
   // Auto-select 4 Rib, default Concrete Strength (18), and auto-fill defaults for Standard Pole
   useEffect(() => {
     setBaseplateType((prev) => {
@@ -100,97 +174,39 @@ export function useBaseplateForm() {
       return prev;
     });
     if (isStandard) {
-      setFourRibType((prev) => {
-        if (!prev?.bpWidthEW && !prev?.anchorPitchEW) {
-          return {
-            ...prev,
-            bpWidthEW: prev?.bpWidthEW || STANDARD_FOUR_RIB_TYPE.bpWidthEW,
-            bpWidthNS: prev?.bpWidthNS || STANDARD_FOUR_RIB_TYPE.bpWidthNS,
-            anchorPitchEW:
-              prev?.anchorPitchEW || STANDARD_FOUR_RIB_TYPE.anchorPitchEW,
-            anchorPitchNS:
-              prev?.anchorPitchNS || STANDARD_FOUR_RIB_TYPE.anchorPitchNS,
-            anchorDia: prev?.anchorDia || STANDARD_FOUR_RIB_TYPE.anchorDia,
-            anchorCount:
-              prev?.anchorCount || STANDARD_FOUR_RIB_TYPE.anchorCount,
-            anchorCountTension:
-              prev?.anchorCountTension ||
-              STANDARD_FOUR_RIB_TYPE.anchorCountTension,
-            bpThickness:
-              prev?.bpThickness || STANDARD_FOUR_RIB_TYPE.bpThickness,
-            ribHeight: prev?.ribHeight || STANDARD_FOUR_RIB_TYPE.ribHeight,
-            weldLeg: prev?.weldLeg || STANDARD_FOUR_RIB_TYPE.weldLeg,
-            ribScallop: prev?.ribScallop || STANDARD_FOUR_RIB_TYPE.ribScallop,
-            ribLength: prev?.ribLength || STANDARD_FOUR_RIB_TYPE.ribLength,
-            ribThickness:
-              prev?.ribThickness || STANDARD_FOUR_RIB_TYPE.ribThickness,
-          };
+      const backfillWhenEmpty = (prev, defaults, primaryKey = "bpWidthEW") => {
+        if (!prev?.[primaryKey] && !prev?.anchorPitchEW) {
+          const merged = { ...(prev || {}) };
+          Object.keys(defaults).forEach((key) => {
+            if (!merged[key]) {
+              merged[key] = defaults[key];
+            }
+          });
+          return merged;
         }
         return prev;
-      });
+      };
+      setFourRibType((prev) =>
+        backfillWhenEmpty(prev, STANDARD_FOUR_RIB_TYPE),
+      );
+      setEightRibFourBoltType((prev) =>
+        backfillWhenEmpty(prev, STANDARD_EIGHT_RIB_FOUR_BOLT_TYPE),
+      );
+      setEightRibType((prev) =>
+        backfillWhenEmpty(prev, STANDARD_EIGHT_RIB_TYPE),
+      );
+      setRoundFourRibFourBoltType((prev) =>
+        backfillWhenEmpty(prev, STANDARD_ROUND_FOUR_RIB_TYPE, "bpDiameter"),
+      );
     }
-  }, [isStandard, setBaseplateType, setFourRibType]);
-
-  // 8 Rib 4 Bolt type input state (independent from 8 Rib 8 Bolt)
-  const [eightRibFourBoltType, setEightRibFourBoltType] = useProjectStorage(
-    projectType,
-    "eightRibFourBoltType",
-    {
-      bpWidthEW: "",
-      bpWidthNS: "",
-      anchorPitchEW: "",
-      anchorPitchNS: "",
-      anchorDia: "",
-      anchorCount: "",
-      anchorCountTension: "",
-      ribAngle: "",
-      bpThickness: "",
-      ribHeight: "",
-      ribScallop: "",
-      weldLeg: "",
-      ribLength: "",
-      ribThickness: "",
-    },
-  );
-
-  // 8 Rib 8 Bolt type input state
-  const [eightRibType, setEightRibType] = useProjectStorage(
-    projectType,
-    "eightRibType",
-    {
-      bpWidthEW: "",
-      bpWidthNS: "",
-      anchorPitchEW: "",
-      anchorPitchNS: "",
-      anchorDia: "",
-      anchorCount: "",
-      anchorCountTension: "",
-      ribAngle: "",
-      bpThickness: "",
-      ribHeight: "",
-      ribScallop: "",
-      weldLeg: "",
-      ribLength: "",
-      ribThickness: "",
-    },
-  );
-
-  // Round 4 Rib 4 Bolt type input state
-  const [roundFourRibFourBoltType, setRoundFourRibFourBoltType] =
-    useProjectStorage(projectType, "roundFourRibFourBoltType", {
-      bpDiameter: "",
-      anchorPitchEW: "",
-      anchorPitchNS: "",
-      anchorDia: "",
-      anchorCount: "",
-      anchorCountTension: "",
-      bpThickness: "",
-      ribHeight: "",
-      ribScallop: "",
-      weldLeg: "",
-      ribLength: "",
-      ribThickness: "",
-    });
+  }, [
+    isStandard,
+    setBaseplateType,
+    setFourRibType,
+    setEightRibFourBoltType,
+    setEightRibType,
+    setRoundFourRibFourBoltType,
+  ]);
 
   // Calculated result state
   const [calculatedBaseplate, setCalculatedBaseplate] = useProjectStorage(

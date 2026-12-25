@@ -15,7 +15,7 @@ const ROUND_CAISSON_DIAGRAM_VIEWS = [
       {
         code: "A",
         fieldKey: "foundationWidthY",
-        label: "Foundation Width",
+        label: "Foundation Diameter",
         unit: "mm",
         x: 12,
         y: 61,
@@ -51,7 +51,7 @@ const ROUND_CAISSON_MOBILE_SECTIONS = [
       {
         id: "foundationWidthY",
         code: "A",
-        label: "Foundation Width",
+        label: "Foundation Diameter",
         unit: "mm",
       },
     ],
@@ -128,13 +128,13 @@ function RoundCaissonDiagramCard({
               className="w-auto h-[175px] sm:h-[200px] xl:h-[175px] 2xl:h-[200px] block select-none"
             />
 
-            {/* Foundation Width — left of blue arrow, label right-aligned */}
+            {/* Foundation Diameter — left of blue arrow, label right-aligned */}
             <div className="absolute top-[61%] left-[-12%] -translate-x-1/2 -translate-y-1/2 w-[120px] xl:w-[126px] 2xl:w-[140px] flex flex-col items-end">
               <label
                 htmlFor={`${idPrefix}foundationWidthY`}
                 className="block text-xs md:text-sm text-gray-700 mb-1 whitespace-nowrap text-right"
               >
-                Foundation Width
+                Foundation Diameter
                 {!isRec && isRequired && (
                   <span className="text-red-500 ml-1 font-semibold">*</span>
                 )}
@@ -295,7 +295,7 @@ export function RoundCaissonTypeForm({
             <div className="grid grid-cols-2 gap-2 text-xs">
               {[
                 {
-                  label: "Foundation Width",
+                  label: "Foundation Diameter",
                   val: recommendedInputs.foundationWidthY,
                 },
                 {

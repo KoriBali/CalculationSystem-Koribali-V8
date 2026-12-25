@@ -500,7 +500,7 @@ export function EightRibTypeForm({
               </div>
 
               {/* Rib Plate Thickness */}
-              <div className="absolute top-[10%] sm:top-[23%] xl:top-[16%] -right-[150px] sm:-right-[155px] xl:-right-[215px] -translate-x-1/2">
+              <div className="absolute top-[10%] sm:top-[23%] xl:top-[16%] -right-[185px] sm:-right-[195px] xl:-right-[215px] -translate-x-1/2">
                 <label className="block text-xs md:text-sm text-gray-700 mb-1">
                   Rib Plate Thickness <span className="text-red-500 ml-1 font-semibold">*</span>
                 </label>

@@ -67,7 +67,7 @@ export async function validateFoundation({
       roundCaisson,
     );
     const manualErrors = validateRequiredManualFields(roundCaisson, [
-      { key: "foundationWidthY", label: "Foundation Width" },
+      { key: "foundationWidthY", label: "Foundation Diameter" },
       { key: "embedmentDepth", label: "Embedment Depth" },
     ]);
 

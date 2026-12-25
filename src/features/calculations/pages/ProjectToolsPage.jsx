@@ -44,8 +44,13 @@ import { resolveStandardHeightId } from "../services/poleStandardService";
 import {
   STANDARD_OPENING_TYPE,
   STANDARD_BOX_TYPE,
+  STANDARD_R_TYPE,
+  STANDARD_SMART_TYPE,
   STANDARD_BASEPLATE_TYPE,
   STANDARD_FOUR_RIB_TYPE,
+  STANDARD_EIGHT_RIB_FOUR_BOLT_TYPE,
+  STANDARD_EIGHT_RIB_TYPE,
+  STANDARD_ROUND_FOUR_RIB_TYPE,
   STANDARD_FOUNDATION_TYPE,
   STANDARD_SQUARE_CAISSON,
   STANDARD_ROUND_CAISSON,
@@ -938,8 +943,14 @@ export default function ProjectToolsPage() {
           "lighting-project_boxType",
           JSON.stringify(STANDARD_BOX_TYPE),
         );
-        sessionStorage.removeItem("lighting-project_rType");
-        sessionStorage.removeItem("lighting-project_smartType");
+        sessionStorage.setItem(
+          "lighting-project_rType",
+          JSON.stringify(STANDARD_R_TYPE),
+        );
+        sessionStorage.setItem(
+          "lighting-project_smartType",
+          JSON.stringify(STANDARD_SMART_TYPE),
+        );
         sessionStorage.removeItem("lighting-project_calculatedOp");
         sessionStorage.removeItem("lighting-project_isCalculatedOp");
         sessionStorage.removeItem("lighting-project_showResultsOp");
@@ -947,9 +958,6 @@ export default function ProjectToolsPage() {
         sessionStorage.removeItem("lighting-project_calculatedBaseplate");
         sessionStorage.removeItem("lighting-project_isCalculatedBp");
         sessionStorage.removeItem("lighting-project_showResultsBaseplate");
-        sessionStorage.removeItem("lighting-project_eightRibFourBoltType");
-        sessionStorage.removeItem("lighting-project_eightRibType");
-        sessionStorage.removeItem("lighting-project_roundFourRibFourBoltType");
         if (!isEmbedment) {
           sessionStorage.setItem(
             "lighting-project_baseplateType",
@@ -959,9 +967,24 @@ export default function ProjectToolsPage() {
             "lighting-project_fourRibType",
             JSON.stringify(STANDARD_FOUR_RIB_TYPE),
           );
+          sessionStorage.setItem(
+            "lighting-project_eightRibFourBoltType",
+            JSON.stringify(STANDARD_EIGHT_RIB_FOUR_BOLT_TYPE),
+          );
+          sessionStorage.setItem(
+            "lighting-project_eightRibType",
+            JSON.stringify(STANDARD_EIGHT_RIB_TYPE),
+          );
+          sessionStorage.setItem(
+            "lighting-project_roundFourRibFourBoltType",
+            JSON.stringify(STANDARD_ROUND_FOUR_RIB_TYPE),
+          );
         } else {
           sessionStorage.removeItem("lighting-project_baseplateType");
           sessionStorage.removeItem("lighting-project_fourRibType");
+          sessionStorage.removeItem("lighting-project_eightRibFourBoltType");
+          sessionStorage.removeItem("lighting-project_eightRibType");
+          sessionStorage.removeItem("lighting-project_roundFourRibFourBoltType");
         }
 
         // Default Foundation state for Standard mode (both Embedment & non-Embedment)

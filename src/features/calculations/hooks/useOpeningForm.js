@@ -11,6 +11,8 @@ import { computeOpeningFingerprint } from "../utils/calculationFingerprint";
 import {
   STANDARD_OPENING_TYPE,
   STANDARD_BOX_TYPE,
+  STANDARD_R_TYPE,
+  STANDARD_SMART_TYPE,
 } from "../constants/standardPoleDefaults";
 
 // ─── CONSTANTS ───────────────────────────────────────────────────────────────
@@ -85,7 +87,38 @@ export function useOpeningForm() {
         },
   );
 
-  // Auto-select Box Type and auto-fill defaults for Standard Pole
+  // R type dimension inputs
+  const [rType, setRType] = useProjectStorage(
+    projectType,
+    "rType",
+    isStandard
+      ? STANDARD_R_TYPE
+      : {
+          opWidth: "",
+          opSurfaceHeight: "",
+          opLength: "",
+          openingDirection: "",
+        },
+  );
+
+  // Smart type dimension inputs
+  const [smartType, setSmartType] = useProjectStorage(
+    projectType,
+    "smartType",
+    isStandard
+      ? STANDARD_SMART_TYPE
+      : {
+          opWidth: "",
+          opSurfaceHeight: "",
+          opLength: "",
+          flatBarThickness: "",
+          flatBarLength: "",
+          flatBarDistance: "",
+          openingDirection: "",
+        },
+  );
+
+  // Auto-select Box Type and auto-fill Box/R/Smart defaults for Standard Pole
   useEffect(() => {
     if (isStandard) {
       setOpeningType((prev) => {
@@ -125,31 +158,45 @@ export function useOpeningForm() {
         }
         return prev;
       });
+      setRType((prev) => {
+        if (!prev?.opWidth && !prev?.opSurfaceHeight && !prev?.opLength) {
+          return {
+            ...prev,
+            opWidth: prev?.opWidth || STANDARD_R_TYPE.opWidth,
+            opSurfaceHeight:
+              prev?.opSurfaceHeight || STANDARD_R_TYPE.opSurfaceHeight,
+            opLength: prev?.opLength || STANDARD_R_TYPE.opLength,
+          };
+        }
+        return prev;
+      });
+      setSmartType((prev) => {
+        if (
+          !prev?.opWidth &&
+          !prev?.opSurfaceHeight &&
+          !prev?.opLength &&
+          !prev?.flatBarThickness &&
+          !prev?.flatBarLength &&
+          !prev?.flatBarDistance
+        ) {
+          return {
+            ...prev,
+            flatBarLength:
+              prev?.flatBarLength || STANDARD_SMART_TYPE.flatBarLength,
+            flatBarDistance:
+              prev?.flatBarDistance || STANDARD_SMART_TYPE.flatBarDistance,
+            opWidth: prev?.opWidth || STANDARD_SMART_TYPE.opWidth,
+            flatBarThickness:
+              prev?.flatBarThickness || STANDARD_SMART_TYPE.flatBarThickness,
+            opLength: prev?.opLength || STANDARD_SMART_TYPE.opLength,
+            opSurfaceHeight:
+              prev?.opSurfaceHeight || STANDARD_SMART_TYPE.opSurfaceHeight,
+          };
+        }
+        return prev;
+      });
     }
-  }, [isStandard, setOpeningType, setBoxType]);
-
-  // R type dimension inputs
-  const [rType, setRType] = useProjectStorage(projectType, "rType", {
-    opWidth: "",
-    opSurfaceHeight: "",
-    opLength: "",
-    openingDirection: "",
-  });
-
-  // Smart type dimension inputs
-  const [smartType, setSmartType] = useProjectStorage(
-    projectType,
-    "smartType",
-    {
-      opWidth: "",
-      opSurfaceHeight: "",
-      opLength: "",
-      flatBarThickness: "",
-      flatBarLength: "",
-      flatBarDistance: "",
-      openingDirection: "",
-    },
-  );
+  }, [isStandard, setOpeningType, setBoxType, setRType, setSmartType]);
 
   // Calculated result — persisted so result survives reload
   const [calculatedOp, setCalculatedOp] = useProjectStorage(

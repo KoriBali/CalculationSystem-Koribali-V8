@@ -21,7 +21,7 @@ const optionalNumberField = (label) =>
 
 export const RoundCaissonTypeSchema = yup.object({
   foundationWidthX: optionalNumberField("Foundation Width (X)"),
-  foundationWidthY: optionalNumberField("Foundation Width"),
+  foundationWidthY: optionalNumberField("Foundation Diameter"),
   embedmentDepth: optionalNumberField("Embedment Depth"),
   nValue: requiredNumberField("N Value"),
   yValue: requiredNumberField("γ Value"),
