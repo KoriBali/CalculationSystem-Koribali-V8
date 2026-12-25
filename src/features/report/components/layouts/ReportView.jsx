@@ -101,6 +101,9 @@ import {
 import { buildBaseplatesPayload } from "../../../calculations/logic/baseplate/baseplateCalculation";
 import { forgetProjectToolsPath } from "../../../calculations/utils/requestsLastPath";
 
+// Temporary toggle to hide PDF export buttons while layout/export is deferred.
+const SHOW_EXPORT_PDF_BUTTON = false;
+
 // ─── COMPONENT ───────────────────────────────────────────────────────────────
 
 export function ReportView() {
@@ -2182,145 +2185,151 @@ export function ReportView() {
   return (
     <div className="w-full max-w-[1440px] mx-auto min-h-screen bg-gray-50">
       {/* Navigation / Action bar — hidden on print */}
-      <div
-        className={
-          isProjectTools
-            ? "print:hidden border-b border-slate-200 bg-white/80"
-            : "print:hidden border-b border-[#0d3b66]"
-        }
-      >
-        <div className="mx-auto px-4 sm:px-6 py-2.5 sm:py-3">
-          <div
-            className={`flex items-center gap-2 sm:gap-4 overflow-x-auto scrollbar-none ${
-              isProjectTools ? "justify-end" : "justify-between"
-            }`}
-          >
-            {/* Back Buttons (legacy project flow only; Project Tools uses the unified sticky header tabs) */}
-            {!isProjectTools && (
-              <div className="flex items-center gap-2 shrink-0">
-                <>
-                  <button
-                    onClick={onBackRequest}
-                    className="h-9 px-3 sm:px-4 rounded font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] text-xs sm:text-sm ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-xs transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                    title="Back to Project Detail"
-                  >
-                    <ArrowLeft className="w-4 h-4 shrink-0" />
-                    <span className="hidden xl:inline">
-                      Back to Project Detail
-                    </span>
-                    <span className="hidden sm:inline xl:hidden">
-                      Project Detail
-                    </span>
-                    <span className="sm:hidden">Back</span>
-                  </button>
-
-                  {draftId && (
+      {(!isProjectTools || SHOW_EXPORT_PDF_BUTTON || !isProjectSubmitted) && (
+        <div
+          className={
+            isProjectTools
+              ? "print:hidden border-b border-slate-200 bg-white/80"
+              : "print:hidden border-b border-[#0d3b66]"
+          }
+        >
+          <div className="mx-auto px-4 sm:px-6 py-2.5 sm:py-3">
+            <div
+              className={`flex items-center gap-2 sm:gap-4 overflow-x-auto scrollbar-none ${
+                isProjectTools ? "justify-end" : "justify-between"
+              }`}
+            >
+              {/* Back Buttons (legacy project flow only; Project Tools uses the unified sticky header tabs) */}
+              {!isProjectTools && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <>
                     <button
-                      onClick={onBackCalculation}
-                      className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded shadow-sm transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
-                      title="Back to Calculation Form"
+                      onClick={onBackRequest}
+                      className="h-9 px-3 sm:px-4 rounded font-medium bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] text-xs sm:text-sm ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] shadow-xs transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                      title="Back to Project Detail"
                     >
-                      <Calculator className="w-4 h-4 shrink-0" />
-                      <span className="hidden md:inline">Calculation</span>
-                      <span className="md:hidden">Calc</span>
-                    </button>
-                  )}
-                </>
-              </div>
-            )}
-
-            {/* Actions */}
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-              {isProjectTools ? (
-                <>
-                  <button
-                    onClick={handlePrint}
-                    title="Export PDF"
-                    className="h-10 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
-                  >
-                    <Download className="w-4 h-4 shrink-0" />
-                    <span className="hidden sm:inline">Export to PDF</span>
-                    <span className="sm:hidden">PDF</span>
-                  </button>
-
-                  {!isProjectSubmitted && (
-                    <button
-                      type="button"
-                      onClick={handleClickSubmitProject}
-                      disabled={isSubmittingProject}
-                      title={
-                        salesforceProjectInfo?.requestId
-                          ? `Submit calculation for check under project ${salesforceProjectLabel}`
-                          : "Link Salesforce data first before submitting for check"
-                      }
-                      className="h-10 px-3.5 sm:px-4 text-xs sm:text-sm bg-[#0d3b66] hover:bg-[#0a2e50] text-white rounded transition-all shadow-sm flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium disabled:opacity-60 disabled:cursor-not-allowed"
-                    >
-                      {isSubmittingProject ? (
-                        <>
-                          <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
-                          <span>Submitting...</span>
-                        </>
-                      ) : (
-                        <>
-                          <SendHorizontal className="w-4 h-4 shrink-0" />
-                          <span className="hidden sm:inline">
-                            Submit for Check
-                          </span>
-                          <span className="sm:hidden">Submit</span>
-                        </>
-                      )}
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  {!isReadOnly && (
-                    <button
-                      onClick={() => setShowEditCoverModal(true)}
-                      title="Edit Report Cover Information"
-                      className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-white text-[#0d3b66] border border-[#0d3b66] rounded hover:bg-blue-50 transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
-                    >
-                      <FileEdit className="w-4 h-4 text-[#0d3b66] shrink-0" />
+                      <ArrowLeft className="w-4 h-4 shrink-0" />
                       <span className="hidden xl:inline">
-                        Edit Cover Information
+                        Back to Project Detail
                       </span>
-                      <span className="hidden md:inline xl:hidden">
-                        Edit Cover
+                      <span className="hidden sm:inline xl:hidden">
+                        Project Detail
                       </span>
-                      <span className="md:hidden">Cover</span>
+                      <span className="sm:hidden">Back</span>
                     </button>
-                  )}
 
-                  <button
-                    onClick={handlePrint}
-                    title="Export PDF"
-                    className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
-                  >
-                    <Download className="w-4 h-4 shrink-0" />
-                    <span className="hidden sm:inline">Export PDF</span>
-                    <span className="sm:hidden">PDF</span>
-                  </button>
-
-                  {!isReadOnly && draftId && (
-                    <button
-                      onClick={() => setShowDbModal(true)}
-                      title="Save calculations and submit case as Ready for Check"
-                      className="h-9 px-3.5 sm:px-5 text-xs sm:text-sm bg-gradient-to-r from-[#0d3b66] to-[#1a5a92] text-white rounded hover:brightness-110 transition-all shadow-sm flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
-                    >
-                      <SendHorizontal className="w-4 h-4 shrink-0" />
-                      <span className="hidden xl:inline">Ready for Check</span>
-                      <span className="hidden md:inline xl:hidden">
-                        Ready for Check
-                      </span>
-                      <span className="md:hidden">Ready</span>
-                    </button>
-                  )}
-                </>
+                    {draftId && (
+                      <button
+                        onClick={onBackCalculation}
+                        className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded shadow-sm transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                        title="Back to Calculation Form"
+                      >
+                        <Calculator className="w-4 h-4 shrink-0" />
+                        <span className="hidden md:inline">Calculation</span>
+                        <span className="md:hidden">Calc</span>
+                      </button>
+                    )}
+                  </>
+                </div>
               )}
+
+              {/* Actions */}
+              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                {isProjectTools ? (
+                  <>
+                    {SHOW_EXPORT_PDF_BUTTON && (
+                      <button
+                        onClick={handlePrint}
+                        title="Export PDF"
+                        className="h-10 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                      >
+                        <Download className="w-4 h-4 shrink-0" />
+                        <span className="hidden sm:inline">Export to PDF</span>
+                        <span className="sm:hidden">PDF</span>
+                      </button>
+                    )}
+
+                    {!isProjectSubmitted && (
+                      <button
+                        type="button"
+                        onClick={handleClickSubmitProject}
+                        disabled={isSubmittingProject}
+                        title={
+                          salesforceProjectInfo?.requestId
+                            ? `Submit calculation for check under project ${salesforceProjectLabel}`
+                            : "Link Salesforce data first before submitting for check"
+                        }
+                        className="h-10 px-3.5 sm:px-4 text-xs sm:text-sm bg-[#0d3b66] hover:bg-[#0a2e50] text-white rounded transition-all shadow-sm flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+                      >
+                        {isSubmittingProject ? (
+                          <>
+                            <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+                            <span>Submitting...</span>
+                          </>
+                        ) : (
+                          <>
+                            <SendHorizontal className="w-4 h-4 shrink-0" />
+                            <span className="hidden sm:inline">
+                              Submit for Check
+                            </span>
+                            <span className="sm:hidden">Submit</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {!isReadOnly && (
+                      <button
+                        onClick={() => setShowEditCoverModal(true)}
+                        title="Edit Report Cover Information"
+                        className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-white text-[#0d3b66] border border-[#0d3b66] rounded hover:bg-blue-50 transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                      >
+                        <FileEdit className="w-4 h-4 text-[#0d3b66] shrink-0" />
+                        <span className="hidden xl:inline">
+                          Edit Cover Information
+                        </span>
+                        <span className="hidden md:inline xl:hidden">
+                          Edit Cover
+                        </span>
+                        <span className="md:hidden">Cover</span>
+                      </button>
+                    )}
+
+                    {SHOW_EXPORT_PDF_BUTTON && (
+                      <button
+                        onClick={handlePrint}
+                        title="Export PDF"
+                        className="h-9 px-3 sm:px-4 text-xs sm:text-sm bg-[#eef2f6] hover:bg-[#e2e8f0] text-[#0d3b66] ring-1 ring-inset ring-[#d0d7e2] hover:ring-[#b8c2d1] rounded transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                      >
+                        <Download className="w-4 h-4 shrink-0" />
+                        <span className="hidden sm:inline">Export PDF</span>
+                        <span className="sm:hidden">PDF</span>
+                      </button>
+                    )}
+
+                    {!isReadOnly && draftId && (
+                      <button
+                        onClick={() => setShowDbModal(true)}
+                        title="Save calculations and submit case as Ready for Check"
+                        className="h-9 px-3.5 sm:px-5 text-xs sm:text-sm bg-gradient-to-r from-[#0d3b66] to-[#1a5a92] text-white rounded hover:brightness-110 transition-all shadow-sm flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer font-medium"
+                      >
+                        <SendHorizontal className="w-4 h-4 shrink-0" />
+                        <span className="hidden xl:inline">Ready for Check</span>
+                        <span className="hidden md:inline xl:hidden">
+                          Ready for Check
+                        </span>
+                        <span className="md:hidden">Ready</span>
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Delete confirmation modal */}
       {showDeleteConfirm && (
