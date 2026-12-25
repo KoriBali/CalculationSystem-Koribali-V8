@@ -35,7 +35,10 @@ import {
   DIAGRAM_LABEL_LAYOUT,
   getDiagramLabels,
 } from "../components/forms/pole/standard/taperDiagramConstants";
-import { preloadImagesWhenIdle } from "../utils/preloadImages";
+import {
+  preloadImagesWhenIdle,
+  OPENING_DIAGRAM_IMAGES,
+} from "../utils/preloadImages";
 import {
   fetchStandardUnderGLPoles,
   getUnderGLKey,
@@ -129,9 +132,12 @@ export default function ProjectToolsPage() {
     navigate(location.pathname, { replace: true, state: null });
   }, [location.state?.submittedToast, location.pathname, navigate]);
 
-  // Preload semua gambar diagram SVG standar saat browser idle agar instan saat dipilih
+  // Preload diagram SVG standar + Opening (step berikutnya) saat browser idle agar instan saat dipilih
   useEffect(() => {
-    return preloadImagesWhenIdle(ALL_DIAGRAM_IMAGES);
+    return preloadImagesWhenIdle([
+      ...ALL_DIAGRAM_IMAGES,
+      ...OPENING_DIAGRAM_IMAGES,
+    ]);
   }, []);
 
   // Cek apakah opsi Embedment tersedia untuk tinggi yang dipilih (khusus 8, 10, 12 m)

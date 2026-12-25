@@ -38,7 +38,7 @@ import { useOpeningForm } from "../../../hooks/useOpeningForm";
 import { useReport } from "../../../../report/hooks/useReport";
 import { ReportLoadingModal } from "../../../../report/components/modals/ReportLoadingModal";
 import { ReportErrorModal } from "../../../../report/components/modals/ReportErrorModal";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   activeDraftRequestPath,
   submitCaseForCheck,
@@ -47,6 +47,12 @@ import { useReadOnly } from "../../../contexts/ReadOnlyContext";
 import { getUser } from "../../../../../utils/auth";
 import { NextStepFoundationCard } from "../common/NextStepFoundationCard";
 import { notifyCalculationProgressChanged } from "../../../utils/calculationProgressEvent";
+import {
+  preloadImagesWhenIdle,
+  OPENING_DIAGRAM_IMAGES,
+  BASEPLATE_DIAGRAM_IMAGES,
+  FOUNDATION_DIAGRAM_IMAGES,
+} from "../../../utils/preloadImages";
 
 // Main view for the opening calculation step
 export default function OpeningFormView() {
@@ -97,6 +103,19 @@ export default function OpeningFormView() {
   const opening = useOpeningForm();
   const report = useReport(projectType);
   const { isReadOnly } = useReadOnly();
+
+  // Preload SVG Opening + look-ahead 1 step berikutnya (Baseplate, atau Foundation jika Embedment) saat idle
+  useEffect(() => {
+    const nextStepImages = hasBaseplate
+      ? BASEPLATE_DIAGRAM_IMAGES
+      : isStandard
+        ? FOUNDATION_DIAGRAM_IMAGES
+        : [];
+    return preloadImagesWhenIdle([
+      ...OPENING_DIAGRAM_IMAGES,
+      ...nextStepImages,
+    ]);
+  }, [hasBaseplate, isStandard]);
 
   // Compute live height previews for the Moment Evaluation Source radio options
   const activeOpeningSpec =

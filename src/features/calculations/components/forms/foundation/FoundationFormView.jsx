@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Helmet } from "react-helmet";
 import {
   useParams,
@@ -44,6 +44,10 @@ import {
 import { useReadOnly } from "../../../contexts/ReadOnlyContext";
 import { getUser } from "../../../../../utils/auth";
 import { getCalculationProgress } from "../../../utils/calculationFingerprint";
+import {
+  preloadImagesWhenIdle,
+  FOUNDATION_DIAGRAM_IMAGES,
+} from "../../../utils/preloadImages";
 
 // Main view component for foundation calculation form (matches OpeningFormView & BaseplateFormView layout & UX)
 export default function FoundationFormView() {
@@ -128,6 +132,11 @@ export default function FoundationFormView() {
   // ================= REPORT HOOK =================
   const report = useReport(projectType);
   const { isReadOnly } = useReadOnly();
+
+  // Preload SVG Foundation (Square & Round) saat idle
+  useEffect(() => {
+    return preloadImagesWhenIdle(FOUNDATION_DIAGRAM_IMAGES);
+  }, []);
 
   // Check live calculation progress (Foundation only requires Structural to be accessible;
   // proceeding to Result requires Structural + Opening + [Baseplate if non-embedment] + Foundation)

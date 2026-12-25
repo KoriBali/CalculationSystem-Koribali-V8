@@ -43,3 +43,33 @@ export function preloadImagesWhenIdle(urls) {
 export const COUPLING_CASE_IMAGES = Array.from({ length: 10 }, (_, i) => i + 1).flatMap(
   (n) => [`/images/CP-Case${n}.svg`, `/images/CPdetail-Case${n}.svg`],
 );
+
+// Opening specification form diagrams (Box, R Type, Smart Type — desktop & mobile)
+export const OPENING_DIAGRAM_IMAGES = [
+  "/images/box-op-top-view-v2 (13).svg",
+  "/images/box-op-top-view-v2 (14).svg",
+  "/images/op-side-view-v2.svg",
+  "/images/RType-TopView (8).svg",
+  "/images/RType-SideView (1).svg",
+  "/images/SmartOPTopView.svg",
+];
+
+// Baseplate specification form diagrams (4-Rib, 8-Rib 4-Bolt, 8-Rib 8-Bolt, Round 4-Rib 4-Bolt)
+export const BASEPLATE_DIAGRAM_IMAGES = [
+  "/images/4Rib-TopView (22).svg",
+  "/images/4Rib-SideView (3).svg",
+  "/images/4Rib-SideView (6).svg",
+  "/images/Baseplate-Square-8Rib-4Bolt.svg",
+  "/images/8Rib-TopView (8).svg",
+  "/images/8Rib-TopView (9).svg",
+  "/images/8Rib-SideView.svg",
+  "/images/Baseplate-Round-4Rib-4Bolt.svg",
+];
+
+// Foundation specification form diagrams (Square Caisson & Round Caisson)
+export const FOUNDATION_DIAGRAM_IMAGES = [
+  "/images/SquareCaisson-TopView (10).svg",
+  "/images/SquareCaisson-SideView (4).svg",
+  "/images/RoundCaisson-TopView (2).svg",
+  "/images/RoundCaisson-SideView (1).svg",
+];

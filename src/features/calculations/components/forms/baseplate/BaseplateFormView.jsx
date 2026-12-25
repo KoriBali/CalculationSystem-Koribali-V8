@@ -40,7 +40,7 @@ import { useBaseplateForm } from "../../../hooks/useBaseplateForm";
 import { useReport } from "../../../../report/hooks/useReport";
 import { ReportLoadingModal } from "../../../../report/components/modals/ReportLoadingModal";
 import { ReportErrorModal } from "../../../../report/components/modals/ReportErrorModal";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   activeDraftRequestPath,
   submitCaseForCheck,
@@ -50,6 +50,11 @@ import { getUser } from "../../../../../utils/auth";
 import { NextStepFoundationCard } from "../common/NextStepFoundationCard";
 import { notifyCalculationProgressChanged } from "../../../utils/calculationProgressEvent";
 import { getCalculationProgress } from "../../../utils/calculationFingerprint";
+import {
+  preloadImagesWhenIdle,
+  BASEPLATE_DIAGRAM_IMAGES,
+  FOUNDATION_DIAGRAM_IMAGES,
+} from "../../../utils/preloadImages";
 
 // Main view component for baseplate calculation form (matches OpeningFormView layout & UX)
 export default function BaseplateFormView() {
@@ -134,6 +139,15 @@ export default function BaseplateFormView() {
 
   const report = useReport(projectType);
   const { isReadOnly } = useReadOnly();
+
+  // Preload SVG Baseplate + Foundation (step berikutnya) saat idle
+  useEffect(() => {
+    const nextStepImages = isStandard ? FOUNDATION_DIAGRAM_IMAGES : [];
+    return preloadImagesWhenIdle([
+      ...BASEPLATE_DIAGRAM_IMAGES,
+      ...nextStepImages,
+    ]);
+  }, [isStandard]);
 
   const selectedConcreteStrength = String(
     baseplateType?.concreteStrength || "18",
